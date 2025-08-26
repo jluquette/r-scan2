@@ -1010,19 +1010,19 @@ helper.callstats <- function(x, pdata=passing(x),
 
     this.pdata <- pdata[sample == this.sample]
     snv.calls <- 0
-    if (nrow(this.pdata[muttype=='snv', sum(pass)]))
+    if (nrow(this.pdata[muttype=='snv']) > 0)
         snv.calls <- this.pdata[muttype=='snv', sum(pass)]
     snv.fps <- min(snv.calls, abp['snv']/1e6 * fpr.per.mb.snv)
     snv.fdr <- ifelse(snv.calls == 0, 0, snv.fps/snv.calls)
 
     indel.calls <- 0
-    if (nrow(this.pdata[muttype=='indel', sum(pass)]))
+    if (nrow(this.pdata[muttype=='indel']) > 0)
         indel.calls <- this.pdata[muttype=='indel', sum(pass)]
     indel.fps <- min(indel.calls, abp['indel']/1e6 * fpr.per.mb.indel)
     indel.fdr <- ifelse(indel.calls == 0, 0, indel.fps/indel.calls)
 
     dnv.calls <- 0
-    if (nrow(this.pdata[muttype=='dnv', sum(pass)]))
+    if (nrow(this.pdata[muttype=='dnv']) > 0)
         dnv.calls <- this.pdata[muttype=='dnv', sum(pass)]
 
     rbind(
