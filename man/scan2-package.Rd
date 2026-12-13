@@ -12,8 +12,8 @@ spatial model of allele balance.
 \seealso{
 Useful links:
 \itemize{
-  \item \url{https://github.com/parklab/r-SCAN2}
-  \item Report bugs at \url{https://github.com/parklab/r-SCAN2/issues}
+  \item \url{https://github.com/jluquette/r-scan2}
+  \item Report bugs at \url{https://github.com/jluquette/r-scan2/issues}
 }
 
 }

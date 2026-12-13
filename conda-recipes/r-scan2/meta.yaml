@@ -4,7 +4,7 @@ package:
   githash: {{ GIT_FULL_HASH }}
 
 source:
-  git_url: https://github.com/parklab/r-scan2.git
+  git_url: https://github.com/jluquette/r-scan2.git
 
 build:
   merge_build_host: True  # [win]
@@ -85,5 +85,5 @@ test:
     - "\"%R%\" -e \"library('scan2')\""  # [win]
 
 about:
-  home: https://github.com/parklab/r-scan2
+  home: https://github.com/jluquette/r-scan2
   summary: R objects for interactive single cell SNV and indel genotyping
