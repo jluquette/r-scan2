@@ -266,7 +266,7 @@ make_indel_perms_helper <- function(spectrum,
         names=rins.chrs, start=rins.locs, end=rins.locs+unit, as.character=TRUE)
     repli <- substr(nts,2,nchar(nts))
     refnts <- substr(nts, 1, 1)
-    extension <- sapply(1:length(rins.locs), function(i)
+    extension <- sapply(seq_along(rins.locs), function(i)
         paste0(rep(repli[i], nunits[i]), collapse=''))
     rind <- data.frame(chr=rins.chrs, pos=rins.locs, refnt=refnts,
         altnt=paste0(refnts, extension),

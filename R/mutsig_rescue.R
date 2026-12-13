@@ -227,7 +227,7 @@ sig_homogeneity_test <- function(object, true.sig, muttype=c('snv', 'indel')) {
 
 #' @export
 sig_homogeneity_test_vs_sig <- function(true.muts, true.sig, n.samples=1e5, seed=10) {
-    set.seed(seed)   # for reproducibility
+    withr::local_seed(seed)   # for reproducibility
     logp.cell <- dmultinom(true.muts, size=sum(true.muts), prob=true.sig, log=TRUE)
     randoms <- stats::rmultinom(n.samples, sum(true.muts), prob=true.sig)
     logps <- apply(randoms, 2, dmultinom, size=sum(true.muts), prob=true.sig, log=TRUE)

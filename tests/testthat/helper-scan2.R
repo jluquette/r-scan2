@@ -58,11 +58,15 @@ run_testpipe <- function(test.data, legacy, rebuild=FALSE) {
     if (is.null(.scan2_test_runs[[key]])) {
         old.plan <- future::plan()
         on.exit(future::plan(old.plan), add=TRUE)
+        t0 <- proc.time()[["elapsed"]]
         utils::capture.output(
             x <- withCallingHandlers(
                 testpipe(test.data=test.data, legacy=legacy, n.cores=test_cores(),
                     rebuild.integrated.table=rebuild),
                 warning=function(w) if (expected_warning(w)) invokeRestart("muffleWarning")))
+        # Written to stderr, so it shows in the test log without being captured above.
+        cat(sprintf("\n[timing] %s: %.1f min on %d workers\n", key,
+            (proc.time()[["elapsed"]] - t0)/60, test_cores()), file=stderr())
         .scan2_test_runs[[key]] <- x
     }
     .scan2_test_runs[[key]]

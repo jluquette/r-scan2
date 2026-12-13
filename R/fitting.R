@@ -58,8 +58,8 @@ abmodel_downsample_hsnps <- function(hsnps, hsnp.tilesize=100, n.tiles=250, seed
     }
     # Now subset by tiles. This is critical for compute efficiency (>10-fold
     # reduction in runtime with very similar results).
-    set.seed(seed)
-    hsnps$tile.id <- head(rep(1:nrow(hsnps), each=hsnp.tilesize), nrow(hsnps))
+    withr::local_seed(seed)
+    hsnps$tile.id <- head(rep(seq_len(nrow(hsnps)), each=hsnp.tilesize), nrow(hsnps))
     max.tile <- max(hsnps$tile.id)
     tiles.to.use <- sort(sample(max.tile, min(max.tile, n.tiles)))
     if (verbose)
@@ -176,7 +176,7 @@ abmodel_sample <- function(n=1000, alim=c(-7,2), blim=c(2,4), clim=c(-7,2), dlim
     ctx, seed=0, max.it=50, verbose=FALSE) {
 
     if (!is.null(seed)) {
-        set.seed(seed)
+        withr::local_seed(seed)
     }
     max.it <- as.integer(max.it)
 
@@ -206,7 +206,7 @@ alg3_2_2 <- function(a, b, c, d, ctx, Xnew) {
     # Approximated by the Laplace method, B|Y,X,D ~ MVN(mode, covmat).
     # mode is the maximizer of the nonapproximate distn and
     # covmat=(K + W^-1)^-1, where W is the Hessian of log p(Y|B).
-    mode <- ctx$B[1:length(ctx$x)]
+    mode <- ctx$B[seq_along(ctx$x)]
     # this is stored in ctx, but I'm not sure that the C code creates
     # a matrix in the format R expects.
     K <- outer(ctx$x, ctx$x, K_func, a=a, b=b, c=c, d=d)
@@ -332,7 +332,7 @@ infer_gp <- function(ssnvs, fit, hsnps, chunk=2500, flank=1e5, max.hsnps=150,
             stop("infer.gp: can only run in spikein mode with chunk=1\n")
         ssnv.is.hsnp <- ssnvs$pos %in% hsnps$pos
         cat("infer.gp: building ssnvs <-> hsnps map\n")
-        hsnp.map <- sapply(1:nrow(ssnvs), function(i) {
+        hsnp.map <- sapply(seq_len(nrow(ssnvs)), function(i) {
             if (!ssnv.is.hsnp[i]) NA
             else which(hsnps$pos == ssnvs$pos[i])
         })
@@ -390,7 +390,7 @@ infer_gp1 <- function(ssnvs, fit, hsnps, flank=1e5, max.hsnps=150,
     }
 
     if (verbose) cat("infer.gp: building ssnvs <-> hsnps map\n")
-    hsnp.map <- sapply(1:nrow(ssnvs), function(i) {
+    hsnp.map <- sapply(seq_len(nrow(ssnvs)), function(i) {
         if (!ssnv.is.hsnp[i]) NA
         else which(hsnps$pos == ssnvs$pos[i])
     })
@@ -399,7 +399,7 @@ infer_gp1 <- function(ssnvs, fit, hsnps, flank=1e5, max.hsnps=150,
     progressr::with_progress({
         p <- progressr::progressor(along=1:(nrow(ssnvs)/100))
         ctx <- abmodel_approx_ctx(c(), c(), c(), hsnp.chunksize=2*max.hsnps + 10)
-        ret <- sapply(1:nrow(ssnvs), function(i) {
+        ret <- sapply(seq_len(nrow(ssnvs)), function(i) {
             h <- hsnps
             if (ssnv.is.hsnp[i])
                 # ssnv i is hsnp hsnp.map[i], so remove it from the training set

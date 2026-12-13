@@ -217,7 +217,7 @@ approx_abmodel_covariance <- function(object, bin.breaks=10^(0:5)) {
     }), as.character(all.dps))
 
     # data.table complains about recursive indexing if i try to do this in a := statement
-    corrected.cor <- sapply(1:nrow(ret), function(i) inverse.fns.by.depth[[as.character(ret$mean.dp[i])]](ret$observed.cor[i]))
+    corrected.cor <- sapply(seq_len(nrow(ret)), function(i) inverse.fns.by.depth[[as.character(ret$mean.dp[i])]](ret$observed.cor[i]))
     ret[, corrected.cor := corrected.cor]
 
     ret
@@ -322,7 +322,7 @@ compute_pvs_and_betas <- function(altreads, dp, gp.mu, gp.sd, verbose=TRUE) {
 
             if (idx %% 100 == 1) p()
             c(abc.pv, lysis.pv, lysis.beta, mda.pv, mda.beta)
-        }, altreads, dp, gp.mu, gp.sd, 1:length(dp))
+        }, altreads, dp, gp.mu, gp.sd, seq_along(dp))
     }, enable=verbose)
 
     rownames(pab) <- c('abc.pv', 'lysis.pv', 'lysis.beta', 'mda.pv', 'mda.beta')
@@ -439,9 +439,7 @@ compute_fdr_prior_data_for_candidates <- function(candidates, hsnps, bins=20, ra
         cat(sprintf("estimating bounds on number of true mutations in candidate set (seed=%d)..\n",
             random.seed))
     }
-    orng <- RNGkind()
-    RNGkind('Mersenne-Twister')
-    set.seed(random.seed)
+    withr::local_seed(random.seed, .rng_kind='Mersenne-Twister')
 
     # split candidates by depth; collapse all depths beyond the 80th
     # percentile into one bin
@@ -496,9 +494,6 @@ compute_fdr_prior_data_for_candidates <- function(candidates, hsnps, bins=20, ra
             future.globals=c('bins', 'eps', 'quiet'))
         }
     }, enable=TRUE)
-
-    # randomness done (used only in fcontrol())
-    RNGkind(orng[1])
 
     if (!quiet) {
         cat(sprintf("        profiled hSNP and candidate VAFs at depths %d .. %d\n",
@@ -555,7 +550,7 @@ compute_fdr_prior_data_for_candidates <- function(candidates, hsnps, bins=20, ra
 
 #' @export
 make_nt_tab <- function(prior.data) {
-    sapply(1:length(prior.data$b.vec), function(i) {
+    sapply(seq_along(prior.data$b.vec), function(i) {
         S <- sum(prior.data$s.tab[,i])
         G <- sum(prior.data$g.tab[,i])
         if (S == 0 | G == 0)
@@ -571,7 +566,7 @@ make_nt_tab <- function(prior.data) {
 #' @export
 make_na_tab <- function(prior.data) {
     nt.tab <- make_nt_tab(prior.data)
-    sapply(1:length(prior.data$b.vec), function(i) {
+    sapply(seq_along(prior.data$b.vec), function(i) {
         S <- sum(prior.data$s.tab[,i])
         G <- sum(prior.data$g.tab[,i])
         if (S == 0 | G == 0)
@@ -590,7 +585,7 @@ estimate_fdr_priors_old <- function(candidates, prior.data)
     progressr::with_progress({
         dp <- candidates$dp
         p <- progressr::progressor(along=1:(length(dp)/100))
-        nt.na <- future.apply::future_sapply(1:length(dp), function(i) {
+        nt.na <- future.apply::future_sapply(seq_along(dp), function(i) {
             single_thread_blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             if (i %% 100 == 0) p()
             idx = min(dp[i], max.dp+1) + 1
@@ -670,7 +665,7 @@ compute_fdr_legacy <- function(altreads, dp, gp.mu, gp.sd, nt, na, verbose=TRUE)
 
             if (idx %% 100 == 1) p(amount=1)
             c(lysis.fdr=lysis.fdr, mda.fdr=mda.fdr)
-        }, altreads, dp, gp.mu, gp.sd, nt, na, 1:length(dp))
+        }, altreads, dp, gp.mu, gp.sd, nt, na, seq_along(dp))
     }, enable=verbose)
 
     list(lysis.fdr=fdrs[1,], mda.fdr=fdrs[2,])
@@ -724,7 +719,7 @@ resample_germline <- function(sites, hsnps, M=50, seed=0) {
     ds <- dist.s$density[findInterval(hpos, dist.s$breaks, all.inside=T)]
     dh <- dist.h$density[findInterval(hpos, dist.h$breaks, all.inside=T)]
     
-    set.seed(seed)
+    withr::local_seed(seed)
     u <- runif(n=length(ds))
     list(selection=data.frame(dist=hsnps$nearest.hsnp, ds=ds, dh=dh, u=u, keep=u < ds / (M*dh)),
         dist.s=dist.s, dist.h=dist.h)

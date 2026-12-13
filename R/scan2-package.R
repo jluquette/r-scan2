@@ -18,10 +18,12 @@
 # is loaded, such as plan(multisession) workers.
 #
 # Exports are declared with @export next to each function, S4 generic and
-# class. The show() methods for SCAN2 and summary.SCAN2 are exported here.
+# class. Methods that scan2 adds to generics it does not own (show, summary)
+# are exported here.
 
-#' @useDynLib scan2
-#' @exportMethod show
+#' @useDynLib scan2, .registration = TRUE
+#' @exportMethod show summary
+#' @importFrom methods show
 #' @importFrom BiocGenerics boxplot density image
 #' @importFrom data.table := as.data.table copy data.table fread indices is.data.table melt rbindlist setcolorder setindex setkey setnames
 #' @importFrom fastGHQuad ghQuad

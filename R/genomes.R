@@ -200,7 +200,7 @@ analysis_set_tiling_helper <- function(regions, tilewidth=10e6, quiet=FALSE) {
             sum(width(grs))/1e6, length(grs), tilewidth))
         cat('Detailed chunk schedule:\n')
         cat(sprintf('%7s %5s %10s %10s\n', 'Chunk', 'Chr', 'Start', 'End'))
-        for (i in 1:length(grs)) {
+        for (i in seq_along(grs)) {
             cat(sprintf('%7d %5s %10d %10d\n', i,
                 as.character(seqnames(grs)[i]), start(grs)[i], end(grs)[i]))
         }

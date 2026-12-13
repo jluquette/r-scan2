@@ -44,7 +44,7 @@ tabix_read_only_cols <- function(path, header, colClasses, region=NULL) {
     if (!is.null(colClasses) & !is.list(colClasses)) {
         if (is.character(colClasses)) {
             new.col.classes <- rep('NULL', length(header))
-            new.col.classes[1:length(colClasses)] <- colClasses
+            new.col.classes[seq_along(colClasses)] <- colClasses
         } else {
             stop('colClasses must either be a character vector or a list')
         }
@@ -117,10 +117,11 @@ chunked_fread <- function(header, data, nlines.per.chunk=1e6, ...) {
     repeat {
         from <- nrow(ret) + 1
         to <- min(trows, nrow(ret) + nlines.per.chunk)
-        op <- options('warn'=2)  # treat any warning as an error
         # when data is empty, from=1, to=0, which works: ""[1:0] == ""
-        ret <- rbind(ret, data.table::fread(text=c(header, data[from:to]), header=TRUE, ...))
-        options(op) # restore options to state before the options(warn=2) call.
+        # warn=2 treats any warning as an error; the old setting is restored
+        # even if fread() fails.
+        ret <- rbind(ret, withr::with_options(list(warn=2),
+            data.table::fread(text=c(header, data[from:to]), header=TRUE, ...)))
         if (nrow(ret) >= trows)
             break
     }
@@ -192,7 +193,7 @@ read_tabix_data <- function(path, header, region=NULL, colClasses=NULL, quiet=TR
     if (!is.null(colClasses)) {
         if (!is.list(colClasses)) { # Remember: our list colClasses version does not support NULL skipping
             # support the case where user only specifies a subset of colClasses
-            header <- paste(strsplit(header, '\t')[[1]][1:length(colClasses)][colClasses != 'NULL'], collapse='\t')
+            header <- paste(strsplit(header, '\t')[[1]][seq_along(colClasses)][colClasses != 'NULL'], collapse='\t')
             colClasses <- colClasses[colClasses != 'NULL']
         }
         # header=TRUE is critical: if any column names are determined by data.table to not

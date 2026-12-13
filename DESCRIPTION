@@ -30,7 +30,6 @@ Imports:
     pracma,
     progressr,
     qs2,
-    R.utils,
     reticulate,
     RhpcBLASctl,
     Rsamtools,
@@ -40,16 +39,15 @@ Imports:
     UpSetR,
     utils,
     viridisLite,
+    withr,
     yaml
 Suggests:
     BSgenome,
     BSgenome.Hsapiens.1000genomes.hs37d5,
     BSgenome.Hsapiens.UCSC.hg38,
     BSgenome.Mmusculus.UCSC.mm10,
-    KernSmooth,
     qs,
-    testthat (>= 3.0.0),
-    withr
+    testthat (>= 3.0.0)
 Remotes:
     AlexandrovLab/SigProfilerMatrixGeneratorR,
     PhanstielLab/bedtoolsr

@@ -273,7 +273,6 @@ export(summarize_mutsig_rescue)
 export(summarize_spatial_sensitivity)
 export(summarize_static_filters)
 export(summarize_training_data)
-export(summary)
 export(tabix_read_only_cols)
 export(target_fdr)
 export(test_output)
@@ -293,6 +292,7 @@ export(write_vcf)
 exportClasses(SCAN2)
 exportClasses(summary.SCAN2)
 exportMethods(show)
+exportMethods(summary)
 importFrom(BiocGenerics,
   boxplot,
   density,
@@ -370,6 +370,7 @@ importFrom(methods,
   setGeneric,
   setMethod,
   setValidity,
+  show,
   slot
 )
 importFrom(stats,
@@ -396,4 +397,4 @@ importFrom(utils,
   read.table,
   str
 )
-useDynLib(scan2)
+useDynLib(scan2, .registration = TRUE)

@@ -27,7 +27,7 @@ read_depth_2sample <- function(path, sc.sample, bulk.sample, keep.coords=TRUE, r
 
     if (!quiet) {
         cat("Selecting columns:\n")
-        for (i in 1:length(col.strings)) {
+        for (i in seq_along(col.strings)) {
             if (i == sc.sample.idx) {
                 cat(sprintf("    (%d)", i), col.strings[i], '[single cell]\n')
             } else if (i == bulk.sample.idx) {
