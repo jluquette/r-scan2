@@ -28,7 +28,7 @@ Imports:
     methods,
     pracma,
     progressr,
-    qs,
+    qs2,
     reticulate,
     RhpcBLASctl,
     Rsamtools,
@@ -45,6 +45,7 @@ Suggests:
     BSgenome.Hsapiens.UCSC.hg38,
     BSgenome.Mmusculus.UCSC.mm10,
     KernSmooth,
+    qs,
     testthat (>= 3.0.0)
 Remotes:
     AlexandrovLab/SigProfilerMatrixGeneratorR,

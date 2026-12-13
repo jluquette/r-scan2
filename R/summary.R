@@ -114,19 +114,38 @@ setMethod("show", "summary.SCAN2", function(object) {
 })
 
 
-# Compress/decompress data.tables.
+# Compress/decompress data.tables (and matrices) stored in summary objects.
+#
+# Summaries are written with qs2. Summaries made before scan2 2.0 were
+# compressed with qs, which was archived on CRAN and cannot be read by qs2.
+# Those are still read when qs is installed; otherwise the summary must be
+# re-created from the full SCAN2 object.
 compress.dt <- function(x) {
     if (is.raw(x))
         return(x)
     else
-        qs::qserialize(x)
+        qs2::qs_serialize(x)
 }
+
+# Both formats start with 0x0B 0x0E 0x0A; the fourth byte is 0x0C for qs.
+is.qs.legacy <- function(x)
+    length(x) >= 4 && identical(x[1:4], as.raw(c(0x0b, 0x0e, 0x0a, 0x0c)))
 
 decompress.dt <- function(x) {
     if (is.data.table(x))
         return(x)
-    else
-        qs::qdeserialize(x)
+
+    if (is.qs.legacy(x)) {
+        if (!requireNamespace('qs', quietly=TRUE))
+            stop(paste("this summary object was made by scan2 < 2.0 and is compressed",
+                "with the 'qs' package, which is not installed (qs was archived on CRAN).",
+                "Either install qs (e.g., conda install -c conda-forge r-qs) or re-create the",
+                "summary from the full SCAN2 object with SCAN2's scripts/summarize_object.R",
+                "(which calls make.summary.scan2())."))
+        return(qs::qdeserialize(x))
+    }
+
+    qs2::qs_deserialize(x)
 }
 
 # Nothing special here, just convenience to:
