@@ -24,6 +24,30 @@ perfcheck <- function(msg, expr, print.header=FALSE, report.mem=TRUE) {
         t['elapsed'])
 }
 
+# Restrict BLAS to a single thread until the calling function exits. This
+# prevents multithreaded matrix operations inside parallelized chunks and
+# keeps floating point results independent of the machine's core count.
+#
+# blas_set_num_threads() alone has no effect on OpenMP builds of OpenBLAS
+# (e.g., conda-forge's openblas=*=openmp*), which take their thread count from
+# OpenMP. omp_set_num_threads() covers those builds. The OpenMP setting is
+# restored when the caller exits so that other OpenMP users in the session
+# (e.g., data.table) are not left single-threaded.
+#
+# N.B. only affects the current process. future workers that are separate R
+# processes (e.g., plan(multisession)) are not affected; forked workers
+# (plan(multicore)) inherit the setting.
+single.thread.blas <- function(envir=parent.frame()) {
+    cat('Setting BLAS and OpenMP thread counts to 1. This prevents multithreaded matrix multiplication in chunks where it is undesired.\n')
+    old.omp.threads <- RhpcBLASctl::omp_get_max_threads()
+    RhpcBLASctl::blas_set_num_threads(1)
+    RhpcBLASctl::omp_set_num_threads(1)
+    do.call(on.exit,
+        list(substitute(RhpcBLASctl::omp_set_num_threads(n), list(n=old.omp.threads)), add=TRUE),
+        envir=envir)
+    invisible(old.omp.threads)
+}
+
 # ab.ests.and.models - a bgzipped, tabix-indexed file of precomputed AB
 #       estimates and mutation vs. artifact models.
 # excess.cigar.path - a bgzipped, tabix-indexed file of precomputed excess
@@ -46,8 +70,7 @@ run.chunked.pipeline <- function(object, int.tab, abfits,
 
     cat('Starting chunked SCAN2 pipeline on', length(grs.for.parallelization), 'chunks\n')
     cat('Will compute:', what.to.compute, '\n')
-    cat('Setting OpenBLAS corecount to 1. This prevents multithreaded matrix multiplication in chunks where it is undesired.\n')
-    RhpcBLASctl::blas_set_num_threads(1)
+    single.thread.blas()
 
     necessary.globals <- c('grs.for.parallelization', 'object', 'int.tab', 'verbose', 'report.mem', 'what.to.compute')
     if ('ab.ests.and.models' %in% what.to.compute)
@@ -137,8 +160,7 @@ run.pipeline <- function(object, int.tab, abfits, sccigars, bulkcigars, training
     report.mem=TRUE, verbose=TRUE)
 {
     cat('Starting chunked SCAN2 pipeline on', length(grs.for.parallelization), 'chunks\n')
-    cat('Setting OpenBLAS corecount to 1. This prevents multithreaded matrix multiplication in chunks where it is undesired.\n')
-    RhpcBLASctl::blas_set_num_threads(1)
+    single.thread.blas()
 
     mimic_legacy <- object@config$mimic_legacy
     mode <- 'new'

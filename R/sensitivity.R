@@ -98,8 +98,7 @@ compute.spatial.sensitivity.abmodel <- function(
     cat('Estimating genome-wide AB for spatial somatic calling sensitivity using', length(grs.for.parallelization), 'chunks.\n')
     cat('Parallelizing with', future::nbrOfWorkers(), 'cores.\n')
     # Necessary for AB estimation (infer.gp uses matrix multiplication)
-    cat('Setting OpenBLAS corecount to 1. This prevents multithreaded matrix multiplication in chunks where it is undesired.\n')
-    RhpcBLASctl::blas_set_num_threads(1)
+    single.thread.blas()
 
     cat('Estimating AB at window mid-points..\n')
     progressr::with_progress({
