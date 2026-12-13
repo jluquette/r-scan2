@@ -6,3 +6,5 @@
 ^\.Rproj\.user$
 ^tests/testthat/baselines/legacy_chr22_.*\.rds$
 ^\.lintr\.R$
+^\.git$
+^\.gitignore$
