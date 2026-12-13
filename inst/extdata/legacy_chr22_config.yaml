@@ -1,7 +1,7 @@
 bulk_sample: hunamp
 sc_bams:
     h25: dummy.bam
-gatk_regions:
+analysis_regions:
     - 22:16000000-16999999
     - 22:17000000-17999999
     - 22:18000000-18999999
@@ -62,3 +62,5 @@ snv_exclude_dbsnp: true
 snv_cigar_id_score_quantile_cutoff: 0.05
 snv_cigar_hs_score_quantile_cutoff: 0.05
 target_fdr: 0.01
+amplification:
+    h25: MDA

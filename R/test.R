@@ -66,13 +66,18 @@ testpipe <- function(test.data=c('legacy_tiny', 'legacy_chr22', 'legacy_custom')
 
     mmq60 <- fpath('mmq60.tab.gz')
     mmq1 <- fpath('mmq1.tab.gz')
-    phased.vcf <- fpath('phased_all.vcf.gz')
+    phased.vcf <- fpath('phase_info.tab.gz')
     panel <- fpath('cross_sample_panel.tab.gz')
     abfits <- fpath('fits.rda')
     sccigars <- fpath('sc_combined_4_files_cigars.tab.gz')
     bulkcigars <- fpath('bulk_combined_4_files_cigars.tab.gz')
     trainingcigars <- fpath('cigardata.tab.gz')
     dptab <- fpath('sc_dptab.rda')
+    sc.binned.counts <- fpath('sc_binned_counts.tab.gz')
+    bulk.binned.counts <- fpath('bulk_binned_counts.tab.gz')
+    gc.content.bins <- fpath('gc_content_bins.tab.gz')
+    abmodel.covs <- fpath('abmodel_covariates.tab.gz')
+    depth.covs <- fpath('depth_covariates.tab.gz')
     config.yaml <- fpath('config.yaml')
 
     if (rebuild.integrated.table) {
@@ -101,6 +106,9 @@ testpipe <- function(test.data=c('legacy_tiny', 'legacy_chr22', 'legacy_custom')
         int.tab=int.tab.gz.path, abfits=abfits,
         sccigars=sccigars, bulkcigars=bulkcigars,
         trainingcigars=trainingcigars, dptab=dptab,
+        sc.binned.counts=sc.binned.counts, bulk.binned.counts=bulk.binned.counts,
+        gc.content.bins=gc.content.bins,
+        abmodel.covs=abmodel.covs, depth.covs=depth.covs,
         verbose=FALSE)
 
     # Using old files (particularly CIGAR op count tables) allows comparison
