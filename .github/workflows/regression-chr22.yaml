@@ -27,6 +27,9 @@ jobs:
         with:
           # qs (Suggests; reads pre-2.0 summaries) is archived on CRAN.
           extra-packages: qs=?ignore
+          # No vignettes, so no pandoc. Deciding that would resolve all
+          # Suggests, including qs, without the ignore above (fails on macOS).
+          install-pandoc: false
           dependencies: '"hard"'
 
       - name: Install scan2

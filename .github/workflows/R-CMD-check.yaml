@@ -44,6 +44,9 @@ jobs:
         with:
           # qs (Suggests; reads pre-2.0 summaries) is archived on CRAN.
           extra-packages: any::rcmdcheck, qs=?ignore
+          # No vignettes, so no pandoc. Deciding that would resolve all
+          # Suggests, including qs, without the ignore above (fails on macOS).
+          install-pandoc: false
           needs: check
           dependencies: '"hard"'
 
