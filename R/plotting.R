@@ -3,6 +3,7 @@
 # more general and belong elsewhere.
 #######################################################################
 
+#' @export
 sbs96 <- function(x, colname) {
     sbs96.channel.order <- paste0(rep(c("A", "C", "G", "T"), each = 4), rep(c("C", "T"), 
         each = 48), rep(c("A", "C", "G", "T"), times = 4), ":", rep(c("C", "T"), 
@@ -12,6 +13,7 @@ sbs96 <- function(x, colname) {
 }
 
 # return TRUE if x is the same set of levels in the same order as sbs96
+#' @export
 is_sbs96 <- function(x, reference=levels(sbs96(c()))) {
     if (length(x) == length(reference)) {
         all(x == reference)
@@ -20,6 +22,7 @@ is_sbs96 <- function(x, reference=levels(sbs96(c()))) {
     }
 }
 
+#' @export
 id83 <- function(x) {
     id83.channel.order <- paste(
         c(rep(1,24), rep(rep(2:5,each=6),2),c(2,3,3,4,4,4,5,5,5,5,5)),
@@ -31,6 +34,7 @@ id83 <- function(x) {
 }
 
 # return TRUE if x is the same set of levels in the same order as id83
+#' @export
 is_id83 <- function(x, reference=levels(id83(c()))) {
     if (length(x) == length(reference)) {
         all(x == reference)
@@ -48,6 +52,7 @@ is_id83 <- function(x, reference=levels(id83(c()))) {
 #       ignored if fraction=FALSE.
 # fraction - express the mutation spectrum as a probability density
 #       function rather than counts; i.e., ensure the spectrum sums to 1.
+#' @export
 as_spectrum <- function(x, eps = 0, fraction = TRUE) {
     # Critical: when applied to factors, table() will reports ALL channels,
     # even 0 count channels.
@@ -94,6 +99,7 @@ id83.cols <- col <- rep(c('#FBBD75', '#FC7F24', '#B0DB8E', '#3B9F36',
 #       b. x is a SCAN2/summary.SCAN2
 #   If found, print the sample name in the top left of the plot.
 #   If title is not NULL, print title in the top left of the plot.
+#' @export
 plot_sbs96 <- function(x, eps=0, fraction=FALSE, show.types=FALSE, show.detailed.types=FALSE, title=NULL, title.cex=1, max.nrow=8, uniform.y.axis=TRUE, ...)
 {
     mutsig.data <- prehelper_plot_mutsig(x=x, eps=eps, fraction=fraction, factor.fn=sbs96)
@@ -104,6 +110,7 @@ plot_sbs96 <- function(x, eps=0, fraction=FALSE, show.types=FALSE, show.detailed
         show.types=show.types, show.detailed.types=show.detailed.types, ...)
 }
 
+#' @export
 plot_id83 <- function(x, eps=0, fraction=FALSE, show.types=FALSE, show.detailed.types=FALSE, title=NULL, title.cex=1, max.nrow=8, uniform.y.axis=TRUE, ...)
 {
     mutsig.data <- prehelper_plot_mutsig(x=x, eps=eps, fraction=fraction, factor.fn=id83)
@@ -115,6 +122,7 @@ plot_id83 <- function(x, eps=0, fraction=FALSE, show.types=FALSE, show.detailed.
 }
 
 # Handle all of the possible forms of x
+#' @export
 prehelper_plot_mutsig <- function(x, factor.fn, eps=0, fraction=FALSE) {
     if (is.numeric(x) & length(dim(x)) == 2) {
         # x is a numeric matrix. see if the rownames match a known mutation signature type.
@@ -168,6 +176,7 @@ prehelper_plot_mutsig <- function(x, factor.fn, eps=0, fraction=FALSE) {
     list(mode=mode, spectrum=spectrum)
 }
 
+#' @export
 helper_plot_mutsig <- function(spectrum, colors, ylim, mode=c('sbs96', 'id83'), axis.cex=0.7, show.types=FALSE, show.detailed.types=FALSE, max.nrow=8, title=NULL, title.cex=1, uniform.y.axis=TRUE, ...)
 {
     mode <- match.arg(mode)
@@ -205,6 +214,7 @@ helper_plot_mutsig <- function(spectrum, colors, ylim, mode=c('sbs96', 'id83'), 
     }
 }
 
+#' @export
 helper_plot_mutsig_one <- function(spectrum, colors, ylim, mar, title=NULL, title.cex=1, mode=c('sbs96', 'id83'), axis.cex=0.7, show.types=FALSE, show.detailed.types=FALSE, ...)
 {
     mode <- match.arg(mode)
@@ -264,6 +274,7 @@ helper_plot_mutsig_one <- function(spectrum, colors, ylim, mar, title=NULL, titl
 #######################################################################
 
 # Plot AB model and error distributions for a single site
+#' @export
 plot_ab <- function(ab) {
     layout(matrix(1:4,nrow=2,byrow=T))
     td <- ab$td[order(ab$td$dp),]
@@ -279,6 +290,7 @@ plot_ab <- function(ab) {
 # Plot histograms of the numbers of estimated TPs and FPs in
 # a particular subset of SNV candidates (typically stratified
 # by VAF and DP).
+#' @export
 plot_fcontrol <- function(fc) {
     layout(matrix(1:(1+length(fc$pops)), nrow=1))
     plot(fc$binmids, fc$g/sum(fc$g),
@@ -297,6 +309,7 @@ plot_fcontrol <- function(fc) {
 # using the (alpha, beta) relationships and fcontrol population
 # estimations, determine average sensitivity per AF with a
 # (theoretically) controlled FDR
+#' @export
 plot_fdr <- function(fc, dps=c(10,20,30,60,100,200), target.fdr=0.1, div=2) {
     afs <- fc$binmids
     layout(matrix(1:(3*length(fc$pops)), nrow=3))
@@ -335,6 +348,7 @@ plot_fdr <- function(fc, dps=c(10,20,30,60,100,200), target.fdr=0.1, div=2) {
 # different locations in full SCAN2 objects and summary objects!
 ###############################################################################
 
+#' @export
 setGeneric("plot_region", function(object, site=NA, chrom=NA, position=NA, upstream=5e4, downstream=5e4, gp.extend=1e5, n.gp.points=100, recompute=TRUE, show.all.candidates=FALSE)
     standardGeneric("plot_region"))
 setMethod("plot_region", "SCAN2", function(object, site=NA, chrom=NA, position=NA,
@@ -390,6 +404,7 @@ setMethod("plot_region", "summary.SCAN2", function(object, site=NA, chrom=NA, po
 #   All sites (training, candidate or not) are flipped indepedently (if
 #   necessary) to best match the local AB.  This can produce plots with
 #   very unsmooth AB patterns.
+#' @export
 helper_plot_region <- function(gatk, ab.fits, site=NA, chrom=NA, position=NA,
     upstream=5e4, downstream=5e4, gp.extend=1e5, n.gp.points=250, recompute=TRUE, show.all.candidates=FALSE)
 {
@@ -503,6 +518,7 @@ helper_plot_region <- function(gatk, ab.fits, site=NA, chrom=NA, position=NA,
 # NOTE: the 95% probability interval is in the NORMAL space, not the
 # fraction space [0,1]. After the logistic transform, the region in
 # fraction space may not be an HDR.
+#' @export
 plot_gp_confidence <- function(pos, gp.mu, gp.sd, df, sd.mult=2,
     logspace=FALSE, tube.col=rgb(0.9, 0.9, 0.9),
     line.col='black', tube.lty='solid', line.lty='solid', add=TRUE, ...)
@@ -541,6 +557,7 @@ plot_gp_confidence <- function(pos, gp.mu, gp.sd, df, sd.mult=2,
 # two sites.
 ###############################################################################
 
+#' @export
 setGeneric("plot_abmodel_cov", function(x, ...) standardGeneric("plot_abmodel_cov"))
 setMethod("plot_abmodel_cov", "SCAN2", function(x, ...) {
     helper_plot_abmodel_cov(abmodel_cov(x, type='all'), ...)
@@ -563,6 +580,7 @@ setMethod("plot_abmodel_cov", "list", function(x, ...) {
         xlab='Distance between hSNPs (log10)', ylab='Correlation between hSNP VAFs', ...)
 })
 
+#' @export
 helper_plot_abmodel_cov <- function(approx, ...) {
     plot(approx[,c('dist', 'neighbor.corrected')],
         log='x', type='b', pch=16, ylim=0:1,
@@ -580,6 +598,7 @@ helper_plot_abmodel_cov <- function(approx, ...) {
 # Plot a 2D histogram of single cell sequencing depth vs. bulk sequencing depth
 ###############################################################################
 
+#' @export
 setGeneric("plot_depth_profile", function(object, maxdp, keep.zero=FALSE, quantile=0.99)
     standardGeneric("plot_depth_profile"))
 setMethod("plot_depth_profile", "SCAN2", function(object, maxdp, keep.zero=FALSE, quantile=0.99) {
@@ -598,6 +617,7 @@ setMethod("plot_depth_profile", "summary.SCAN2", function(object, maxdp, keep.ze
     helper_plot_depth_profile(d=d, sex.ds=sex.ds, maxdp=maxdp, keep.zero=keep.zero, quantile=quantile)
 })
 
+#' @export
 helper_plot_depth_profile <- function(d, sex.ds, maxdp, keep.zero=FALSE, quantile=0.99) {
     # row and column 1 correspond to 0 depth. these usually completely
     # drown out the rest of the depth signal.
@@ -644,6 +664,7 @@ helper_plot_depth_profile <- function(d, sex.ds, maxdp, keep.zero=FALSE, quantil
 # spatial sensitivity model.
 ###############################################################################
 
+#' @export
 setGeneric('plot_sensitivity', function(object, min.tiles=150) standardGeneric('plot_sensitivity'))
 setMethod('plot_sensitivity', 'SCAN2', function(object, min.tiles=150) {
     layout(t(1:2))
@@ -667,6 +688,7 @@ setMethod('plot_sensitivity', 'summary.SCAN2', function(object, min.tiles=150) {
 
 # tilewidth=1kb by default. the het germline SNP rate in humans is about 1/1.5kb. so
 # to get a min. genomic region containing roughly ~100 hSNPs, need 150kb = 150 tiles.
+#' @export
 helper_plot_sensitivity <- function(maj, min, main, min.tiles=150) {
     plot(maj[n > min.tiles, .(pred, sens)], lwd=2, type='b', pch=20, col=1, main=main, ylim=0:1,
         xlab="Predicted sensitivity based on local covariates",
@@ -689,6 +711,7 @@ helper_plot_sensitivity <- function(maj, min, main, min.tiles=150) {
 # may not be available.
 ###############################################################################
 
+#' @export
 setGeneric('plot_sensitivity_covs', function(object, covs, muttype=c('snv', 'indel'), min.tiles=150)
     standardGeneric('plot_sensitivity_covs'))
 setMethod('plot_sensitivity_covs', 'SCAN2',
@@ -711,6 +734,7 @@ setMethod('plot_sensitivity_covs', 'summary.SCAN2',
     helper_plot_sensitivity_covs(tab=tab, muttype=muttype)
 })
 
+#' @export
 helper_plot_sensitivity_covs <- function(tab, muttype=c('snv', 'indel'), covs=unique(tab$cov.name)) {
     muttype <- match.arg(muttype)
 
@@ -766,6 +790,7 @@ helper_plot_sensitivity_covs <- function(tab, muttype=c('snv', 'indel'), covs=un
 # side of the plot), target.fdr is no longer a reasonable FDR estimator.
 ###############################################################################
 
+#' @export
 setGeneric('plot_target_fdr_effect', function(object, muttype=c('snv', 'indel'))
     standardGeneric('plot_target_fdr_effect'))
 setMethod('plot_target_fdr_effect', 'SCAN2',
@@ -784,6 +809,7 @@ setMethod('plot_target_fdr_effect', 'summary.SCAN2',
     helper_plot_target_fdr_effect(tab, selected.target.fdr=object@call.mutations.and.mutburden$selected.target.fdr)
 })
 
+#' @export
 helper_plot_target_fdr_effect <- function(tab, selected.target.fdr) {
     #fdr.used <- tab[selected.target.fdr == TRUE]$target.fdr
     layout(1:2)
@@ -796,6 +822,7 @@ helper_plot_target_fdr_effect <- function(tab, selected.target.fdr) {
     helper_plot_ideal_fdr_interpretation(tab=tab, selected.target.fdr=selected.target.fdr)
 }
 
+#' @export
 helper_plot_ideal_fdr_interpretation <- function(tab, selected.target.fdr) {
     plot(tab[target.fdr < 1/2,.(target.fdr, (1-target.fdr)*n.pass / (n.resampled.training.pass/total.resampled))],
         type='b', pch=20, log='x',
@@ -813,6 +840,7 @@ helper_plot_ideal_fdr_interpretation <- function(tab, selected.target.fdr) {
 # TODO: would be nice to make a similar plot but changing min.sc.dp.
 ###############################################################################
 
+#' @export
 setGeneric('plot_mutburden', function(object, muttype=c('snv', 'indel'))
     standardGeneric('plot_mutburden'))
 setMethod('plot_mutburden', 'SCAN2',
@@ -835,6 +863,7 @@ setMethod('plot_mutburden', 'summary.SCAN2',
 # this.muttype - don't name this "muttype" because that matches a column name in
 # the table. haven't figured out how to make data.table differentiate between a
 # column name and variable in the calling env.
+#' @export
 helper_plot_mutburden <- function(tab, selected.fdr) {
     plot(tab[target.fdr < 1,.(target.fdr, burden)],
         type='b', pch=20, log='x',
@@ -849,6 +878,7 @@ helper_plot_mutburden <- function(tab, selected.fdr) {
 # Plot GC content bias.
 ###############################################################################
 
+#' @export
 setGeneric('plot_gc_bias', function(x, separate=TRUE, ...) standardGeneric('plot_gc_bias'))
 setMethod('plot_gc_bias', 'SCAN2', function(x, separate=TRUE, ...) {
     helper_plot_gc_bias(gc_bias(x), binned.counts=binned_counts(x, type='ratio', along='gc'), separate=separate, ...)
@@ -867,6 +897,7 @@ setMethod('plot_gc_bias', 'list', function(x, separate=FALSE, ...) {
     helper_plot_gc_bias(gc_bias(x), binned.counts=binned_counts(x, type='ratio', along='gc'), separate=separate, ...)
 })
 
+#' @export
 helper_plot_gc_bias <- function(gc.bias, binned.counts, separate=FALSE, max.nrow=3, ...) {
     if (separate & ncol(gc.bias) > 2) {
         # 0 prevents plotting in layout()
@@ -906,6 +937,7 @@ helper_plot_gc_bias <- function(gc.bias, binned.counts, separate=FALSE, max.nrow
 # expect.
 ###############################################################################
 
+#' @export
 setGeneric('plot_binned_counts', function(x, type=c('count', 'ratio', 'ratio.gcnorm', 'cnv'), max.nrow=7) standardGeneric('plot_binned_counts'))
 setMethod('plot_binned_counts', 'SCAN2',
     function(x, type=c('cnv', 'count', 'ratio', 'ratio.gcnorm'), max.nrow=7)
@@ -934,6 +966,7 @@ setMethod('plot_binned_counts', 'list',
         helper_plot_binned_counts(object@binned.counts$sc, sample.name=object@single.cell, type=type, nrow=nrow)
 })
 
+#' @export
 helper_plot_binned_counts <- function(binned.counts, sample.name, ylim, ylab, nrow=1, type=c('cnv', 'count', 'ratio', 'ratio.gcnorm'), ...) {
     chrs.in.order <- binned.counts[!duplicated(chr)]$chr
     type <- match.arg(type)
@@ -997,6 +1030,7 @@ helper_plot_binned_counts <- function(binned.counts, sample.name, ylim, ylab, nr
 # Plot the allele balance distribution.
 ###############################################################################
 
+#' @export
 setGeneric('plot_ab_distn', function(x, type=c('af', 'ab'), ...) standardGeneric('plot_ab_distn'))
 setMethod('plot_ab_distn', 'SCAN2', function(x, type=c('af', 'ab'), ...) {
     helper_plot_ab_distn(ab_distn(x, type), ...)
@@ -1015,6 +1049,7 @@ setMethod('plot_ab_distn', 'list', function(x, type=c('af', 'ab'), ...) {
     helper_plot_ab_distn(ab_distn(x, type=type), ...)
 })
 
+#' @export
 helper_plot_ab_distn <- function(abmat, ...) {
     lwd <- ifelse(ncol(abmat) > 5, 1, 2)
     # The x values are the same across `ablist' because density() is applied
@@ -1030,6 +1065,7 @@ helper_plot_ab_distn <- function(abmat, ...) {
 # for a (single cell DP x bulk DP) plot.
 ###############################################################################
 
+#' @export
 setGeneric('plot_dp_distn', function(x, ...) standardGeneric('plot_dp_distn'))
 setMethod('plot_dp_distn', 'SCAN2', function(x, ...) {
     helper_plot_dp_distn(dp_distn(x), ...)
@@ -1049,6 +1085,7 @@ setMethod('plot_dp_distn', 'list', function(x, ...) {
     helper_plot_dp_distn(dp_distn(x), ...)
 })
 
+#' @export
 helper_plot_dp_distn <- function(dpmat, ...) {
     lwd <- ifelse(ncol(dpmat) > 5, 1, 2)
     mean.dps <- apply(dpmat, 2, function(col) sum(0:(length(col)-1)*col)/sum(col))
@@ -1068,6 +1105,7 @@ helper_plot_dp_distn <- function(dpmat, ...) {
 # Plot the MAPD curve(s)
 ###############################################################################
 
+#' @export
 setGeneric('plot_mapd', function(x, type=c('curve', 'canonical'), ...) standardGeneric('plot_mapd'))
 setMethod('plot_mapd', 'SCAN2', function(x, type=c('curve', 'canonical'), ...) {
     helper_plot_mapd(mapd(x, type), type=type, ...)
@@ -1086,6 +1124,7 @@ setMethod('plot_mapd', 'list', function(x, type=c('curve', 'canonical'), ...) {
     helper_plot_mapd(mapd(x, type=type), type=type, ...)
 })
 
+#' @export
 helper_plot_mapd <- function(mapds, type=c('curve', 'canonical'), ...) {
     type <- match.arg(type)
     if (type == 'curve') {
@@ -1109,6 +1148,7 @@ helper_plot_mapd <- function(mapds, type=c('curve', 'canonical'), ...) {
 # Plot an overview of mutation signature rescue
 ###############################################################################
 
+#' @export
 setGeneric('plot_mutsig_rescue', function(x, muttype=c('snv', 'indel')) standardGeneric('plot_mutsig_rescue'))
 setMethod('plot_mutsig_rescue', 'SCAN2', function(x, muttype=c('snv', 'indel')) {
     muttype <- match.arg(muttype)
@@ -1132,6 +1172,7 @@ setMethod('plot_mutsig_rescue', 'list', function(x, muttype=c('snv', 'indel')) {
     helper_plot_mutsig_rescue(x, mutsig.rescue=x[[1]]@mutsig.rescue[[muttype]], muttype=muttype)
 })
 
+#' @export
 helper_plot_mutsig_rescue <- function(x, mutsig.rescue, muttype=c('snv', 'indel')) {
     muttype <- match.arg(muttype)
 
@@ -1176,6 +1217,7 @@ helper_plot_mutsig_rescue <- function(x, mutsig.rescue, muttype=c('snv', 'indel'
 # UpSet plot of shared mutation counts
 ###############################################################################
 
+#' @export
 setGeneric('plot_shared', function(x, muttype=c('both', 'snv', 'indel'), method=c('calls', 'classifier')) standardGeneric('plot_shared'))
 
 # "shared" does not make sense applied to individual SCAN2 or summary objects
@@ -1188,6 +1230,7 @@ setMethod('plot_shared', 'list', function(x, muttype=c('both', 'snv', 'indel'), 
     helper_plot_shared(shared(x, muttype=muttype, method=method))
 })
 
+#' @export
 helper_plot_shared <- function(tab, max.intersects=100) {
     if (nrow(tab) == 0) {
         plot(0, pch=NA, xaxt='n', yaxt='n', bty='n', xlab='', ylab='')

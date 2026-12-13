@@ -15,6 +15,7 @@
 # training sets.
 
 
+#' @export
 cigar_emp_score <- function (training, test, which = c("id", "hs"), legacy=FALSE, quiet=FALSE) {
     xt <- training[[paste0(which, ".score.x")]]
     yt <- training[[paste0(which, ".score.y")]]
@@ -50,6 +51,7 @@ cigar_emp_score <- function (training, test, which = c("id", "hs"), legacy=FALSE
 }
 
 
+#' @export
 compute_cigar_scores <- function(cigar.data) {
     cigar.data[, c('id.score.y', 'id.score.x', 'hs.score.y', 'hs.score.x') :=
         list(ID.cigars / dp.cigars,
@@ -59,6 +61,7 @@ compute_cigar_scores <- function(cigar.data) {
 }
 
 
+#' @export
 read_cigar_data <- function(path, region, quiet=FALSE) {
     if (!quiet) cat('Importing CIGAR stats from', path, '\n')
     col.classes <- c('character', rep('integer', 6))
@@ -66,6 +69,7 @@ read_cigar_data <- function(path, region, quiet=FALSE) {
 }
 
         
+#' @export
 setGeneric("add_cigar_data", function(object, sc.cigars.path, bulk.cigars.path, quiet=FALSE)
     standardGeneric("add_cigar_data"))
 setMethod("add_cigar_data", "SCAN2", function(object, sc.cigars.path, bulk.cigars.path, quiet=FALSE) {
@@ -92,6 +96,7 @@ setMethod("add_cigar_data", "SCAN2", function(object, sc.cigars.path, bulk.cigar
 
 # It would be nice to use all training sites for this; however, computing excess
 # cigar scores is O(n^2), n=number of null sites.
+#' @export
 cigar_get_null_sites <- function(object, path=NULL, legacy=TRUE, quiet=FALSE) {
     if (is.null(path)) {
         check_slots(object, c('gatk', 'cigar.data'))
@@ -110,6 +115,7 @@ cigar_get_null_sites <- function(object, path=NULL, legacy=TRUE, quiet=FALSE) {
 }
 
 
+#' @export
 setGeneric("compute_excess_cigar_scores", function(object, null.path=NULL, precomputed.path=NULL, legacy=TRUE, quiet=FALSE)
     standardGeneric("compute_excess_cigar_scores"))
 setMethod("compute_excess_cigar_scores", "SCAN2", function(object, null.path=NULL, precomputed.path=NULL, legacy=TRUE, quiet=FALSE) {

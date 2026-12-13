@@ -1,3 +1,4 @@
+#' @export
 helper_vcf_header <- function(object, ref.genome) {
     # read the FASTA index for the reference
     fai <- read.table(paste0(ref.genome, '.fai'), sep='\t', stringsAsFactors=F)
@@ -40,6 +41,7 @@ helper_vcf_header <- function(object, ref.genome) {
     vcf.header
 }
 
+#' @export
 helper_build_info_string <- function(gatk) {
     info <- sprintf("MSC=%s;BALT_LOWMQ=%s",
         ifelse(is.na(gatk$mutsig), '.', gatk$mutsig),
@@ -53,6 +55,7 @@ helper_build_info_string <- function(gatk) {
 # Write out a results data frame to out.file
 # set file to NULL to return the VCF data in a data.table rather
 # than writing to file.
+#' @export
 setGeneric("write_vcf", function(object, file, gatktab=data(object), simple.filters=FALSE, overwrite=FALSE, config=object@config)
     standardGeneric("write_vcf"))
 setMethod("write_vcf", "SCAN2", function(object, file, gatktab=data(object), simple.filters=FALSE, overwrite=FALSE, config=object@config)
@@ -76,6 +79,7 @@ setMethod("write_vcf", "summary.SCAN2", function(object, file, gatktab=data(obje
         simple.filters=simple.filters, overwrite=overwrite)
 })
 
+#' @export
 helper_write_vcf <- function(gatktab, file, header, target.fdr, genome.string, simple.filters=FALSE, overwrite=FALSE) {
     write.file <- !is.null(file)
 

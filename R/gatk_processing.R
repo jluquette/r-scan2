@@ -6,6 +6,7 @@ gatk.meta.cols <- c(
     refnt='character',
     altnt='character'
 )
+#' @export
 read_gatk_1sample <- function(path, sample.id, region=NULL, quiet=FALSE) {
     read_table_1sample(path=path, sample.id=sample.id, region=region,
         meta.cols=gatk.meta.cols, quiet=quiet)
@@ -41,6 +42,7 @@ integrated.table.meta.cols <- c(
     somatic.candidate='logical',
     resampled.training.site='logical'
 )
+#' @export
 read_integrated_table_1sample <- function(path, sample.id, region=NULL, quiet=FALSE) {
     read_table_1sample(path=path, sample.id=sample.id, region=region,
         meta.cols=integrated.table.meta.cols, quiet=quiet)
@@ -57,6 +59,7 @@ read_integrated_table_1sample <- function(path, sample.id, region=NULL, quiet=FA
 # region can be a GRanges object with a single interval to read only
 # a subset of the GATK table. The table is tabix indexed, so this can
 # be done quickly.
+#' @export
 read_table_1sample <- function(path, sample.id, meta.cols, region=NULL, quiet=FALSE) {
     if (!quiet) cat("Importing GATK table..\n")
 
@@ -120,6 +123,7 @@ read_table_1sample <- function(path, sample.id, meta.cols, region=NULL, quiet=FA
 #          from other tissues).
 #
 # only `gatk.meta` is modified (by reference).
+#' @export
 annotate_gatk_counts <- function(gatk.meta, gatk, bulk.sample, sc.samples, legacy=FALSE, quiet=FALSE) {
     col.strings <- colnames(gatk)
     tot.cols <- length(col.strings)
@@ -178,6 +182,7 @@ annotate_gatk_counts <- function(gatk.meta, gatk, bulk.sample, sc.samples, legac
 #
 # This can be slow with add.mutsig, particularly for indels. Best used
 # on chunked data.
+#' @export
 annotate_gatk <- function(gatk, genome.string, add.mutsig=TRUE) {
     data.table::setkey(gatk, chr, pos, refnt, altnt)
 
@@ -206,6 +211,7 @@ annotate_gatk <- function(gatk, genome.string, add.mutsig=TRUE) {
 
 
 # 'gatk' is a data.table to be modified by reference
+#' @export
 annotate_gatk_lowmq <- function(gatk, path, bulk, region, quiet=FALSE) {
     lowmq <- read_gatk_1sample(path, sample.id=bulk, region=region, quiet=quiet)
     data.table::setkey(lowmq, chr, pos, refnt, altnt)
@@ -227,6 +233,7 @@ annotate_gatk_lowmq <- function(gatk, path, bulk, region, quiet=FALSE) {
 # To annotate phasing status (phased.hap1, phased.hap2) the estimated
 # phase needs to be joined to a single cell table with alt and ref read
 # counts. Based on phase, (alt,ref) maps to either (hap1,hap2) or (hap2,hap1).
+#' @export
 annotate_gatk_phasing <- function(gatk, phasing.path, region, haploid.chroms, quiet=FALSE) {
     phase.data <- read_tabix_data(path=phasing.path, region=region, quiet=quiet,
         colClasses=list(character='chr'))
@@ -258,6 +265,7 @@ annotate_gatk_phasing <- function(gatk, phasing.path, region, haploid.chroms, qu
 # not throw off filters) will be joined. this is easily discernable from
 # real data since unique.donors can never be <1 for any non-ref site in
 # this sample (the donor would include this one).
+#' @export
 annotate_gatk_panel <- function(gatk, panel.path, region=NULL, quiet=FALSE) {
     if (!is.null(panel.path)) {
         panel <- read_tabix_data(path=panel.path, region=region, quiet=quiet,
@@ -295,6 +303,7 @@ annotate_gatk_panel <- function(gatk, panel.path, region=NULL, quiet=FALSE) {
 #
 # Any filter not dependent on specific single cell info (e.g., min.bulk.dp)
 # should be applied here.
+#' @export
 annotate_gatk_candidate_loci <- function(gatk, snv.min.bulk.dp, snv.max.bulk.alt, snv.max.bulk.af, snv.max.bulk.binom.prob, indel.min.bulk.dp, indel.max.bulk.alt, indel.max.bulk.af, indel.max.bulk.binom.prob, mode=c('new', 'legacy'))
 {
     mode <- match.arg(mode)
@@ -358,6 +367,7 @@ annotate_gatk_candidate_loci <- function(gatk, snv.min.bulk.dp, snv.max.bulk.alt
 #      CIGAR op filters (indel ops) is actually incorrect either way.
 # In any case, this likely has a relatively insignificant effect so we are leaving it as
 # it was in legacy calling for now.
+#' @export
 gatk_resample_training_sites <- function(gatk, M=20, seed=0) {
     ret <- list()
 
@@ -390,6 +400,7 @@ gatk_resample_training_sites <- function(gatk, M=20, seed=0) {
 
 # Write, bgzip and tabix index the integrated table
 # 'out.tab' is TEMPORARY. The final file is out.tab.gz.
+#' @export
 write_integrated_table <- function(inttab, out.tab,
     out.tab.gz=paste0('out.tab', '.gz'), overwrite=FALSE)
 {

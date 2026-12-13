@@ -64,6 +64,7 @@ test_tol <- function(a, b, msg, tolerance=1e-6, verbose=FALSE) {
 #
 # report.mem - passed to perfcheck(). Each memory report runs gc() twice;
 #       on the test data this more than doubles the runtime.
+#' @export
 testpipe <- function(test.data=c('legacy_tiny', 'legacy_chr22', 'hg38_tiny', 'legacy_custom'), verbose=FALSE, custom=NULL, legacy=TRUE, n.cores=parallelly::availableCores(), rebuild.integrated.table=TRUE, report.mem=FALSE)
 {
     if (n.cores > 1) {
@@ -160,6 +161,7 @@ testpipe <- function(test.data=c('legacy_tiny', 'legacy_chr22', 'hg38_tiny', 'le
 }
 
 
+#' @export
 test_output <- function(pipeline.output,
     test.data=attr(pipeline.output, 'testpipe.test.data'),
     custom=attr(pipeline.output, 'testpipe.custom'),

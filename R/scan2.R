@@ -8,6 +8,7 @@ setClassUnion('null.or.character', c('NULL', 'character'))
 
 # if adding new slots to the class, be sure to update concat(...)
 # to combine the slots properly.
+#' @export
 setClass("SCAN2", slots=c(
     package.version='null.or.character',
     pipeline.version='null.or.character',
@@ -40,6 +41,7 @@ setClass("SCAN2", slots=c(
 
 # Just a wrapper on read_yaml for now.  Maybe some other handy parsing (or
 # checking) later.
+#' @export
 read_config <- function(file.name) {
     yaml::read_yaml(file.name)
 }
@@ -64,6 +66,7 @@ check_chunked <- function(object, message) {
         warning(paste('this object may be a chunked (for parallelization) object.  found', sum(not.covered), 'analysis regions not covered:', message))
 }
 
+#' @export
 get_rscan2_version <- function() {
     v <- utils::packageDescription('scan2')
 
@@ -88,6 +91,7 @@ get_rscan2_version <- function() {
 # Only one of the above two methods can be used.
 # "Pipeline" versioning refers to the external snakemake pipeline that
 # prepares input for the R SCAN2 library to analyze.
+#' @export
 make_scan <- function(config, config.path, single.cell='NOT_SPECIFIED_BY_USER', region=NULL,
     pipeline.version=NA, pipeline.buildnum=NA, pipeline.githash=NA)
 {
@@ -140,6 +144,7 @@ make_scan <- function(config, config.path, single.cell='NOT_SPECIFIED_BY_USER', 
 
 
 # Extract all static filter params from the configuration file
+#' @export
 parse_static_filter_params <- function(config) {
     setNames(lapply(c('snv', 'indel'), function(mt) {
         list(
@@ -167,6 +172,7 @@ parse_static_filter_params <- function(config) {
 
 # Format of GATK intervals: chrom:start-end
 # positions are 1-indexed, inclusive on both sides
+#' @export
 parse_analysis_regions_to_granges <- function(config) {
     split1 <- strsplit(config$analysis_regions, ':')
     split2 <- strsplit(sapply(split1, `[`, 2), '-')
@@ -273,6 +279,7 @@ check_slots <- function(object, slots, abort=TRUE) {
 # to use: e.g., x <- do.call(concat, xs)
 # where xs is a list of SCAN2 chunks. the chunks must not overlap. one day this
 # might be enforced programatically
+#' @export
 setGeneric("concat", function(...) standardGeneric("concat"))
 setMethod("concat", signature="SCAN2", function(...) {
     args <- list(...)
@@ -407,6 +414,7 @@ setMethod("concat", signature="SCAN2", function(...) {
 
 
 
+#' @export
 setGeneric("read_integrated_table", function(object, path, quiet=FALSE)
     standardGeneric("read_integrated_table"))
 setMethod("read_integrated_table", "SCAN2", function(object, path, quiet=FALSE) {
@@ -428,6 +436,7 @@ setMethod("read_integrated_table", "SCAN2", function(object, path, quiet=FALSE) 
 # Add AB Gaussian process parameter fits for each chromosome.
 # These take a long time to compute, so the snakemake pipeline will almost
 # always be necessary here.
+#' @export
 setGeneric("add_ab_fits", function(object, path)
     standardGeneric("add_ab_fits"))
 setMethod("add_ab_fits", "SCAN2", function(object, path) {
@@ -461,6 +470,7 @@ setMethod("add_ab_fits", "SCAN2", function(object, path) {
 #         accuracy.
 #   - alim, blim, clim, dlim - starting bounds for the (a,b,c,d) parameter
 #         space.
+#' @export
 setGeneric("compute_ab_fits", function(object, path, chroms, #=1:22,
     n.cores=parallelly::availableCores(),
     logp.samples.per.step=20000, refine.n.steps=4, refine.top.n=50,
@@ -517,6 +527,7 @@ setMethod("compute_ab_fits", "SCAN2", function(object, path, chroms, #=1:22,
 #
 # path - if not NULL, then assumes the file contains already-computed AB
 #        estimates in a bgzipped, tabix-indexed file.
+#' @export
 setGeneric("compute_ab_estimates", function(object, path=NULL, quiet=FALSE)
     standardGeneric("compute_ab_estimates"))
 setMethod("compute_ab_estimates", "SCAN2", function(object, path=NULL, quiet=FALSE)
@@ -555,6 +566,7 @@ setMethod("compute_ab_estimates", "SCAN2", function(object, path=NULL, quiet=FAL
 
 # path - if not NULL, then assumes the file contains already-computed model
 #        estimates in a bgzipped, tabix-indexed file.
+#' @export
 setGeneric("compute_models", function(object, path=NULL, verbose=TRUE)
     standardGeneric("compute_models"))
 setMethod("compute_models", "SCAN2", function(object, path=NULL, verbose=TRUE)
@@ -589,6 +601,7 @@ setMethod("compute_models", "SCAN2", function(object, path=NULL, verbose=TRUE)
 })
 
 
+#' @export
 setGeneric("compute_fdr_prior_data", function(object, mode=c('legacy', 'new'), quiet=FALSE)
     standardGeneric("compute_fdr_prior_data"))
 setMethod("compute_fdr_prior_data", "SCAN2", function(object, mode=c('legacy', 'new'), quiet=FALSE)
@@ -641,6 +654,7 @@ setMethod("compute_fdr_prior_data", "SCAN2", function(object, mode=c('legacy', '
 })
 
 
+#' @export
 setGeneric("compute_fdr", function(object, path, mode=c('legacy', 'new'), quiet=FALSE)
     standardGeneric("compute_fdr"))
 setMethod("compute_fdr", "SCAN2", function(object, path, mode=c('legacy', 'new'), quiet=FALSE)
@@ -750,6 +764,7 @@ mda.indel.artifact.mutsigs <- c(
 #               generate no such CIGAR ops, causing all points to have the same scores.
 #               in that case, allowing >= cutoff effectively disables the filter, which
 #               is necessary.
+#' @export
 setGeneric("compute_static_filters", function(object, mode=c('new', 'legacy'))
         standardGeneric("compute_static_filters"))
 setMethod("compute_static_filters", "SCAN2", function(object, mode=c('new', 'legacy'))
@@ -818,6 +833,7 @@ setMethod("compute_static_filters", "SCAN2", function(object, mode=c('new', 'leg
 # full single cell+bulk count table is available. Information shared across single
 # cells is useful to improve phasing and the final phase decision should be
 # consistent across single cells.
+#' @export
 read_and_annotate_integrated_table <- function(path, sample.id, region=NULL, quiet=FALSE) {
     tr <- read_integrated_table_1sample(path, sample.id, region=region, quiet=quiet)
     setindex(tr, resampled.training.site)
@@ -837,6 +853,7 @@ read_and_annotate_integrated_table <- function(path, sample.id, region=NULL, qui
 }
 
 
+#' @export
 read_training_hsnps <- function(path, sample.id, region=NULL, quiet=FALSE) {
     read_and_annotate_integrated_table(path=path, sample.id=sample.id, region=region, quiet=quiet)[training.site == TRUE & muttype == 'snv']
 }
@@ -857,6 +874,7 @@ read_training_hsnps <- function(path, sample.id, region=NULL, quiet=FALSE) {
 #
 # N.B. because call.mutations must not be called on chunked SCAN2 objects,
 # mode=legacy is not computationally feasible.
+#' @export
 setGeneric("call_mutations", function(object, target.fdr=0.01, quiet=FALSE)
         standardGeneric("call_mutations"))
 setMethod("call_mutations", "SCAN2", function(object, target.fdr=0.01, quiet=FALSE)
@@ -942,6 +960,7 @@ setMethod("call_mutations", "SCAN2", function(object, target.fdr=0.01, quiet=FAL
 })
 
 
+#' @export
 setGeneric("add_depth_profile", function(object, depth.path)
         standardGeneric("add_depth_profile"))
 setMethod("add_depth_profile", "SCAN2", function(object, depth.path) {
@@ -958,6 +977,7 @@ setMethod("add_depth_profile", "SCAN2", function(object, depth.path) {
 })
 
 
+#' @export
 setGeneric("add_binned_counts", function(object, sc.path, bulk.path, gc.path)
         standardGeneric("add_binned_counts"))
 setMethod("add_binned_counts", "SCAN2", function(object, sc.path, bulk.path, gc.path) {
@@ -977,6 +997,7 @@ setMethod("add_binned_counts", "SCAN2", function(object, sc.path, bulk.path, gc.
 #   For PTA data, covariance analysis suggests most local AB information is within
 #   10 kB. Thus, with the default sens.tilewidth=1kb, neighborhood.tiles=10 should
 #   be a reasonable default.
+#' @export
 setGeneric("add_sensitivity_covariates", function(object, abmodel.covs.path, depth.covs.path, neighborhood.tiles=10)
         standardGeneric("add_sensitivity_covariates"))
 setMethod("add_sensitivity_covariates", "SCAN2", function(object, abmodel.covs.path, depth.covs.path, neighborhood.tiles=10)
@@ -1027,6 +1048,7 @@ setMethod("add_sensitivity_covariates", "SCAN2", function(object, abmodel.covs.p
 })
 
 
+#' @export
 setGeneric("compute_sensitivity_models", function(object, seed=0) standardGeneric("compute_sensitivity_models"))
 setMethod("compute_sensitivity_models", "SCAN2", function(object, seed=0) {
     data <- object@spatial.sensitivity$data

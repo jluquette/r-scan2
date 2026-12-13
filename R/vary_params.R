@@ -40,6 +40,7 @@
 #   1 - report only messages from this function, suppress messages from called functions
 #       (fcontrol is particularly noisy)
 #   2 - do not report messages
+#' @export
 setGeneric("update_static_filter_params", function(object, fdr.prior.mode, fdr.mode, compute.static.filters.mode, new.params=list(snv=list(), indel=list()), quiet=0)
     standardGeneric("update_static_filter_params"))
 setMethod("update_static_filter_params", "SCAN2", function(object, fdr.prior.mode, fdr.mode, compute.static.filters.mode, new.params=list(snv=list(), indel=list()), quiet=0) {
@@ -123,6 +124,7 @@ setMethod("update_static_filter_params", "SCAN2", function(object, fdr.prior.mod
 
 # Get some useful metrics about how many mutations were called in `object` and
 # how the total mutation burden was estimated.
+#' @export
 vary_get_metrics <- function(object, param.name, param.value) {
     snv.total.resampled <- object@gatk[, sum(muttype == 'snv' & resampled.training.site == TRUE, na.rm=TRUE)]
     indel.total.resampled <- object@gatk[, sum(muttype == 'indel' & resampled.training.site == TRUE, na.rm=TRUE)]
@@ -165,6 +167,7 @@ vary_get_metrics <- function(object, param.name, param.value) {
 #      (param value, index in full object@gatk table)
 # The gatk table is very wide, so even saving a few thousand rows requires
 # ~100kb of memory.
+#' @export
 vary_get_calls <- function(object, param.name, param.value) {
     ret <- data.table(gatk.idx=which(object@gatk$pass))
     # not sure how to set name programatically, so create a table and update the name
@@ -198,6 +201,7 @@ vary_get_calls <- function(object, param.name, param.value) {
 #       possibly destroying the real results.  Copying the object avoids this.
 #       When varying more than one parameter, it is faster for the caller to
 #       create an object rather than always copying in each nested vary.param call.
+#' @export
 vary_static_filter_param <- function(object, param.name, param.values, new.params=list(),
     make.copy=TRUE, progress=TRUE, inner.function=NULL)
 {
@@ -253,6 +257,7 @@ vary_static_filter_param <- function(object, param.name, param.values, new.param
 #       the SCAN2 object needs to be copied before varying calling parameters or it
 #       will be overwritten. this is optional since, in some cases, callers want to
 #       make their own copies.
+#' @export
 vary_target_fdr <- function(object, target.fdrs, selected.target.fdr=object@call.mutations$target.fdr, make.copy=TRUE, progress=TRUE) {
     target.fdrs <- unique(sort(c(selected.target.fdr, target.fdrs)))
 

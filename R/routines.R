@@ -1,5 +1,6 @@
 # given two data frames of somatic and germline locations, annotate
 # the somatic data frame with the position of the nearest germline entry.
+#' @export
 find_nearest_germline <- function (som, germ, chrs) {
     som$nearest.het <- NA
     for (chr in chrs) {
@@ -16,6 +17,7 @@ find_nearest_germline <- function (som, germ, chrs) {
 }
 
 # d is a vector of distances to the nearest hSNP
+#' @export
 get_distance_distn <- function(d, min=1, max=5) {
     h <- hist(d[d >= min & d <= max], breaks=50, plot=FALSE)
     h$density <- h$density / sum(h$density)
@@ -38,6 +40,7 @@ muttype.map <- c(
     'T>G'='T>G'
 )
 
+#' @export
 get_3mer <- function(df, chr, pos, refnt, altnt,
     genome=BSgenome.Hsapiens.1000genomes.hs37d5::BSgenome.Hsapiens.1000genomes.hs37d5,
     verbose=FALSE)
@@ -84,6 +87,7 @@ get_3mer <- function(df, chr, pos, refnt, altnt,
 # range phasing.
 #
 # 'pht' is a data.table that is modified by reference.
+#' @export
 adjust_phase <- function(pht, dist.cutoff=1e4, quiet=FALSE) {
     if (!quiet) cat("WARNING: adjust.phase is EXPERIMENTAL!\n")
 
