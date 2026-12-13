@@ -100,12 +100,11 @@ testpipe <- function(test.data=c('legacy_tiny', 'legacy_chr22', 'legacy_custom')
     config.yaml <- fpath('config.yaml')
 
     # The test configs set mimic_legacy: true. For legacy=FALSE, run the
-    # production code path from a copy of the config with mimic_legacy: false.
-    # The prebuilt integrated tables were made in legacy mode, so the table
-    # must be rebuilt.
+    # production code path from a copy of the config with mimic_legacy: false,
+    # and use the prebuilt production-mode integrated table (see
+    # data-raw/legacy_test_data/build_production_integrated_table.R).
+    prebuilt.int.tab <- fpath(if (legacy) 'integrated_table.tab.gz' else 'production_integrated_table.tab.gz')
     if (!legacy) {
-        if (!rebuild.integrated.table)
-            stop('legacy=FALSE requires rebuild.integrated.table=TRUE: the prebuilt integrated tables were made in legacy mode')
         config <- yaml::read_yaml(config.yaml)
         config$mimic_legacy <- FALSE
         config.yaml <- tempfile(fileext='.yaml')
@@ -131,7 +130,7 @@ testpipe <- function(test.data=c('legacy_tiny', 'legacy_chr22', 'legacy_custom')
         write.integrated.table(inttab=x$gatk, out.tab=int.tab.path, out.tab.gz=int.tab.gz.path)
     } else {
         cat("Using prebuilt integrated table. Use rebuild.integrated.table=TRUE to test table integration code.\n")
-        int.tab.gz.path <- fpath('integrated_table.tab.gz')
+        int.tab.gz.path <- prebuilt.int.tab
     }
 
     # Now a true object for a specific single cell is needed
