@@ -17,6 +17,7 @@ if (!identical(R.version$arch, "x86_64"))
     stop("record baselines on x86-64 only")
 
 library(scan2)
+source(file.path("tests", "testthat", "helper-scan2.R"))   # test_platform()
 n.cores <- max(1L, as.integer(parallelly::availableCores()) - 1L)
 outdir <- file.path("tests", "testthat", "baselines")
 dir.create(outdir, showWarnings=FALSE, recursive=TRUE)
@@ -31,6 +32,8 @@ for (test.data in test.sets) {
         x <- testpipe(test.data=test.data, legacy=legacy, n.cores=n.cores,
             rebuild.integrated.table=TRUE)
         x@package.version <- "baseline"
+        # results are compared exactly only on the platform that recorded them
+        attr(x, "test.platform") <- test_platform()
         path <- file.path(outdir, paste0(test.data, "_", mode, ".rds"))
         saveRDS(x, path, compress="xz")
         cat("Wrote", path, "(", round(file.size(path) / 1024), "KB )\n")

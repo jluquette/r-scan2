@@ -76,3 +76,24 @@ strip_for_baseline <- function(x) {
     x@package.version <- "baseline"
     x
 }
+
+# What floating-point results depend on: R build, R version, BLAS and LAPACK.
+# Baselines store the signature of the platform that recorded them; results
+# are compared exactly only on that platform.
+test_platform <- function() {
+    c(platform=R.version$platform,
+      R=paste(R.version$major, R.version$minor, sep="."),
+      BLAS=basename(extSoftVersion()[["BLAS"]]),
+      LAPACK=basename(La_library()))
+}
+
+# A slot's value in a form that compares by content. GRanges are reduced to
+# their ranges and seqinfo tables: Bioconductor releases differ in the S4
+# class metadata of Seqinfo, which would otherwise make equal regions differ.
+comparable_slot <- function(x, s) {
+    v <- methods::slot(x, s)
+    if (methods::is(v, "GRanges"))
+        v <- list(ranges=as.data.frame(v),
+            seqinfo=as.data.frame(GenomeInfoDb::seqinfo(v)))
+    v
+}
