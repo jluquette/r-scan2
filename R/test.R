@@ -88,6 +88,19 @@ testpipe <- function(test.data=c('legacy_tiny', 'legacy_chr22', 'legacy_custom')
     depth.covs <- fpath('depth_covariates.tab.gz')
     config.yaml <- fpath('config.yaml')
 
+    # The test configs set mimic_legacy: true. For legacy=FALSE, run the
+    # production code path from a copy of the config with mimic_legacy: false.
+    # The prebuilt integrated tables were made in legacy mode, so the table
+    # must be rebuilt.
+    if (!legacy) {
+        if (!rebuild.integrated.table)
+            stop('legacy=FALSE requires rebuild.integrated.table=TRUE: the prebuilt integrated tables were made in legacy mode')
+        config <- yaml::read_yaml(config.yaml)
+        config$mimic_legacy <- FALSE
+        config.yaml <- tempfile(fileext='.yaml')
+        yaml::write_yaml(config, config.yaml)
+    }
+
     if (rebuild.integrated.table) {
         # This is a file to be written out. Would be nice to allow an already-created
         # table to be supplied to run.pipeline, but that would require special support
