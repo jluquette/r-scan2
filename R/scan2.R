@@ -98,11 +98,10 @@ make.scan <- function(config, config.path, single.cell='NOT_SPECIFIED_BY_USER', 
     if (!missing(config.path))
         config <- read.config(config.path)
 
-    # Single cells may be missing from the amplification list.
-    amplification <- toupper(config$amplification[single.cell])
-    # toupper() converts NULL -> "NULL"
-    if (amplification == "NULL")
-        amplification <- 'UNKNOWN'
+    # Single cells may be missing from the amplification list, or the
+    # amplification list may be absent from the config altogether.
+    amplification <- config$amplification[[single.cell]]
+    amplification <- if (is.null(amplification)) 'UNKNOWN' else toupper(amplification)
 
     object <- new("SCAN2",
         package.version=get.rscan2.version(),
@@ -946,9 +945,9 @@ setMethod("call.mutations", "SCAN2", function(object, target.fdr=0.01, quiet=FAL
 setGeneric("add.depth.profile", function(object, depth.path)
         standardGeneric("add.depth.profile"))
 setMethod("add.depth.profile", "SCAN2", function(object, depth.path) {
-    vars <- load(depth.path)  # should contain two objects: dptab and clamp.dp
-    if (!all(c('dptab', 'clamp.dp') %in% vars))
-        stop('depth.profile RDA file expected to contain dptab and clamp.dp objects')
+    vars <- load(depth.path)  # should contain three objects: dptab, dptabs.sex and clamp.dp
+    if (!all(c('dptab', 'dptabs.sex', 'clamp.dp') %in% vars))
+        stop('depth.profile RDA file expected to contain dptab, dptabs.sex and clamp.dp objects')
 
     object@depth.profile <- list(
         dptab=dptab,
