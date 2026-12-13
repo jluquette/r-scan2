@@ -467,7 +467,7 @@ summarize_ab_distn <- function(object, quiet=FALSE) {
         ret$all.sites$af <- approxify(object@gatk$af)
         ret$all.sites$gp.mu <- approxify(object@gatk$gp.mu)
         ret$all.sites$gp.sd <- approxify(object@gatk$gp.sd)
-        if ('training.site' %in% colnames(object@gatk) & nrow(object@gatk[training.site==TRUE]) > 0) {
+        if ('training.site' %in% colnames(object@gatk) && nrow(object@gatk[training.site==TRUE]) > 0) {
             tdata <- object@gatk[training.site==TRUE & muttype == 'snv', .(af, gp.mu, gp.sd)]
             ret$training.sites$af <- approxify(tdata$af)
             ret$training.sites$gp.mu <- approxify(tdata$gp.mu)

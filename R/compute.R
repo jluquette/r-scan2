@@ -71,7 +71,7 @@ get_training_sites_for_abmodel <- function(object, region,
 
         # nrow(object@gatk) > 0: don't give up in heterochromatic arms of, e.g., chr13
         # where there are neither hSNPs nor somatic candidates.
-        if (nrow(training.hsnps) < 2 & nrow(object@gatk) > 0) {
+        if (nrow(training.hsnps) < 2 && nrow(object@gatk) > 0) {
             stop(sprintf("%d hSNPs found within %d bp of %s:%d-%d, need at least 2; giving up",
                 nrow(training.hsnps), max(flanks.to.try),
                 seqnames(region)[1], start(region)[1], end(region)[1]))
@@ -396,7 +396,7 @@ fcontrol <- function(germ.df, som.df, bins=20, rough.interval=0.99, eps=0.1, qui
     # XXX: i don't like this. it doesn't quite match the principle, but
     # rather addresses a limitation of the heuristic method.
 
-    if (length(s) == 0 | all(g == 0))
+    if (length(s) == 0 || all(g == 0))
         return(list(est.somatic.burden=c(0, 0),
              binmids=as.numeric(names(g)),
              g=g, s=s, pops=NULL))
@@ -430,7 +430,7 @@ fcontrol <- function(germ.df, som.df, bins=20, rough.interval=0.99, eps=0.1, qui
 #' @export
 compute_fdr_prior_data_for_candidates <- function(candidates, hsnps, bins=20, random.seed=0, quiet=FALSE, eps=0.1, legacy=FALSE)
 {
-    if (nrow(hsnps) == 0 & nrow(candidates) > 0)
+    if (nrow(hsnps) == 0 && nrow(candidates) > 0)
         stop(paste('0 hsnps provided but', nrow(candidates), 'candidate sites provided'))
 
     # fcontrol -> estimate_somatic_burden relies on simulations to
@@ -553,7 +553,7 @@ make_nt_tab <- function(prior.data) {
     sapply(seq_along(prior.data$b.vec), function(i) {
         S <- sum(prior.data$s.tab[,i])
         G <- sum(prior.data$g.tab[,i])
-        if (S == 0 | G == 0)
+        if (S == 0 || G == 0)
             return(rep(prior.data$eps, prior.data$bins))
         # this has no effect other than avoiding NaN when no germline sites
         # are present. it causes the column in the table to be all 'eps' values.
@@ -569,7 +569,7 @@ make_na_tab <- function(prior.data) {
     sapply(seq_along(prior.data$b.vec), function(i) {
         S <- sum(prior.data$s.tab[,i])
         G <- sum(prior.data$g.tab[,i])
-        if (S == 0 | G == 0)
+        if (S == 0 || G == 0)
             return(rep(prior.data$eps, prior.data$bins))
         pmax(prior.data$s.tab[,i] - nt.tab[,i], prior.data$eps)
     })
@@ -676,7 +676,7 @@ compute_fdr_legacy <- function(altreads, dp, gp.mu, gp.sd, nt, na, verbose=TRUE)
 resample_germline <- function(sites, hsnps, M=50, seed=0) {
     # Short circuit here if 0 sites given. Try to replicate the data structure that
     # would be generated below to some extent.
-    if (nrow(sites) == 0 | nrow(hsnps) == 0) {
+    if (nrow(sites) == 0 || nrow(hsnps) == 0) {
         return(list(selection=data.frame(dist=integer(0), ds=NULL, dh=NULL, u=integer(0),
                 keep=integer(0)),
             dist.s=NULL, dist.h=NULL)

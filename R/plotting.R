@@ -57,7 +57,7 @@ as_spectrum <- function(x, eps = 0, fraction = TRUE) {
     # Critical: when applied to factors, table() will reports ALL channels,
     # even 0 count channels.
     t <- table(x)  
-    if (fraction & length(x) > 0) {  # avoid div by 0 when length=0
+    if (fraction && length(x) > 0) {  # avoid div by 0 when length=0
         t <- t + eps
         t <- t/sum(t)
     }
@@ -124,7 +124,7 @@ plot_id83 <- function(x, eps=0, fraction=FALSE, show.types=FALSE, show.detailed.
 # Handle all of the possible forms of x
 #' @export
 prehelper_plot_mutsig <- function(x, factor.fn, eps=0, fraction=FALSE) {
-    if (is.numeric(x) & length(dim(x)) == 2) {
+    if (is.numeric(x) && length(dim(x)) == 2) {
         # x is a numeric matrix. see if the rownames match a known mutation signature type.
         # if it does, then it is already in the proper format. sample names as colum names
         # are a bonus.
@@ -148,12 +148,12 @@ prehelper_plot_mutsig <- function(x, factor.fn, eps=0, fraction=FALSE) {
             stop('factor.fn() does not match sbs96 or id83')
         }
 
-        if (is(x, 'SCAN2') | is(x, 'summary.SCAN2') | is(x, 'list')) {
+        if (is(x, 'SCAN2') || is(x, 'summary.SCAN2') || is(x, 'list')) {
             spectrum <- mutsig(x, sigtype=mode, eps=eps, fraction=fraction)
         } else {
             if (is.data.table(x)) {
                 spectrum <- as_spectrum(factor.fn(x$mutsig), eps=eps, fraction=fraction)
-                if ('sample' %in% colnames(x) & all(x$sample == x$sample[1]))
+                if ('sample' %in% colnames(x) && all(x$sample == x$sample[1]))
                     sample.name <- x$sample[1]
             } else if (is.character(x)) {
                 spectrum <- as_spectrum(factor.fn(x), eps=eps, fraction=fraction)
@@ -182,9 +182,9 @@ helper_plot_mutsig <- function(spectrum, colors, ylim, mode=c('sbs96', 'id83'), 
     mode <- match.arg(mode)
 
     botlines <- 1/4
-    if (show.detailed.types & mode == 'id83')
+    if (show.detailed.types && mode == 'id83')
         botlines <- botlines + 5*axis.cex   # format: N:NNN:N:N 
-    else if (show.detailed.types & mode == 'sbs96')
+    else if (show.detailed.types && mode == 'sbs96')
         botlines <- botlines + 2*axis.cex     # format: NNN
 
     toplines <- 1/2
@@ -258,7 +258,7 @@ helper_plot_mutsig_one <- function(spectrum, colors, ylim, mar, title=NULL, titl
         }
     }
 
-    if (!is.null(title) & nchar(title) > 0) {
+    if (!is.null(title) && nchar(title) > 0) {
         legend('topleft', legend=title, box.col=NA, bg='white',
             inset=c(0.01, 0), x.intersp=0, text.font=2, cex=title.cex)
     }
@@ -409,9 +409,9 @@ helper_plot_region <- function(gatk, ab.fits, site=NA, chrom=NA, position=NA,
     upstream=5e4, downstream=5e4, gp.extend=1e5, n.gp.points=250, recompute=TRUE, show.all.candidates=FALSE)
 {
 
-    if (!is.na(site) & (!is.na(chrom) | !is.na(position)))
+    if (!is.na(site) && (!is.na(chrom) || !is.na(position)))
         stop("either site or (chrom,pos) must be specified, but not both")
-    if ((!is.na(chrom) & is.na(position)) | (is.na(chrom) & !is.na(position)))
+    if ((!is.na(chrom) && is.na(position)) || (is.na(chrom) && !is.na(position)))
         stop("both chrom and pos must be specified")
 
     if (!is.na(site)) {
@@ -569,7 +569,7 @@ setMethod("plot_abmodel_cov", "summary.SCAN2", function(x, ...) {
 
 setMethod("plot_abmodel_cov", "list", function(x, ...) {
     classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
+    if (!all(classes == 'SCAN2') && !all(classes == 'summary.SCAN2')) {
         stop('x must be a list of SCAN2 or summary.SCAN2 xs only')
     }
 
@@ -890,7 +890,7 @@ setMethod('plot_gc_bias', 'summary.SCAN2', function(x, separate=TRUE, ...) {
 
 setMethod('plot_gc_bias', 'list', function(x, separate=FALSE, ...) {
     classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
+    if (!all(classes == 'SCAN2') && !all(classes == 'summary.SCAN2')) {
         stop('x must be a list of SCAN2 or summary.SCAN2 xs only')
     }
 
@@ -899,7 +899,7 @@ setMethod('plot_gc_bias', 'list', function(x, separate=FALSE, ...) {
 
 #' @export
 helper_plot_gc_bias <- function(gc.bias, binned.counts, separate=FALSE, max.nrow=3, ...) {
-    if (separate & ncol(gc.bias) > 2) {
+    if (separate && ncol(gc.bias) > 2) {
         # 0 prevents plotting in layout()
         lm <- matrix(rep(0, ncol(gc.bias)-1), nrow=min(ncol(gc.bias)-1, max.nrow))
         lm[1:(ncol(gc.bias)-1)] <- 1:(ncol(gc.bias)-1)
@@ -956,7 +956,7 @@ setMethod('plot_binned_counts', 'list',
     function(x, type=c('cnv', 'count', 'ratio', 'ratio.gcnorm'), max.nrow=7)
 {
     classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
+    if (!all(classes == 'SCAN2') && !all(classes == 'summary.SCAN2')) {
         stop('x must be a list of SCAN2 or summary.SCAN2 xs only')
     }
 
@@ -1042,7 +1042,7 @@ setMethod('plot_ab_distn', 'summary.SCAN2', function(x, type=c('af', 'ab'), ...)
 
 setMethod('plot_ab_distn', 'list', function(x, type=c('af', 'ab'), ...) {
     classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
+    if (!all(classes == 'SCAN2') && !all(classes == 'summary.SCAN2')) {
         stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
     }
 
@@ -1077,7 +1077,7 @@ setMethod('plot_dp_distn', 'summary.SCAN2', function(x, ...) {
 
 setMethod('plot_dp_distn', 'list', function(x, ...) {
     classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
+    if (!all(classes == 'SCAN2') && !all(classes == 'summary.SCAN2')) {
         stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
     }
 
@@ -1117,7 +1117,7 @@ setMethod('plot_mapd', 'summary.SCAN2', function(x, type=c('curve', 'canonical')
 
 setMethod('plot_mapd', 'list', function(x, type=c('curve', 'canonical'), ...) {
     classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
+    if (!all(classes == 'SCAN2') && !all(classes == 'summary.SCAN2')) {
         stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
     }
 
@@ -1163,7 +1163,7 @@ setMethod('plot_mutsig_rescue', 'summary.SCAN2', function(x, muttype=c('snv', 'i
 setMethod('plot_mutsig_rescue', 'list', function(x, muttype=c('snv', 'indel')) {
     muttype <- match.arg(muttype)
     classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
+    if (!all(classes == 'SCAN2') && !all(classes == 'summary.SCAN2')) {
         stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
     }
 
@@ -1222,7 +1222,7 @@ setGeneric('plot_shared', function(x, muttype=c('both', 'snv', 'indel'), method=
 # "shared" does not make sense applied to individual SCAN2 or summary objects
 setMethod('plot_shared', 'list', function(x, muttype=c('both', 'snv', 'indel'), method=c('calls', 'classifier')) {
     classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
+    if (!all(classes == 'SCAN2') && !all(classes == 'summary.SCAN2')) {
         stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
     }
 

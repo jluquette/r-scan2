@@ -107,7 +107,7 @@ setMethod("show_abmodel_ab_distn", "SCAN2", function(object) {
             round(s['1st Qu.'], 3),
             round(s['Median'], 3),
             round(s['3rd Qu.'], 3), '\n')
-        if ('training.site' %in% colnames(object@gatk) & nrow(object@gatk[training.site==TRUE]) > 0) {
+        if ('training.site' %in% colnames(object@gatk) && nrow(object@gatk[training.site==TRUE]) > 0) {
             xs <- object@gatk[!(chr %in% sex.chroms) & training.site==TRUE & muttype == 'snv',
                 .(mean=round(mean(gp.mu),3), cor=round(cor(af, match_ab(af, ab), use='complete.obs'), 3))]
             cat('#       mean at training hSNPs:', xs$mean, '\n')

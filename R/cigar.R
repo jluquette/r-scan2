@@ -27,12 +27,12 @@ cigar_emp_score <- function (training, test, which = c("id", "hs"), legacy=FALSE
         # in legacy mode, NA and NaN values in x or y weren't caught
         if (legacy) {
             ret <- future.apply::future_mapply(function(dp, bulkdp, x, y, i) {
-                if (!quiet & i %% 100 == 1) p()
+                if (!quiet && i %% 100 == 1) p()
                 mean(xt >= x & yt >= y, na.rm = TRUE)
             }, test$dp.cigars, test$dp.cigars.bulk, x, y, seq_along(x))
         } else {
             ret <- future.apply::future_mapply(function(dp, bulkdp, x, y, i) {
-                if (!quiet & i %% 100 == 1) p()
+                if (!quiet && i %% 100 == 1) p()
                 ifelse(dp == 0 | bulkdp == 0, 0,
                     mean(xt >= x & yt >= y, na.rm = TRUE))
             }, test$dp.cigars, test$dp.cigars.bulk, x, y, seq_along(x))

@@ -650,8 +650,8 @@ mutsig_rescue <- function(object.paths, add.muts=NULL, rescue.target.fdr=0.01,
     # Sanity check the add.muts table before doing any work
     use.add.muts <- FALSE
     if (!is.null(add.muts)) {
-        if (!is.data.table(add.muts) |
-            !('muttype' %in% colnames(add.muts)) |
+        if (!is.data.table(add.muts) ||
+            !('muttype' %in% colnames(add.muts)) ||
             !('mutsig' %in% colnames(add.muts)))
             stop('add.muts must be a data.table with "muttype" and "mutsig" columns')
         use.add.muts <- TRUE

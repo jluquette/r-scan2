@@ -84,10 +84,10 @@ helper_write_vcf <- function(gatktab, file, header, target.fdr, genome.string, s
     write.file <- !is.null(file)
 
     # convenience for writing to stdout
-    if (file == '/dev/stdout')
+    if (write.file && file == '/dev/stdout')
         overwrite <- TRUE
 
-    if (write.file & !overwrite) {
+    if (write.file && !overwrite) {
         if (file.exists(file)) {
             stop(sprintf("output file %s already exists, please delete it first", file))
         }

@@ -72,7 +72,7 @@ testpipe <- function(test.data=c('legacy_tiny', 'legacy_chr22', 'hg38_tiny', 'le
     }
 
     test.data <- match.arg(test.data)
-    if (test.data == 'legacy_custom' & is.null(custom))
+    if (test.data == 'legacy_custom' && is.null(custom))
         stop('when test.data=legacy_custom, a list must be supplied to "custom"')
 
     # test parameters and files
@@ -214,7 +214,7 @@ test_output <- function(pipeline.output,
 
         ul <- setdiff(l$id, p$id)
         up <- setdiff(p$id, l$id)
-        if (length(ul) > 0 | length(up) > 0) {
+        if (length(ul) > 0 || length(up) > 0) {
             ub <- intersect(p$id, l$id)
             cat('ERROR: data frames contain different sites:', length(ub), 'shared, ', length(ul), 'unique to truth set,', length(up), 'unique to new results\n')
             cat('reducing to intersection\n')
