@@ -3,10 +3,10 @@
 # only consider distance to the nearest event in the same sample. Assumes
 # samples are designated by a column named "sample".
 #
-# XXX: Similar to find.nearest.germline, should choose one to keep and delete other.
+# XXX: Similar to find_nearest_germline, should choose one to keep and delete other.
 # This version is likely better (faster, less memory use) since it's totally
 # handled by data.table.
-compute.nearest <- function(muts, by.sample=TRUE) {
+compute_nearest <- function(muts, by.sample=TRUE) {
     if (by.sample) {
         muts[order(pos), nearest := pmin(c(Inf, diff(pos)), c(diff(pos), Inf)), by=.(sample, chr)]
     } else {
@@ -22,11 +22,11 @@ compute.nearest <- function(muts, by.sample=TRUE) {
 #
 # N.B. hg38 added some contigs that are far away from the 1000 genomes population
 # phasing panel. we used to only use flank=100kb, but in hg38 this sometimes leads
-# to 0 extended training hSNPs and ultimately a failure in infer.gp().
+# to 0 extended training hSNPs and ultimately a failure in infer_gp().
 # Genome-wide AB model estimation for spatial sensitivity covers the whole genome.
 # The short arms of acrocentric chromosomes (e.g., chr22) are so large (16MB) that
 # 10MB extensions are also sometimes necessary.
-get.training.sites.for.abmodel.by.range <- function(region, integrated.table.path,
+get_training_sites_for_abmodel_by_range <- function(region, integrated.table.path,
     single.cell.id, flanks.to.try=10^(5:8), quiet=FALSE)
 {
     for (flank in flanks.to.try) {
@@ -40,7 +40,7 @@ get.training.sites.for.abmodel.by.range <- function(region, integrated.table.pat
                 ranges=IRanges(start=start(region)-flank, end=end(region)+flank),
                 seqinfo=seqinfo(region)))
 
-        extended.training.hsnps <- read.training.hsnps(integrated.table.path,
+        extended.training.hsnps <- read_training_hsnps(integrated.table.path,
             sample.id=single.cell.id, region=extended.range, quiet=quiet)
         if (!quiet)
             cat(sprintf("hSNP training sites: %d, flank size: %d\n",
@@ -54,15 +54,15 @@ get.training.sites.for.abmodel.by.range <- function(region, integrated.table.pat
 }
 
 
-get.training.sites.for.abmodel <- function(object, region,
+get_training_sites_for_abmodel <- function(object, region,
     integrated.table.path=object@integrated.table.path,
-    seqinfo=genome.string.to.seqinfo.object(object@genome.string),
+    seqinfo=genome_string_to_seqinfo_object(object@genome.string),
     quiet=FALSE)
 {
     # if this is a chunked object, extend hSNPs up/downstream so that full info is available at edges
     if (!is.null(region)) {
         flanks.to.try <- 10^(5:8)
-        training.hsnps <- get.training.sites.for.abmodel.by.range(region=region,
+        training.hsnps <- get_training_sites_for_abmodel_by_range(region=region,
             integrated.table.path=integrated.table.path, single.cell.id=object@single.cell,
             flanks.to.try=flanks.to.try, quiet=quiet)
 
@@ -82,17 +82,17 @@ get.training.sites.for.abmodel <- function(object, region,
 
 
 
-compute.ab.given.sites.and.training.data <- function(sites, training.hsnps, ab.fits, quiet=FALSE)
+compute_ab_given_sites_and_training_data <- function(sites, training.hsnps, ab.fits, quiet=FALSE)
 {
     # Splitting by chromosome is not for parallelization; the AB model
     # is fit separately for each chromosome and thus applies different
     # parameter estimates.
     chroms <- unique(sites$chr)
-    do.work <- function(chrom, sites, ab.fit, hsnps) {
+    do_work <- function(chrom, sites, ab.fit, hsnps) {
         if (!quiet)
             cat(sprintf("inferring AB for %d sites on %s:%d-%d\n", 
                 nrow(sites), chrom, as.integer(min(sites$pos)), as.integer(max(sites$pos))))
-        time.elapsed <- system.time(z <- infer.gp1(ssnvs=sites, fit=ab.fit,
+        time.elapsed <- system.time(z <- infer_gp1(ssnvs=sites, fit=ab.fit,
             hsnps=hsnps, flank=1e5, verbose=!quiet))
         if (!quiet) print(time.elapsed)
         # z is a matrix
@@ -100,14 +100,14 @@ compute.ab.given.sites.and.training.data <- function(sites, training.hsnps, ab.f
     }
     if (length(chroms) == 1) {
         # slightly more efficient for real use cases with chunked computation
-        ab <- do.work(chrom=chroms, sites=sites,
+        ab <- do_work(chrom=chroms, sites=sites,
             ab.fit=ab.fits[chroms,,drop=FALSE],
             hsnps=training.hsnps)
     } else {
         ab <- do.call(rbind, lapply(chroms, function(chrom) {
             hsnps <- training.hsnps[chr == chrom]
             ab.fit <- ab.fits[chrom,,drop=FALSE]
-            do.work(chrom=chrom, sites=sites, ab.fit=ab.fit, hsnps=hsnps)
+            do_work(chrom=chrom, sites=sites, ab.fit=ab.fit, hsnps=hsnps)
         }))
     }
 
@@ -131,7 +131,7 @@ compute.ab.given.sites.and.training.data <- function(sites, training.hsnps, ab.f
 #
 # There are many reasons why this is not a particularly accurate model of our
 # data. Its results are only used in diagnostics.
-binomial.effect.on.correlation <- function(cor, depth, n.samples=1e4) {
+binomial_effect_on_correlation <- function(cor, depth, n.samples=1e4) {
     # latent variable in normal space
     # Note to self: mvnfast doesn't improve
     L <- MASS::mvrnorm(n=n.samples, mu=c(0,0), Sigma=matrix(c(1,cor,cor,1),nrow=2))
@@ -154,7 +154,7 @@ binomial.effect.on.correlation <- function(cor, depth, n.samples=1e4) {
 #       bin.breaks defines the distance break points for this binning. 
 #       CAUTION: this function can fail if bin.breaks creates very
 #       small bins (in which there are few or no hSNP pairs).
-approx.abmodel.covariance <- function(object, bin.breaks=10^(0:5)) {
+approx_abmodel_covariance <- function(object, bin.breaks=10^(0:5)) {
     # Create a much smaller data.table (~50 Mb for humans) so copying won't be problematic
     tiny.gatk <- object@gatk[training.site == TRUE & muttype == 'snv', .(chr, pos, phased.dp=phased.hap1 + phased.hap2, phased.af=phased.hap1/(phased.hap1 + phased.hap2))]
     setkey(tiny.gatk, chr)   # make chr==this.chr filters fast
@@ -205,7 +205,7 @@ approx.abmodel.covariance <- function(object, bin.breaks=10^(0:5)) {
         # use a linear interpolation on the approximate relationship between
         # sampling correlation (on the latent variable) and observed correlation (after binomial sampling)
         sampling.cor <- seq(-0.99, 0.99, length.out=50)
-        interp.points <- sapply(sampling.cor, binomial.effect.on.correlation, depth=depth)
+        interp.points <- sapply(sampling.cor, binomial_effect_on_correlation, depth=depth)
         # rule=2: when observations are outside of the observed range, returns the boundary value
         approxfun(x=interp.points, y=sampling.cor, rule=2)  # returns a function
     }), as.character(all.dps))
@@ -250,7 +250,7 @@ dreads <- function(ys, d, gp.mu, gp.sd, factor=1) { #, ghd=gaussHermiteData(128)
 # However, the true mutation model assumes that gp.mu
 # has already been matched to the VAF (by #alt reads) of the somatic
 # candidate, so it is not symmetric.
-mut.model.tables <- function(dp, gp.mu, gp.sd) {
+mut_model_tables <- function(dp, gp.mu, gp.sd) {
     dps=0:dp
     mut=dreads(dps, d=dp, gp.mu=gp.mu, gp.sd=gp.sd)
     pre1=dreads(dps, d=dp, gp.mu=gp.mu, gp.sd=gp.sd, factor=2)
@@ -294,13 +294,13 @@ mut.model.tables <- function(dp, gp.mu, gp.sd) {
 # N.B.:
 # Since these distributions are not unimodal, we define "more
 # significant" as any event with lower probability.
-compute.pvs.and.betas <- function(altreads, dp, gp.mu, gp.sd, verbose=TRUE) {
+compute_pvs_and_betas <- function(altreads, dp, gp.mu, gp.sd, verbose=TRUE) {
     progressr::with_progress({
         p <- progressr::progressor(along=1:(length(dp)/100))
         pab <- mapply(function(altreads, dp, gp.mu, gp.sd, idx) {
             # Step1: compute dreads for all relevant models:
             # These dreads() calls are the most expensive part of genotyping
-            tb <- mut.model.tables(dp, gp.mu, gp.sd)
+            tb <- mut_model_tables(dp, gp.mu, gp.sd)
 
             # Step 2: compute model p-values (=alpha) and power to
             # differentiate artifacts from true mutations (=beta) for the
@@ -322,7 +322,7 @@ compute.pvs.and.betas <- function(altreads, dp, gp.mu, gp.sd, verbose=TRUE) {
 }
 
 
-bin.afs <- function(afs, bins=20) {
+bin_afs <- function(afs, bins=20) {
     sq <- seq(0, 1, 1/bins)
     x <- findInterval(afs, sq, left.open=TRUE)
     # af=0 will be assigned to bin 0 because intervals are (.,.]
@@ -338,7 +338,7 @@ bin.afs <- function(afs, bins=20) {
 # WARNING! this is the *callable somatic burden*. if you want an
 # estimate of the total somatic burden genome-wide, there is
 # another function for that provides a better estimate!
-estimate.somatic.burden <- function(fc, min.s=1, max.s=5000, n.subpops=10, display=FALSE, rough.interval=0.99) {
+estimate_somatic_burden <- function(fc, min.s=1, max.s=5000, n.subpops=10, display=FALSE, rough.interval=0.99) {
     sim <- function(n.muts, g, s, n.samples=1000, diagnose=FALSE) {
         n.pass <- .colSums(rmultinom(n=n.samples, size=n.muts, prob=g) <= s, m=length(g), n=n.samples)
         if (diagnose) {
@@ -375,8 +375,8 @@ estimate.somatic.burden <- function(fc, min.s=1, max.s=5000, n.subpops=10, displ
 fcontrol <- function(germ.df, som.df, bins=20, rough.interval=0.99, eps=0.1, quiet=FALSE) {
     germ.afs <- germ.df$af[!is.na(germ.df$af) & germ.df$af > 0]
     som.afs <- som.df$af[!is.na(som.df$af)]
-    g <- bin.afs(germ.afs, bins=bins)  # counts, not probabilities
-    s <- bin.afs(som.afs, bins=bins)
+    g <- bin_afs(germ.afs, bins=bins)  # counts, not probabilities
+    s <- bin_afs(som.afs, bins=bins)
 
     # when fcontrol is used on small candidate sets (i.e., when controlling
     # for depth), there may be several 0 bins in s.
@@ -390,7 +390,7 @@ fcontrol <- function(germ.df, som.df, bins=20, rough.interval=0.99, eps=0.1, qui
              g=g, s=s, pops=NULL))
 
     # returns (lower, upper) bound estimates
-    approx.ns <- estimate.somatic.burden(fc=list(g=g, s=s),
+    approx.ns <- estimate_somatic_burden(fc=list(g=g, s=s),
         min.s=1, max.s=sum(s), n.subpops=min(sum(s), 100),
         rough.interval=rough.interval)
 
@@ -415,12 +415,12 @@ fcontrol <- function(germ.df, som.df, bins=20, rough.interval=0.99, eps=0.1, qui
 }
 
 
-compute.fdr.prior.data.for.candidates <- function(candidates, hsnps, bins=20, random.seed=0, quiet=FALSE, eps=0.1, legacy=FALSE)
+compute_fdr_prior_data_for_candidates <- function(candidates, hsnps, bins=20, random.seed=0, quiet=FALSE, eps=0.1, legacy=FALSE)
 {
     if (nrow(hsnps) == 0 & nrow(candidates) > 0)
         stop(paste('0 hsnps provided but', nrow(candidates), 'candidate sites provided'))
 
-    # fcontrol -> estimate.somatic.burden relies on simulations to
+    # fcontrol -> estimate_somatic_burden relies on simulations to
     # estimate the artifact:mutation ratio.
     if (!quiet) {
         cat(sprintf("estimating bounds on number of true mutations in candidate set (seed=%d)..\n",
@@ -474,7 +474,7 @@ compute.fdr.prior.data.for.candidates <- function(candidates, hsnps, bins=20, ra
             })
 
             fcs <- future.apply::future_lapply(hsnps.by.depth, function(thisdp) {
-                single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
+                single_thread_blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
                 ret <- fcontrol(germ.df=thisdp$germ.df, som.df=thisdp$som.df, bins=bins, eps=eps, quiet=quiet)
                 if (!quiet) p()
                 ret
@@ -509,8 +509,8 @@ compute.fdr.prior.data.for.candidates <- function(candidates, hsnps, bins=20, ra
     g.tab <- sapply(fcs, function(fc) fc$g)
     s.tab <- sapply(fcs, function(fc) fc$s)
 
-    nt.tab <- make.nt.tab(list(bins=bins, eps=eps, b.vec=b.vec, g.tab=g.tab, s.tab=s.tab))
-    na.tab <- make.na.tab(list(bins=bins, eps=eps, b.vec=b.vec, g.tab=g.tab, s.tab=s.tab))
+    nt.tab <- make_nt_tab(list(bins=bins, eps=eps, b.vec=b.vec, g.tab=g.tab, s.tab=s.tab))
+    na.tab <- make_na_tab(list(bins=bins, eps=eps, b.vec=b.vec, g.tab=g.tab, s.tab=s.tab))
 
     # these tables represent "partially adjusted" scores for leave-one-out (LOO)
     # calling of germline het SNPs or indels. the basic idea is to mimic a single
@@ -526,8 +526,8 @@ compute.fdr.prior.data.for.candidates <- function(candidates, hsnps, bins=20, ra
     #     taken as a whole, but in the case of any particular germline het
     #     site, only the (VAF, DP) cell in s.tab that matches the germline het
     #     is used. so adding 1 to the entire table is just a convenient shortcut.
-    ghet.loo.nt.tab <- make.nt.tab(list(bins=bins, eps=eps, b.vec=b.vec+1, g.tab=g.tab, s.tab=s.tab+1))
-    ghet.loo.na.tab <- make.na.tab(list(bins=bins, eps=eps, b.vec=b.vec+1, g.tab=g.tab, s.tab=s.tab+1))
+    ghet.loo.nt.tab <- make_nt_tab(list(bins=bins, eps=eps, b.vec=b.vec+1, g.tab=g.tab, s.tab=s.tab+1))
+    ghet.loo.na.tab <- make_na_tab(list(bins=bins, eps=eps, b.vec=b.vec+1, g.tab=g.tab, s.tab=s.tab+1))
 
     list(bins=bins, max.dp=max.dp, fcs=fcs, candidates.used=nrow(candidates),
         hsnps.used=nrow(hsnps), burden=burden,
@@ -540,7 +540,7 @@ compute.fdr.prior.data.for.candidates <- function(candidates, hsnps, bins=20, ra
         mode=ifelse(legacy, 'legacy', 'new'))
 }
 
-make.nt.tab <- function(prior.data) {
+make_nt_tab <- function(prior.data) {
     sapply(1:length(prior.data$b.vec), function(i) {
         S <- sum(prior.data$s.tab[,i])
         G <- sum(prior.data$g.tab[,i])
@@ -554,8 +554,8 @@ make.nt.tab <- function(prior.data) {
     })
 }
 
-make.na.tab <- function(prior.data) {
-    nt.tab <- make.nt.tab(prior.data)
+make_na_tab <- function(prior.data) {
+    nt.tab <- make_nt_tab(prior.data)
     sapply(1:length(prior.data$b.vec), function(i) {
         S <- sum(prior.data$s.tab[,i])
         G <- sum(prior.data$g.tab[,i])
@@ -566,7 +566,7 @@ make.na.tab <- function(prior.data) {
 }
 
 
-estimate.fdr.priors.old <- function(candidates, prior.data)
+estimate_fdr_priors_old <- function(candidates, prior.data)
 {
     fcs <- prior.data$fcs
     popbin <- ceiling(candidates$af * prior.data$bins)
@@ -576,7 +576,7 @@ estimate.fdr.priors.old <- function(candidates, prior.data)
         dp <- candidates$dp
         p <- progressr::progressor(along=1:(length(dp)/100))
         nt.na <- future.apply::future_sapply(1:length(dp), function(i) {
-            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
+            single_thread_blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             if (i %% 100 == 0) p()
             idx = min(dp[i], max.dp+1) + 1
             if (is.null(fcs[[idx]]$pops))
@@ -592,7 +592,7 @@ estimate.fdr.priors.old <- function(candidates, prior.data)
 
 # New implementation of above using tables rather than loops
 # Update: try not to pass the whole @gatk table to avoid memory duplication
-estimate.fdr.priors <- function(dp, af, prior.data, use.ghet.loo=FALSE)
+estimate_fdr_priors <- function(dp, af, prior.data, use.ghet.loo=FALSE)
 {
     # Assign each candidate mutation to a (VAF, DP) bin
     vafbin <- ceiling(af * prior.data$bins)
@@ -612,7 +612,7 @@ estimate.fdr.priors <- function(dp, af, prior.data, use.ghet.loo=FALSE)
 
 
 # Finds the (alpha, beta, FDR) that minimizes FDR
-min.fdr <- function(pv, alphas, betas, nt, na) {
+min_fdr <- function(pv, alphas, betas, nt, na) {
     x <- data.frame(alpha=alphas, beta=betas, 
         fdr=ifelse(alphas*na + betas*nt > 0,
             alphas*na / (alphas*na + betas*nt), 0))
@@ -627,7 +627,7 @@ min.fdr <- function(pv, alphas, betas, nt, na) {
 # be fully calculated to find the min. FDR.
 # Unlike the real legacy code, the alphas and betas corresponding to
 # the minimum FDR are not reported.
-compute.fdr.legacy <- function(altreads, dp, gp.mu, gp.sd, nt, na, verbose=TRUE) {
+compute_fdr_legacy <- function(altreads, dp, gp.mu, gp.sd, nt, na, verbose=TRUE) {
     if (length(dp) == 0)
         return(list(lysis.fdr=numeric(0), mda.fdr=numeric(0)))
 
@@ -636,18 +636,18 @@ compute.fdr.legacy <- function(altreads, dp, gp.mu, gp.sd, nt, na, verbose=TRUE)
         fdrs <- future.apply::future_mapply(function(altreads, dp, gp.mu, gp.sd, nt, na, idx) {
             # Step1: compute dreads for all relevant models:
             # These dreads() calls are the most expensive part of genotyping
-            tb <- mut.model.tables(dp, gp.mu, gp.sd)
+            tb <- mut_model_tables(dp, gp.mu, gp.sd)
     
             # compute BEFORE sorting, so that altreads+1 is the corret row
             lysis.pv <- sum(tb$pre[tb$pre <= tb$pre[altreads + 1]])
             mda.pv <- sum(tb$mda[tb$mda <= tb$mda[altreads + 1]])
 
             tb <- tb[order(tb$pre),]
-            lysis.fdr <- min.fdr(pv=lysis.pv,
+            lysis.fdr <- min_fdr(pv=lysis.pv,
                 alphas=cumsum(tb$pre), betas=cumsum(tb$mut), nt=nt, na=na)
         
             tb <- tb[order(tb$mda),]
-            mda.fdr <- min.fdr(pv=mda.pv,
+            mda.fdr <- min_fdr(pv=mda.pv,
                 alphas=cumsum(tb$mda), betas=cumsum(tb$mut), nt=nt, na=na)
 
             if (idx %% 100 == 1) p(amount=1)
@@ -659,7 +659,7 @@ compute.fdr.legacy <- function(altreads, dp, gp.mu, gp.sd, nt, na, verbose=TRUE)
 }
 
 
-resample.germline <- function(sites, hsnps, M=50, seed=0) {
+resample_germline <- function(sites, hsnps, M=50, seed=0) {
     # Short circuit here if 0 sites given. Try to replicate the data structure that
     # would be generated below to some extent.
     if (nrow(sites) == 0 | nrow(hsnps) == 0) {
@@ -674,14 +674,14 @@ resample.germline <- function(sites, hsnps, M=50, seed=0) {
     # Random positioning is not as realistic as all non-ref sites because
     # it doesn't account for alignability/mappability in the same way as
     # non-ref sites.
-    #random.pos <- find.nearest.germline(som=data.frame(chr='X',
+    #random.pos <- find_nearest_germline(som=data.frame(chr='X',
     #       pos=sort(as.integer(runif(n=1e5, min=min(spos$pos), max=max(spos$pos))))), 
     #   germ=data, chrs='X')
     #random.pos <- random.pos[abs(random.pos$pos-random.pos$nearest.het)>0,]
 
     # Distribution of candidates
     # Remember that the nearest hSNP must be on the same chromosome
-    tmpsom <- find.nearest.germline(som=sites[order(sites$pos),],
+    tmpsom <- find_nearest_germline(som=sites[order(sites$pos),],
         germ=hsnps,
         #chrs=unique(sites$chr))   # unique() might not preserve order
         chrs=sites$chr[!duplicated(sites$chr)])
@@ -700,8 +700,8 @@ resample.germline <- function(sites, hsnps, M=50, seed=0) {
     hpos <- log10(hsnps$nearest.hsnp)
 
     # Approximate the distributions
-    dist.s <- get.distance.distn(spos)
-    dist.h <- get.distance.distn(hpos)
+    dist.s <- get_distance_distn(spos)
+    dist.h <- get_distance_distn(hpos)
     ds <- dist.s$density[findInterval(hpos, dist.s$breaks, all.inside=T)]
     dh <- dist.h$density[findInterval(hpos, dist.h$breaks, all.inside=T)]
     

@@ -1,4 +1,4 @@
-# Wrappers and expected formats for read.table.1sample
+# Wrappers and expected formats for read_table_1sample
 gatk.meta.cols <- c(
     chr='character',
     pos='integer',
@@ -6,8 +6,8 @@ gatk.meta.cols <- c(
     refnt='character',
     altnt='character'
 )
-read.gatk.1sample <- function(path, sample.id, region=NULL, quiet=FALSE) {
-    read.table.1sample(path=path, sample.id=sample.id, region=region,
+read_gatk_1sample <- function(path, sample.id, region=NULL, quiet=FALSE) {
+    read_table_1sample(path=path, sample.id=sample.id, region=region,
         meta.cols=gatk.meta.cols, quiet=quiet)
 }
 
@@ -41,8 +41,8 @@ integrated.table.meta.cols <- c(
     somatic.candidate='logical',
     resampled.training.site='logical'
 )
-read.integrated.table.1sample <- function(path, sample.id, region=NULL, quiet=FALSE) {
-    read.table.1sample(path=path, sample.id=sample.id, region=region,
+read_integrated_table_1sample <- function(path, sample.id, region=NULL, quiet=FALSE) {
+    read_table_1sample(path=path, sample.id=sample.id, region=region,
         meta.cols=integrated.table.meta.cols, quiet=quiet)
 }
 
@@ -57,7 +57,7 @@ read.integrated.table.1sample <- function(path, sample.id, region=NULL, quiet=FA
 # region can be a GRanges object with a single interval to read only
 # a subset of the GATK table. The table is tabix indexed, so this can
 # be done quickly.
-read.table.1sample <- function(path, sample.id, meta.cols, region=NULL, quiet=FALSE) {
+read_table_1sample <- function(path, sample.id, meta.cols, region=NULL, quiet=FALSE) {
     if (!quiet) cat("Importing GATK table..\n")
 
     n.meta.cols <- length(meta.cols)
@@ -65,7 +65,7 @@ read.table.1sample <- function(path, sample.id, meta.cols, region=NULL, quiet=FA
     # Step 1: just get the header and detect the columns corresponding to sample.id
     tf <- Rsamtools::TabixFile(path)
     open(tf)
-    header <- read.tabix.header(tf)
+    header <- read_tabix_header(tf)
     close(tf)
     col.strings <- strsplit(header, '\t')[[1]]
     tot.cols <- length(col.strings)
@@ -89,7 +89,7 @@ read.table.1sample <- function(path, sample.id, meta.cols, region=NULL, quiet=FA
     # Read 3 columns for the single cell, 3 columns for bulk
     cols.to.read[sample.idx + 0:2] <- c('character', 'integer', 'integer')
 
-    gatk <- read.tabix.data(path=path, region=region, header=header, quiet=quiet, colClasses=cols.to.read)
+    gatk <- read_tabix_data(path=path, region=region, header=header, quiet=quiet, colClasses=cols.to.read)
 
     new.sample.idx <- which(colnames(gatk) == sample.id)
     colnames(gatk)[new.sample.idx+1:2] <- c('scref', 'scalt')
@@ -120,7 +120,7 @@ read.table.1sample <- function(path, sample.id, meta.cols, region=NULL, quiet=FA
 #          from other tissues).
 #
 # only `gatk.meta` is modified (by reference).
-annotate.gatk.counts <- function(gatk.meta, gatk, bulk.sample, sc.samples, legacy=FALSE, quiet=FALSE) {
+annotate_gatk_counts <- function(gatk.meta, gatk, bulk.sample, sc.samples, legacy=FALSE, quiet=FALSE) {
     col.strings <- colnames(gatk)
     tot.cols <- length(col.strings)
     bulk.idx <- Inf
@@ -178,7 +178,7 @@ annotate.gatk.counts <- function(gatk.meta, gatk, bulk.sample, sc.samples, legac
 #
 # This can be slow with add.mutsig, particularly for indels. Best used
 # on chunked data.
-annotate.gatk <- function(gatk, genome.string, add.mutsig=TRUE) {
+annotate_gatk <- function(gatk, genome.string, add.mutsig=TRUE) {
     data.table::setkey(gatk, chr, pos, refnt, altnt)
 
     # Determine SNV/indel status and then annotate mutation signature channels
@@ -197,17 +197,17 @@ annotate.gatk <- function(gatk, genome.string, add.mutsig=TRUE) {
         # N.B. using the integrated table workflow, we should only ever
         # have to annotate these values once.
         gatk[muttype == 'snv',
-            mutsig := get.3mer(chr=chr, pos=pos, refnt=refnt, altnt=altnt,
-                               genome=genome.string.to.bsgenome.object(genome.string))]
-        chs <- classify.indels(gatk[muttype == 'indel'], genome.string=genome.string)
+            mutsig := get_3mer(chr=chr, pos=pos, refnt=refnt, altnt=altnt,
+                               genome=genome_string_to_bsgenome_object(genome.string))]
+        chs <- classify_indels(gatk[muttype == 'indel'], genome.string=genome.string)
         gatk[muttype == 'indel', mutsig := chs]
     }
 }
 
 
 # 'gatk' is a data.table to be modified by reference
-annotate.gatk.lowmq <- function(gatk, path, bulk, region, quiet=FALSE) {
-    lowmq <- read.gatk.1sample(path, sample.id=bulk, region=region, quiet=quiet)
+annotate_gatk_lowmq <- function(gatk, path, bulk, region, quiet=FALSE) {
+    lowmq <- read_gatk_1sample(path, sample.id=bulk, region=region, quiet=quiet)
     data.table::setkey(lowmq, chr, pos, refnt, altnt)
 
     gatk[lowmq, on=.(chr,pos,refnt,altnt), balt.lowmq := i.scalt]
@@ -227,8 +227,8 @@ annotate.gatk.lowmq <- function(gatk, path, bulk, region, quiet=FALSE) {
 # To annotate phasing status (phased.hap1, phased.hap2) the estimated
 # phase needs to be joined to a single cell table with alt and ref read
 # counts. Based on phase, (alt,ref) maps to either (hap1,hap2) or (hap2,hap1).
-annotate.gatk.phasing <- function(gatk, phasing.path, region, haploid.chroms, quiet=FALSE) {
-    phase.data <- read.tabix.data(path=phasing.path, region=region, quiet=quiet,
+annotate_gatk_phasing <- function(gatk, phasing.path, region, haploid.chroms, quiet=FALSE) {
+    phase.data <- read_tabix_data(path=phasing.path, region=region, quiet=quiet,
         colClasses=list(character='chr'))
 
     if (ncol(phase.data) != 5)
@@ -258,9 +258,9 @@ annotate.gatk.phasing <- function(gatk, phasing.path, region, haploid.chroms, qu
 # not throw off filters) will be joined. this is easily discernable from
 # real data since unique.donors can never be <1 for any non-ref site in
 # this sample (the donor would include this one).
-annotate.gatk.panel <- function(gatk, panel.path, region=NULL, quiet=FALSE) {
+annotate_gatk_panel <- function(gatk, panel.path, region=NULL, quiet=FALSE) {
     if (!is.null(panel.path)) {
-        panel <- read.tabix.data(path=panel.path, region=region, quiet=quiet,
+        panel <- read_tabix_data(path=panel.path, region=region, quiet=quiet,
             colClasses=list(character='chr'))  # force chromosome to be interpreted as a string
 
         # update by reference
@@ -295,7 +295,7 @@ annotate.gatk.panel <- function(gatk, panel.path, region=NULL, quiet=FALSE) {
 #
 # Any filter not dependent on specific single cell info (e.g., min.bulk.dp)
 # should be applied here.
-annotate.gatk.candidate.loci <- function(gatk, snv.min.bulk.dp, snv.max.bulk.alt, snv.max.bulk.af, snv.max.bulk.binom.prob, indel.min.bulk.dp, indel.max.bulk.alt, indel.max.bulk.af, indel.max.bulk.binom.prob, mode=c('new', 'legacy'))
+annotate_gatk_candidate_loci <- function(gatk, snv.min.bulk.dp, snv.max.bulk.alt, snv.max.bulk.af, snv.max.bulk.binom.prob, indel.min.bulk.dp, indel.max.bulk.alt, indel.max.bulk.af, indel.max.bulk.binom.prob, mode=c('new', 'legacy'))
 {
     mode <- match.arg(mode)
 
@@ -358,16 +358,16 @@ annotate.gatk.candidate.loci <- function(gatk, snv.min.bulk.dp, snv.max.bulk.alt
 #      CIGAR op filters (indel ops) is actually incorrect either way.
 # In any case, this likely has a relatively insignificant effect so we are leaving it as
 # it was in legacy calling for now.
-gatk.resample.training.sites <- function(gatk, M=20, seed=0) {
+gatk_resample_training_sites <- function(gatk, M=20, seed=0) {
     ret <- list()
 
     for (mt in c('snv', 'indel')) {
-        aux.data <- resample.germline(
+        aux.data <- resample_germline(
             sites=gatk[somatic.candidate == TRUE & muttype == mt],
             hsnps=gatk[training.site == TRUE & muttype == mt],
             M=M, seed=seed)
 
-        # aux.data$selection is aligned to the 'hsnps' table above in resample.germline()
+        # aux.data$selection is aligned to the 'hsnps' table above in resample_germline()
         gatk[training.site == TRUE & muttype == mt,
             resampled.training.site := aux.data$selection$keep]
         ret[[mt]] <- aux.data
@@ -390,7 +390,7 @@ gatk.resample.training.sites <- function(gatk, M=20, seed=0) {
 
 # Write, bgzip and tabix index the integrated table
 # 'out.tab' is TEMPORARY. The final file is out.tab.gz.
-write.integrated.table <- function(inttab, out.tab,
+write_integrated_table <- function(inttab, out.tab,
     out.tab.gz=paste0('out.tab', '.gz'), overwrite=FALSE)
 {
     if (file.exists(out.tab) & !overwrite)

@@ -2,7 +2,7 @@
 # signature.  Nothing special here, this function just makes it easier
 # to have a consistent definition for high quality mutations across the
 # package code.
-get.high.quality.mutations <- function(gatk, muttype=c('snv', 'indel')) {
+get_high_quality_mutations <- function(gatk, muttype=c('snv', 'indel')) {
     mt <- match.arg(muttype)
     gatk[muttype == mt & pass == TRUE]
 }
@@ -11,11 +11,11 @@ get.high.quality.mutations <- function(gatk, muttype=c('snv', 'indel')) {
 # SCAN2 mutation signature rescue is only applied to sites that would
 # pass normally if target.fdr=0.5 (i.e., 50% false discovery rate, which
 # is very high; recommended target.fdr is 0.01 (1%)).
-reduce.table <- function(gatk, target.fdr) {
+reduce_table <- function(gatk, target.fdr) {
     # Filtering with these criteria produces a very small table, so the
     # copy created here is no big deal.
     ret <- gatk[static.filter & lysis.fdr <= 0.5 & mda.fdr <= 0.5]
-    ret[, filter.reasons := compute.filter.reasons(ret, target.fdr=target.fdr, simple.filters=FALSE)]
+    ret[, filter.reasons := compute_filter_reasons(ret, target.fdr=target.fdr, simple.filters=FALSE)]
     ret
 }
 
@@ -29,7 +29,7 @@ reduce.table <- function(gatk, target.fdr) {
 # simple.filters - 100-fold faster than full filters. Notably, simple.filters=TRUE
 #   selects just one arbitrary filter when many might apply; simple.filters=FALSED
 #   produces a ';'-separated list of all applicable filters.
-compute.filter.reasons <- function(gatk, target.fdr, simple.filters=FALSE, return.filter.descriptions=FALSE) {
+compute_filter_reasons <- function(gatk, target.fdr, simple.filters=FALSE, return.filter.descriptions=FALSE) {
     filter.descriptions <- c(
         PASS='VAF-based passing call (i.e., no mutation signature information was used)',
         RESCUE='A passing mutation call, but detected using mutation signature-based rescue. These mutation calls may be biased for particular signatures and should be handled appropriately.',
@@ -100,7 +100,7 @@ compute.filter.reasons <- function(gatk, target.fdr, simple.filters=FALSE, retur
 }
 
 
-mutsig.rescue.one <- function(object, artifact.sig, true.sig,
+mutsig_rescue_one <- function(object, artifact.sig, true.sig,
     target.fdr=object@call.mutations$target.fdr,
     rescue.target.fdr=0.01, muttype=c('snv', 'indel'))
 {
@@ -111,12 +111,12 @@ mutsig.rescue.one <- function(object, artifact.sig, true.sig,
 
     # All work in this function will be done on a copy of the object with a much, much
     # smaller GATK table.  Results will be joined back at the end.
-    tmpgatk <- reduce.table(data(object), target.fdr=target.fdr)
+    tmpgatk <- reduce_table(data(object), target.fdr=target.fdr)
 
     sigtype <- if (mt == 'snv') sbs96 else id83
     mutsigs <- sigtype(tmpgatk[muttype == mt & filter.reasons == 'pre.amplification.artifact']$mutsig)
 
-    sigscores <- get.sig.score(mutsigs=mutsigs,
+    sigscores <- get_sig_score(mutsigs=mutsigs,
         artifact.sig=artifact.sig, true.sig=true.sig)
 
     # it doesn't seem to be possible to use a column assigned by := for another
@@ -147,7 +147,7 @@ mutsig.rescue.one <- function(object, artifact.sig, true.sig,
             c('rescue.candidate', 'rweight', 'rescue.fdr', 'rescue') :=
                 list(TRUE, i.rweight, i.rescue.fdr, i.rescue)]
     } else if (is(object, 'summary.SCAN2')) {
-        gs <- summarize.gatk(object, quiet=FALSE)
+        gs <- summarize_gatk(object, quiet=FALSE)
         object@gatk.info <- gs$gatk.info
         object@gatk.calls <- gs$gatk.calls
         object@gatk <- gs$filtered.gatk
@@ -159,12 +159,12 @@ mutsig.rescue.one <- function(object, artifact.sig, true.sig,
 
     # Compute the signature homogeneity test w.r.t. the true signature provided
     # to this function.
-    sig.homogeneity.test <- sig.homogeneity.test(object, true.sig, muttype)
+    sig.homogeneity.test <- sig_homogeneity_test(object, true.sig, muttype)
 
     list(rescue.target.fdr=rescue.target.fdr,
         sig.homogeneity.test=sig.homogeneity.test,
         postp = sigscores$postp,
-        test.spectrum=as.spectrum(mutsigs),
+        test.spectrum=as_spectrum(mutsigs),
         true.sig=true.sig,
         artifact.sig=artifact.sig,
         nmuts=length(mutsigs),
@@ -180,11 +180,11 @@ mutsig.rescue.one <- function(object, artifact.sig, true.sig,
 # indicate high likelihood of originating from the true signature.
 #
 # mutsigs - mutation signature channel values for each mutation under
-#    consideration for rescue.  DO NOT call as.spectrum() before calling
-#    get.sig.score().
-get.sig.score <- function(mutsigs, true.sig, artifact.sig, eps=0.001) {
+#    consideration for rescue.  DO NOT call as_spectrum() before calling
+#    get_sig_score().
+get_sig_score <- function(mutsigs, true.sig, artifact.sig, eps=0.001) {
     # pracma::lsqnonneg needs a vector; a 'table' doesn't cut it
-    test.spectrum <- as.numeric(as.spectrum(mutsigs))
+    test.spectrum <- as.numeric(as_spectrum(mutsigs))
 
     sigs <- cbind(true.sig, artifact.sig)
     weights <- pracma::lsqnonneg(sigs, test.spectrum)$x
@@ -192,7 +192,7 @@ get.sig.score <- function(mutsigs, true.sig, artifact.sig, eps=0.001) {
 
     # Force weight > 0 so ratios always exist; weights can sometimes
     # be small so adding eps may have a large effect; but this is
-    # somewhat controlled by using as.spectrum() on test.spectrum,
+    # somewhat controlled by using as_spectrum() on test.spectrum,
     # which converts the spectrum into a probability distn (i.e.,
     # sum(all channels) = 1).
     weights <- weights + eps
@@ -207,19 +207,19 @@ get.sig.score <- function(mutsigs, true.sig, artifact.sig, eps=0.001) {
 }
 
 
-sig.homogeneity.test <- function(object, true.sig, muttype=c('snv', 'indel')) {
+sig_homogeneity_test <- function(object, true.sig, muttype=c('snv', 'indel')) {
     muttype <- match.arg(muttype)
-    true.muts <- get.high.quality.mutations(data(object), muttype=muttype)
+    true.muts <- get_high_quality_mutations(data(object), muttype=muttype)
     if (muttype == 'snv')
         true.muts <- table(sbs96(true.muts$mutsig))
     if (muttype == 'indel')
         true.muts <- table(id83(true.muts$mutsig))
     
-    sig.homogeneity.test.vs.sig(true.muts, true.sig)
+    sig_homogeneity_test_vs_sig(true.muts, true.sig)
 }
 
 
-sig.homogeneity.test.vs.sig <- function(true.muts, true.sig, n.samples=1e5, seed=10) {
+sig_homogeneity_test_vs_sig <- function(true.muts, true.sig, n.samples=1e5, seed=10) {
     set.seed(seed)   # for reproducibility
     logp.cell <- dmultinom(true.muts, size=sum(true.muts), prob=true.sig, log=TRUE)
     randoms <- stats::rmultinom(n.samples, sum(true.muts), prob=true.sig)

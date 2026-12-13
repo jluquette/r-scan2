@@ -1,6 +1,6 @@
 #!/bin/bash
 # Convert the legacy phased VCFs to the phase_info table format read by
-# annotate.gatk.phasing(). Same command as SCAN2 rule `phasing_tablefy`.
+# annotate_gatk_phasing(). Same command as SCAN2 rule `phasing_tablefy`.
 # Run from the repository root.
 set -euo pipefail
 cd inst/extdata

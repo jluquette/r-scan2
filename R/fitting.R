@@ -1,6 +1,6 @@
 # n.tiles - if NULL, then downsampling is not performed (uses full set of
 #           hSNP training sites).
-abmodel.fit.one.chrom <- function(path, sc.sample, chrom, genome.seqinfo,
+abmodel_fit_one_chrom <- function(path, sc.sample, chrom, genome.seqinfo,
     n.chunks=1, n.logp.samples.per.chunk=20000,  # this default implies no parallelization
     hsnp.tilesize=100, n.tiles=250,
     refine.n.steps=4, refine.top.n=50,
@@ -18,14 +18,14 @@ abmodel.fit.one.chrom <- function(path, sc.sample, chrom, genome.seqinfo,
     # SNPs than humans.
     # GRanges interval that covers the whole chromosome
     region <- as(genome.seqinfo, 'GRanges')[chrom,]
-    hsnps <- read.training.hsnps(path=path, sample.id=sc.sample, region=region)
-    hsnps <- abmodel.downsample.hsnps(hsnps, hsnp.tilesize=hsnp.tilesize, n.tiles=n.tiles,
+    hsnps <- read_training_hsnps(path=path, sample.id=sc.sample, region=region)
+    hsnps <- abmodel_downsample_hsnps(hsnps, hsnp.tilesize=hsnp.tilesize, n.tiles=n.tiles,
         seed=hsnp.tile.downsample.seed, verbose=TRUE)
 
     refine.records <- list()
     for (i in 1:refine.n.steps) {
         cat('Chrom:', chrom, 'refinement step', i, 'n.chunks', n.chunks, '\n')
-            refine.record <- abmodel.refine.parameter.space(
+            refine.record <- abmodel_refine_parameter_space(
                 hsnps, n.chunks=n.chunks, n.logp.samples.per.chunk=n.logp.samples.per.chunk,
                 top.n=refine.top.n, hsnp.tilesize=hsnp.tilesize,
                 alim=alim, blim=blim, clim=clim, dlim=dlim)
@@ -49,7 +49,7 @@ abmodel.fit.one.chrom <- function(path, sc.sample, chrom, genome.seqinfo,
 
 # As name suggests, a random sample is taken here. Must expose a seed so
 # results are reproducible.
-abmodel.downsample.hsnps <- function(hsnps, hsnp.tilesize=100, n.tiles=250, seed=1, verbose=TRUE) {
+abmodel_downsample_hsnps <- function(hsnps, hsnp.tilesize=100, n.tiles=250, seed=1, verbose=TRUE) {
     if (is.null(n.tiles)) {
         if (verbose) cat('skipping downsampling; n.tiles=NULL\n')
         return(hsnps)
@@ -70,7 +70,7 @@ abmodel.downsample.hsnps <- function(hsnps, hsnp.tilesize=100, n.tiles=250, seed
 
 # Default values for a/b/c/dlim correspond to the pre-refinment
 # parameter space usually searched.
-abmodel.refine.parameter.space <-
+abmodel_refine_parameter_space <-
     function(hsnps, n.chunks=1, n.logp.samples.per.chunk=20000, top.n=50, hsnp.tilesize=100,
     alim=c(-7, 2), blim=c(2, 4), clim=c(-7, 2), dlim=c(2, 6))
 {
@@ -81,12 +81,12 @@ abmodel.refine.parameter.space <-
         p <- progressr::progressor(along=1:n.chunks)
         p(amount=0, class='sticky')
         logp.samples <- do.call(rbind, future.apply::future_lapply(1:n.chunks, function(i) {
-            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
+            single_thread_blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             p(amount=0)
-            ctx <- abmodel.approx.ctx(x=hsnps$pos, y=hsnps$phased.hap1,
+            ctx <- abmodel_approx_ctx(x=hsnps$pos, y=hsnps$phased.hap1,
                 d=hsnps$phased.hap1 + hsnps$phased.hap2,
                 hsnp.chunksize=hsnp.tilesize)
-            ret <- abmodel.sample(n=n.logp.samples.per.chunk,
+            ret <- abmodel_sample(n=n.logp.samples.per.chunk,
                 alim=alim, blim=blim, clim=clim, dlim=dlim,
                 ctx=ctx, seed=NULL)
             p()
@@ -99,12 +99,12 @@ abmodel.refine.parameter.space <-
     # Order the samples so that the best fit is always the first row
     logp.samples <- logp.samples[order(logp.samples$logp, decreasing=TRUE),]
 
-    new.param.space <- abmodel.shrink.parameter.space(logp.samples, top.n=top.n)
+    new.param.space <- abmodel_shrink_parameter_space(logp.samples, top.n=top.n)
     list(logp.samples=logp.samples, new.param.space=new.param.space)
 }
 
 
-abmodel.shrink.parameter.space <- function(logp.samples, top.n=50) {
+abmodel_shrink_parameter_space <- function(logp.samples, top.n=50) {
     dn <- dimnames(logp.samples)
     logp.samples <- as.matrix(logp.samples)
     # swapping columns (1,2) and (3,4) to force b < d.
@@ -126,7 +126,7 @@ abmodel.shrink.parameter.space <- function(logp.samples, top.n=50) {
 
 # Allocate all necessary vectors for the C fitting code.
 # Trying to avoid memory copying since these matrices can be large.
-abmodel.approx.ctx <- function(x, y, d, hsnp.chunksize=100) {
+abmodel_approx_ctx <- function(x, y, d, hsnp.chunksize=100) {
     n <- hsnp.chunksize
 
     # numeric() vectors are initialized to 0 by default.
@@ -150,7 +150,7 @@ abmodel.approx.ctx <- function(x, y, d, hsnp.chunksize=100) {
 # (or y or d) returns, among other things, the mode of the Laplace
 # approx.
 # USE THIS WITH CAUTION!
-abmodel.approx.logp <- function(a, b, c, d, ctx,
+abmodel_approx_logp <- function(a, b, c, d, ctx,
     max.it=as.integer(50), verbose=FALSE) {
     result <- .Call("laplace_approx_chunk_cpu",
         ctx$hsnp.chunksize, c(a, b, c, d),
@@ -165,7 +165,7 @@ abmodel.approx.logp <- function(a, b, c, d, ctx,
 # if seed=NULL, don't set it. this assumes that the caller is properly
 # setting the seed to be both: (1) different between parallelized chunks and
 # (2) reproducible
-abmodel.sample <- function(n=1000, alim=c(-7,2), blim=c(2,4), clim=c(-7,2), dlim=c(2,6),
+abmodel_sample <- function(n=1000, alim=c(-7,2), blim=c(2,4), clim=c(-7,2), dlim=c(2,6),
     ctx, seed=0, max.it=50, verbose=FALSE) {
 
     if (!is.null(seed)) {
@@ -178,7 +178,7 @@ abmodel.sample <- function(n=1000, alim=c(-7,2), blim=c(2,4), clim=c(-7,2), dlim
         c=runif(n, min=clim[1], max=clim[2]),
         d=10^runif(n, min=dlim[1], max=dlim[2]))
 
-    logps <- mapply(abmodel.approx.logp, a=params$a, b=params$b, c=params$c, d=params$d,
+    logps <- mapply(abmodel_approx_logp, a=params$a, b=params$b, c=params$c, d=params$d,
         MoreArgs=list(ctx=ctx, max.it=max.it, verbose=verbose))
 
     return(cbind(params, logp=logps))
@@ -186,13 +186,13 @@ abmodel.sample <- function(n=1000, alim=c(-7,2), blim=c(2,4), clim=c(-7,2), dlim
 
 
 # must match the kernel function in src/laplace.c
-K.func <- function(x, y, a, b, c, d) exp(a - (x - y)^2 / b^2) + exp(c - (x-y)^2 / d^2)
+K_func <- function(x, y, a, b, c, d) exp(a - (x - y)^2 / b^2) + exp(c - (x-y)^2 / d^2)
 
 # From Rasmussen & Williams 2006.  Calculates the conditional distn of
 # the latent GP given the observed points without inverting K.  Since
 # the latent GP is MVN, "computing the distribution" only requires
 # solving for the mean and covariance.
-alg3.2.2 <- function(a, b, c, d, ctx, Xnew) {
+alg3_2_2 <- function(a, b, c, d, ctx, Xnew) {
     # (Using my notation): this conditional distribution is B|Y,X,D.
     # Approximated by the Laplace method, B|Y,X,D ~ MVN(mode, covmat).
     # mode is the maximizer of the nonapproximate distn and
@@ -200,8 +200,8 @@ alg3.2.2 <- function(a, b, c, d, ctx, Xnew) {
     mode <- ctx$B[1:length(ctx$x)]
     # this is stored in ctx, but I'm not sure that the C code creates
     # a matrix in the format R expects.
-    K <- outer(ctx$x, ctx$x, K.func, a=a, b=b, c=c, d=d)
-    covK <- outer(ctx$x, Xnew, K.func, a=a, b=b, c=c, d=d)
+    K <- outer(ctx$x, ctx$x, K_func, a=a, b=b, c=c, d=d)
+    covK <- outer(ctx$x, Xnew, K_func, a=a, b=b, c=c, d=d)
 
     # The sigmoid function s(x) = e(x)/(1+e(x)) is not numerically stable for
     # large positive x; in VERY rare circumstances (only once in 600 single
@@ -217,12 +217,12 @@ alg3.2.2 <- function(a, b, c, d, ctx, Xnew) {
     # note this is only "safer", not really safe.  it underflows around x=-746
     # and becomes numerically 1 (i.e., up to R's "==" precision) at x=37.
     # However, it never returns +/- Inf.
-    safer.s <- function(x) ifelse(x <= 0, exp(x)/(1+exp(x)), 1/(1+exp(-x)))
+    safer_s <- function(x) ifelse(x <= 0, exp(x)/(1+exp(x)), 1/(1+exp(-x)))
 
     # Infer the GP at some new positions Xnew
     # ( Y - d...) is del log p(Y|B=mode)
     #mean.new <- t(covK) %*% (ctx$y - ctx$d * exp(mode) / (1 + exp(mode)))
-    mean.new <- t(covK) %*% (ctx$y - ctx$d * safer.s(mode))
+    mean.new <- t(covK) %*% (ctx$y - ctx$d * safer_s(mode))
 
 
     # s2(x) = e^x / (1+e^x)^2 has the same stability issue as s(x).
@@ -237,12 +237,12 @@ alg3.2.2 <- function(a, b, c, d, ctx, Xnew) {
 
     # v satisfies: v^T v = k(X_sSNV, X)^T (K + W^-1)^-1 k(X_sSNV, X)
     #W <- ctx$d * exp(mode) / (1 + exp(mode))^2
-    W <- ctx$d * safer.s(mode) * safer.s(-mode)
+    W <- ctx$d * safer_s(mode) * safer_s(-mode)
     sqrtW <- sqrt(W)
     L <- t(chol(diag(length(ctx$x)) + outer(sqrtW, sqrtW) * K))
     v <- forwardsolve(L, outer(sqrtW, rep(1, ncol(covK))) * covK)
 
-    cov.new <- outer(Xnew, Xnew, K.func, a=a, b=b, c=c, d=d) - t(v) %*% v
+    cov.new <- outer(Xnew, Xnew, K_func, a=a, b=b, c=c, d=d) - t(v) %*% v
     if (any(is.na(mean.new)) | any(is.na(cov.new)))
         stop("NA values predicted")
 
@@ -255,7 +255,7 @@ alg3.2.2 <- function(a, b, c, d, ctx, Xnew) {
 # on B*|Y*, the balances at the candidate variant sites.
 # returns the mean and variance of the GP at the candidate sites.
     # WARNING: THIS IS ONLY GUARANTEED TO WORK WHEN ssnvs IS A SINGLE ROW
-infer.gp.block <- function(ssnvs, fit, hsnps, ctx, flank=1e5, max.hsnps=150, verbose=FALSE) {
+infer_gp_block <- function(ssnvs, fit, hsnps, ctx, flank=1e5, max.hsnps=150, verbose=FALSE) {
     a <- fit$a
     b <- fit$b
     c <- fit$c
@@ -293,10 +293,10 @@ infer.gp.block <- function(ssnvs, fit, hsnps, ctx, flank=1e5, max.hsnps=150, ver
     ctx$x <- d$pos
     ctx$y <- d$phased.hap1
     ctx$d <- d$phased.hap1 + d$phased.hap2
-    abmodel.approx.logp(a=a, b=b, c=c, d=dparam, ctx=ctx)
+    abmodel_approx_logp(a=a, b=b, c=c, d=dparam, ctx=ctx)
 
     # insert the position of the variant to be tested
-    z2 <- alg3.2.2(a=a, b=b, c=c, d=dparam, ctx=ctx, Xnew=ssnvs$pos)
+    z2 <- alg3_2_2(a=a, b=b, c=c, d=dparam, ctx=ctx, Xnew=ssnvs$pos)
     data.frame(gp.mu=z2$mean, gp.sd=sqrt(diag(z2$cov)))
 }
 
@@ -312,7 +312,7 @@ infer.gp.block <- function(ssnvs, fit, hsnps, ctx, flank=1e5, max.hsnps=150, ver
 #           for each spikein snp, AB is estimated by temporarily leaving
 #           the single hsnp out of the training set.
 #           WARNING: spikein is only meant to be used with chunk=1!
-infer.gp <- function(ssnvs, fit, hsnps, chunk=2500, flank=1e5, max.hsnps=150,
+infer_gp <- function(ssnvs, fit, hsnps, chunk=2500, flank=1e5, max.hsnps=150,
     verbose=FALSE, spikein=FALSE) {
 
     if (verbose) cat(sprintf("mode=%s\n", ifelse(spikein, 'spikein', 'somatic')))
@@ -333,7 +333,7 @@ infer.gp <- function(ssnvs, fit, hsnps, chunk=2500, flank=1e5, max.hsnps=150,
 
     nchunks <- ceiling(nrow(ssnvs)/chunk)
 
-    ctx <- abmodel.approx.ctx(c(), c(), c(), hsnp.chunksize=2*max.hsnps + 10)
+    ctx <- abmodel_approx_ctx(c(), c(), c(), hsnp.chunksize=2*max.hsnps + 10)
     do.call(rbind, lapply(1:nchunks, function(i) {
         if (i %% 100 == 0)
             cat(sprintf("infer.gp: progress: finished %d of %d sites (%0.1f%%)\n",
@@ -346,7 +346,7 @@ infer.gp <- function(ssnvs, fit, hsnps, chunk=2500, flank=1e5, max.hsnps=150,
                 # ssnv i is hsnp hsnp.map[i], so remove it from the training set
                 h <- hsnps[-hsnp.map[i],]
         }
-        infer.gp.block(ssnvs[start:stop,,drop=FALSE],
+        infer_gp_block(ssnvs[start:stop,,drop=FALSE],
             fit, h,
             ctx=ctx, flank=flank, max.hsnps=max.hsnps,
             verbose=verbose)
@@ -355,7 +355,7 @@ infer.gp <- function(ssnvs, fit, hsnps, chunk=2500, flank=1e5, max.hsnps=150,
 
 
 
-# special case of infer.gp with chunksize=1 and without any assumptions
+# special case of infer_gp with chunksize=1 and without any assumptions
 # about ssnvs and hsnps overlapping
 #
 # There are several reasons to use chunksize=1.
@@ -364,10 +364,10 @@ infer.gp <- function(ssnvs, fit, hsnps, chunk=2500, flank=1e5, max.hsnps=150,
 #    be incorrect to simultaneously score any somatic candidates with an
 #    hSNP left out (because of lost information) and it would also be
 #    incorrect to simultaneously score any other hSNPs.
-# 2. Compute efficiency. infer.gp.block requires matrix inversion, which is
+# 2. Compute efficiency. infer_gp_block requires matrix inversion, which is
 #    >O(n^2), so it is beneficial to make each matrix as small as possible
 #    without sacrificing accuracy.
-infer.gp1 <- function(ssnvs, fit, hsnps, flank=1e5, max.hsnps=150,
+infer_gp1 <- function(ssnvs, fit, hsnps, flank=1e5, max.hsnps=150,
     verbose=FALSE)
 {
     ssnv.is.hsnp <- ssnvs$pos %in% hsnps$pos
@@ -386,14 +386,14 @@ infer.gp1 <- function(ssnvs, fit, hsnps, flank=1e5, max.hsnps=150,
 
     progressr::with_progress({
         p <- progressr::progressor(along=1:(nrow(ssnvs)/100))
-        ctx <- abmodel.approx.ctx(c(), c(), c(), hsnp.chunksize=2*max.hsnps + 10)
+        ctx <- abmodel_approx_ctx(c(), c(), c(), hsnp.chunksize=2*max.hsnps + 10)
         ret <- sapply(1:nrow(ssnvs), function(i) {
             h <- hsnps
             if (ssnv.is.hsnp[i])
                 # ssnv i is hsnp hsnp.map[i], so remove it from the training set
                 h <- hsnps[-hsnp.map[i],]
             # returns (gp.mu, gp.sd) when chunk=1
-            ret <- infer.gp.block(ssnvs[i,,drop=FALSE], fit, h,
+            ret <- infer_gp_block(ssnvs[i,,drop=FALSE], fit, h,
                     ctx=ctx, flank=flank, max.hsnps=max.hsnps, verbose=FALSE)
             if (i %% 100 == 1) p()
             c(gp.mu=ret$gp.mu, gp.sd=ret$gp.sd)

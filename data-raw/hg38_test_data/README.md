@@ -9,7 +9,7 @@ single cell **h25** (MDA), bulk **hunamp**, chr22:30-32 Mb.
 The data is meant for tests only. The reads were realigned without
 best-practice care (no BQSR, singletons dropped), and the cross-sample panel
 has one donor. There are no original SCAN-SNV calls for hg38, so
-`test.output()` does not apply; `tests/testthat/test-baselines.R` compares
+`test_output()` does not apply; `tests/testthat/test-baselines.R` compares
 `testpipe("hg38_tiny")` with recorded baselines in both modes.
 
 ## How it was made
@@ -33,7 +33,7 @@ has one donor. There are no original SCAN-SNV calls for hg38, so
    --abmodel-refine-steps 2`). The pipeline ran this package's `modernize`
    branch.
 4. **Test set.** `build_hg38_tiny.sh` copies the pipeline's inputs to
-   `run.pipeline()` into `inst/extdata`, keeping per-site tables for
+   `run_pipeline()` into `inst/extdata`, keeping per-site tables for
    chr22:30-32 Mb and bin tables for all of chr22 (as for `legacy_tiny`).
    `hg38_tiny_config.yaml` uses the run's parameters with
    `mimic_legacy: true`, like the legacy configs; `testpipe(legacy=FALSE)`

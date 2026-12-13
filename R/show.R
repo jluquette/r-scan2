@@ -19,21 +19,21 @@ setMethod("show", "SCAN2", function(object) {
     cat("#   Bulk ID:", object@bulk, "\n")
     cat("#   Sex assigned at birth:", object@sex, "\n")
 
-    show.gatk(object)
-    show.abmodel(object)
-    show.mut.models(object)
-    show.cigar.data(object)
-    show.static.filters(object)
-    show.fdr.prior(object)
-    show.depth.profile(object)
-    show.call.mutations(object)
-    show.mutburden(object)
-    show.mutsig.rescue(object)
-    show.spatial.sensitivity(object)
+    show_gatk(object)
+    show_abmodel(object)
+    show_mut_models(object)
+    show_cigar_data(object)
+    show_static_filters(object)
+    show_fdr_prior(object)
+    show_depth_profile(object)
+    show_call_mutations(object)
+    show_mutburden(object)
+    show_mutsig_rescue(object)
+    show_spatial_sensitivity(object)
 })
 
-setGeneric("show.gatk", function(object) standardGeneric("show.gatk"))
-setMethod("show.gatk", "SCAN2", function(object) {
+setGeneric("show_gatk", function(object) standardGeneric("show_gatk"))
+setMethod("show_gatk", "SCAN2", function(object) {
     cat("#   GATK:")
     if (is.null(object@gatk)) {
         cat(" (no data)\n")
@@ -43,8 +43,8 @@ setMethod("show.gatk", "SCAN2", function(object) {
 })
 
 
-setGeneric("show.abmodel.training.sites", function(object) standardGeneric("show.abmodel.training.sites"))
-setMethod("show.abmodel.training.sites", "SCAN2", function(object) {
+setGeneric("show_abmodel_training_sites", function(object) standardGeneric("show_abmodel_training_sites"))
+setMethod("show_abmodel_training_sites", "SCAN2", function(object) {
     cat("#   AB model training hSNPs:")
     if (!('training.site' %in% colnames(object@gatk))) {
         cat(" (no data)\n")
@@ -56,9 +56,9 @@ setMethod("show.abmodel.training.sites", "SCAN2", function(object) {
         cat('', sum(per.hap$N),
             paste('phasing:', paste(per.hap[, paste0(phased.gt, '=', N)], collapse=', ')), '\n')
 
-        neighbor.approx <- approx.abmodel.covariance(object, bin.breaks=10^(0:5))
+        neighbor.approx <- approx_abmodel_covariance(object, bin.breaks=10^(0:5))
         # Get average AB model covariance over chroms; do not consider sex chroms
-        neighbor.approx <- neighbor.approx[!(chr %in% get.sex.chroms(object)), .(observed.cor=mean(observed.cor, na.rm=TRUE)), by=bin]
+        neighbor.approx <- neighbor.approx[!(chr %in% get_sex_chroms(object)), .(observed.cor=mean(observed.cor, na.rm=TRUE)), by=bin]
         cors <- round(neighbor.approx$observed.cor, 3)
             cat('#       OBSERVED VAF correlation between neighboring hSNPs:\n')
         cat('#           <10 bp', cors[1], '| <100 bp', cors[2],
@@ -73,28 +73,28 @@ setMethod("show.abmodel.training.sites", "SCAN2", function(object) {
 })
     
 
-setGeneric("show.abmodel.params", function(object) standardGeneric("show.abmodel.params"))
-setMethod("show.abmodel.params", "SCAN2", function(object) {
+setGeneric("show_abmodel_params", function(object) standardGeneric("show_abmodel_params"))
+setMethod("show_abmodel_params", "SCAN2", function(object) {
     cat("#   AB model parameters:")
-    if (is.null(ab.fits(object))) {
+    if (is.null(ab_fits(object))) {
         cat(" (no data)\n")
     } else {
         cat(sprintf('\n#       average (over chromosomes): a=%0.3f, b=%0.3f, c=%0.3f, d=%0.3f\n',
-            mean(ab.fits(object)$a),
-            mean(ab.fits(object)$b),
-            mean(ab.fits(object)$c),
-            mean(ab.fits(object)$d)))
+            mean(ab_fits(object)$a),
+            mean(ab_fits(object)$b),
+            mean(ab_fits(object)$c),
+            mean(ab_fits(object)$d)))
     }
 })
 
 
-setGeneric("show.abmodel.ab.distn", function(object) standardGeneric("show.abmodel.ab.distn"))
-setMethod("show.abmodel.ab.distn", "SCAN2", function(object) {
+setGeneric("show_abmodel_ab_distn", function(object) standardGeneric("show_abmodel_ab_distn"))
+setMethod("show_abmodel_ab_distn", "SCAN2", function(object) {
     cat("#   Allele balance:")
     if (is.null(object@ab.estimates)) {
         cat(" (not computed)\n")
     } else {
-        sex.chroms <- get.sex.chroms(object)
+        sex.chroms <- get_sex_chroms(object)
         cat('\n#       mean (0 is neutral):',
             object@gatk[!(chr %in% sex.chroms), round(mean(gp.mu), 3)], '\n')
 
@@ -105,7 +105,7 @@ setMethod("show.abmodel.ab.distn", "SCAN2", function(object) {
             round(s['3rd Qu.'], 3), '\n')
         if ('training.site' %in% colnames(object@gatk) & nrow(object@gatk[training.site==TRUE]) > 0) {
             xs <- object@gatk[!(chr %in% sex.chroms) & training.site==TRUE & muttype == 'snv',
-                .(mean=round(mean(gp.mu),3), cor=round(cor(af, match.ab(af, ab), use='complete.obs'), 3))]
+                .(mean=round(mean(gp.mu),3), cor=round(cor(af, match_ab(af, ab), use='complete.obs'), 3))]
             cat('#       mean at training hSNPs:', xs$mean, '\n')
             cat('#       (ab, VAF) correlation at training hSNPs:', xs$cor, '\n')
         }
@@ -113,16 +113,16 @@ setMethod("show.abmodel.ab.distn", "SCAN2", function(object) {
 })
 
 
-setGeneric("show.abmodel", function(object) standardGeneric("show.abmodel"))
-setMethod("show.abmodel", "SCAN2", function(object) {
-    show.abmodel.training.sites(object)
-    show.abmodel.params(object)
-    show.abmodel.ab.distn(object)
+setGeneric("show_abmodel", function(object) standardGeneric("show_abmodel"))
+setMethod("show_abmodel", "SCAN2", function(object) {
+    show_abmodel_training_sites(object)
+    show_abmodel_params(object)
+    show_abmodel_ab_distn(object)
 })
 
     
-setGeneric("show.mut.models", function(object) standardGeneric("show.mut.models"))
-setMethod("show.mut.models", "SCAN2", function(object) {
+setGeneric("show_mut_models", function(object) standardGeneric("show_mut_models"))
+setMethod("show_mut_models", "SCAN2", function(object) {
     cat("#   Mutation models:")
     if (is.null(object@mut.models)) {
         cat(" (not computed)\n")
@@ -132,8 +132,8 @@ setMethod("show.mut.models", "SCAN2", function(object) {
 })
 
 
-setGeneric("show.cigar.data", function(object) standardGeneric("show.cigar.data"))
-setMethod("show.cigar.data", "SCAN2", function(object) {
+setGeneric("show_cigar_data", function(object) standardGeneric("show_cigar_data"))
+setMethod("show_cigar_data", "SCAN2", function(object) {
     cat("#   CIGAR data:")
     if (is.null(object@cigar.data)) {
         cat(" (no data)\n")
@@ -144,8 +144,8 @@ setMethod("show.cigar.data", "SCAN2", function(object) {
 })
 
 
-setGeneric("show.static.filters", function(object) standardGeneric("show.static.filters"))
-setMethod("show.static.filters", "SCAN2", function(object) {
+setGeneric("show_static_filters", function(object) standardGeneric("show_static_filters"))
+setMethod("show_static_filters", "SCAN2", function(object) {
     cat("#   Static filters: ")
     if (!('static.filter' %in% colnames(object@gatk))) {
         cat("(not applied)\n")
@@ -153,18 +153,18 @@ setMethod("show.static.filters", "SCAN2", function(object) {
         if ('mode' %in% names(object@static.filter.params))  # supporting older versions of SCAN2 objects
             cat(paste0('mode=', object@static.filter.params$mode))
         cat('\n')
-        na.or.val <- function(x, val=0) ifelse(is.na(x), val, x)
+        na_or_val <- function(x, val=0) ifelse(is.na(x), val, x)
         for (mt in c('snv', 'indel')) {
             tb <- table(object@gatk[muttype == mt, static.filter], useNA='always')
             cat(sprintf('#       %6s: %8d retained %8d removed %8d NA\n',
-                mt, na.or.val(tb['TRUE']), na.or.val(tb['FALSE']), na.or.val(tb['NA'])))
+                mt, na_or_val(tb['TRUE']), na_or_val(tb['FALSE']), na_or_val(tb['NA'])))
         }
     }
 })
 
 
-setGeneric("show.fdr.prior", function(object) standardGeneric("show.fdr.prior"))
-setMethod("show.fdr.prior", "SCAN2", function(object) {
+setGeneric("show_fdr_prior", function(object) standardGeneric("show_fdr_prior"))
+setMethod("show_fdr_prior", "SCAN2", function(object) {
     cat("#   FDR prior data: ")
     if (is.null(object@fdr.prior.data)) {
         cat("(not computed)\n")
@@ -183,13 +183,13 @@ setMethod("show.fdr.prior", "SCAN2", function(object) {
 })
 
 
-setGeneric("show.depth.profile", function(object) standardGeneric("show.depth.profile"))
-setMethod("show.depth.profile", "SCAN2", function(object) {
+setGeneric("show_depth_profile", function(object) standardGeneric("show_depth_profile"))
+setMethod("show_depth_profile", "SCAN2", function(object) {
     cat("#   Depth profile: ")
     if (is.null(object@depth.profile)) {
         cat("(not added)\n")
     } else {
-        mc=mean.coverage(object)
+        mc=mean_coverage(object)
         cat(sprintf('\n#   mean depth: single cell: %0.2fx,   bulk: %0.2fx (max DP set to %d)\n',
             # as.integer(clamp.dp) - temporarily necessary to address bug in the SCAN2 snakemake
             # pipeline that saved clamp.dp as a string.
@@ -207,8 +207,8 @@ setMethod("show.depth.profile", "SCAN2", function(object) {
 })
 
 
-setGeneric("show.call.mutations", function(object) standardGeneric("show.call.mutations"))
-setMethod("show.call.mutations", "SCAN2", function(object) {
+setGeneric("show_call_mutations", function(object) standardGeneric("show_call_mutations"))
+setMethod("show_call_mutations", "SCAN2", function(object) {
     cat("#   Somatic mutation calls: ")
     if (is.null(object@call.mutations)) {
         cat("(not called)\n")
@@ -230,7 +230,7 @@ setMethod("show.call.mutations", "SCAN2", function(object) {
 })
 
 
-show.one.mutburden <- function(object, mt, chrtype, mb) {
+show_one_mutburden <- function(object, mt, chrtype, mb) {
     cat(sprintf("#       %6s %5s: %6d calls,   %0.1f%% sens,   %0.3f callable Gbp,   %0.1f muts/haploid Gbp,   %0.1f muts per genome%s%s%s\n",
         mt, substr(chrtype, 1, 5),
         mb$ncalls, 100*mb$callable.sens, mb$callable.bp/1e9, mb$rate.per.gb, mutburden(object, muttype=mt),
@@ -241,8 +241,8 @@ show.one.mutburden <- function(object, mt, chrtype, mb) {
     ))
 }
 
-setGeneric("show.mutburden", function(object) standardGeneric("show.mutburden"))
-setMethod("show.mutburden", "SCAN2", function(object) {
+setGeneric("show_mutburden", function(object) standardGeneric("show_mutburden"))
+setMethod("show_mutburden", "SCAN2", function(object) {
     cat("#   Somatic mutation burden: ")
     if (is.null(object@mutburden)) {
         cat("(not computed)\n")
@@ -253,10 +253,10 @@ setMethod("show.mutburden", "SCAN2", function(object) {
             for (chrtype in c('autosomal', 'sex')) {
                 if (chrtype == 'sex') {
                     for (chrom in names(mb[[chrtype]])) {
-                        show.one.mutburden(object=object, mt=mt, chrtype=chrom, mb[[chrtype]][[chrom]][2,])
+                        show_one_mutburden(object=object, mt=mt, chrtype=chrom, mb[[chrtype]][[chrom]][2,])
                     }
                 } else {
-                    show.one.mutburden(object=object, mt=mt, chrtype=chrtype, mb[[chrtype]][2,])
+                    show_one_mutburden(object=object, mt=mt, chrtype=chrtype, mb[[chrtype]][2,])
                 }
             }
         }
@@ -264,8 +264,8 @@ setMethod("show.mutburden", "SCAN2", function(object) {
 })
 
 
-setGeneric("show.mutsig.rescue", function(object) standardGeneric("show.mutsig.rescue"))
-setMethod("show.mutsig.rescue", "SCAN2", function(object) {
+setGeneric("show_mutsig_rescue", function(object) standardGeneric("show_mutsig_rescue"))
+setMethod("show_mutsig_rescue", "SCAN2", function(object) {
     cat("#   Mutation rescue by signature: ")
     if (is.null(object@mutsig.rescue)) {
         cat("(not computed)\n")
@@ -284,8 +284,8 @@ setMethod("show.mutsig.rescue", "SCAN2", function(object) {
 
 
 
-setGeneric("show.spatial.sensitivity", function(object) standardGeneric("show.spatial.sensitivity"))
-setMethod("show.spatial.sensitivity", "SCAN2", function(object) {
+setGeneric("show_spatial_sensitivity", function(object) standardGeneric("show_spatial_sensitivity"))
+setMethod("show_spatial_sensitivity", "SCAN2", function(object) {
     cat("#   Spatial sensitivity: ")
     ss <- object@spatial.sensitivity
     if (is.null(ss)) {

@@ -8,13 +8,13 @@
 #
 # IMPORTANT!! Assumes male X, Y are haploid and female X is diploid.
 # One day, this could be better handled by copy number prediction.
-setGeneric("compute.mutburden", function(object, gbp.per.genome=get.gbp.by.genome(object), quiet=FALSE)
-        standardGeneric("compute.mutburden"))
-setMethod("compute.mutburden", "SCAN2", function(object, gbp.per.genome=get.gbp.by.genome(object), quiet=FALSE) {
-    check.slots(object, c('call.mutations', 'depth.profile'))
+setGeneric("compute_mutburden", function(object, gbp.per.genome=get_gbp_by_genome(object), quiet=FALSE)
+        standardGeneric("compute_mutburden"))
+setMethod("compute_mutburden", "SCAN2", function(object, gbp.per.genome=get_gbp_by_genome(object), quiet=FALSE) {
+    check_slots(object, c('call.mutations', 'depth.profile'))
 
-    autosome.names <- get.autosomes(object)
-    sex.chrom.names <- get.sex.chroms(object)
+    autosome.names <- get_autosomes(object)
+    sex.chrom.names <- get_sex_chroms(object)
 
     muttypes <- c('snv', 'indel')
     object@mutburden <- setNames(lapply(muttypes, function(mt) {
@@ -24,7 +24,7 @@ setMethod("compute.mutburden", "SCAN2", function(object, gbp.per.genome=get.gbp.
         # correction, this would overestimate sensitivity.
 
         # autosome burden
-        ret.auto <- compute.mutburden.helper(
+        ret.auto <- compute_mutburden_helper(
             germline=object@gatk[chr %in% autosome.names & resampled.training.site == TRUE & muttype == mt, .(dp, bulk.dp, training.pass)],
             somatic=object@gatk[chr %in% autosome.names & pass == TRUE & muttype == mt, .(dp, bulk.dp, pass)],
             sfp=object@static.filter.params[[mt]],
@@ -42,7 +42,7 @@ setMethod("compute.mutburden", "SCAN2", function(object, gbp.per.genome=get.gbp.
         # N.B. rely on users to ignore chrY in females to invalidate mutburden rather than
         # adjusting copy number.
         ret.sex <- setNames(lapply(sex.chrom.names, function(sex.chrom) {
-            compute.mutburden.helper(
+            compute_mutburden_helper(
                 germline=object@gatk[chr == sex.chrom & resampled.training.site == TRUE & muttype == mt, .(dp, bulk.dp, training.pass)],
                 somatic=object@gatk[chr == sex.chrom & pass == TRUE & muttype == mt, .(dp, bulk.dp, pass)],
                 sfp=object@static.filter.params[[mt]],
@@ -99,7 +99,7 @@ setMethod("compute.mutburden", "SCAN2", function(object, gbp.per.genome=get.gbp.
 # and somatic mutations are equally affected by the min depth reqs. So if
 # parts of the middle 50% are excluded by min depth reqs, this will be
 # reflected in the sensitivity estimates.
-compute.mutburden.helper <- function(germline, somatic, sfp, dptab, copy.number, haploid.gbp) {
+compute_mutburden_helper <- function(germline, somatic, sfp, dptab, copy.number, haploid.gbp) {
     reason <- ''
 
     # these computations rely on there being a reasonably large number

@@ -1,9 +1,9 @@
 # Spatial sensitivity applies only to VAF-based calling! Not to mutation signature-based rescue!
 # Use small tiles for parallelization (~1MB) because of basepair resolution.
-DEPRECATED_compute.spatial.sensitivity.depth <- function(single.cell.id, bulk.id,
+DEPRECATED_compute_spatial_sensitivity_depth <- function(single.cell.id, bulk.id,
     static.filter.params, joint.dptab.path, genome.string, sens.tilewidth=1e3,
-    grs.for.sens=genome.string.to.tiling(genome.string, tilewidth=sens.tilewidth, group='auto'),
-    grs.for.parallelization=genome.string.to.tiling(genome.string, tilewidth=1e6, group='auto'),
+    grs.for.sens=genome_string_to_tiling(genome.string, tilewidth=sens.tilewidth, group='auto'),
+    grs.for.parallelization=genome_string_to_tiling(genome.string, tilewidth=1e6, group='auto'),
     quiet=TRUE, report.mem=TRUE)
 {
     warning("THIS METHOD IS DEPRECATED! IT IS ~10x SLOWER THAN AN EQUIVALENT METHOD USING bedtools map!")
@@ -15,7 +15,7 @@ DEPRECATED_compute.spatial.sensitivity.depth <- function(single.cell.id, bulk.id
     progressr::with_progress({
         p <- progressr::progressor(along=1:length(grs.for.parallelization))
         xs <- future.apply::future_lapply(1:length(grs.for.parallelization), function(i) {
-            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
+            single_thread_blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             gr <- grs.for.parallelization[i,]
 
             # Only retain grs.for.sens windows that *start* in the
@@ -27,10 +27,10 @@ DEPRECATED_compute.spatial.sensitivity.depth <- function(single.cell.id, bulk.id
                 seqinfo=seqinfo(grs.for.sens))
             gr2 <- grs.for.sens[IRanges::countOverlaps(grs.for.sens2, gr, minoverlap=1) > 0,]
 
-            pc <- perfcheck(paste('read.depth.2sample', i),
-                dp <- read.depth.2sample(path=joint.dptab.path, sc.sample=single.cell.id,
+            pc <- perfcheck(paste('read_depth_2sample', i),
+                dp <- read_depth_2sample(path=joint.dptab.path, sc.sample=single.cell.id,
                     bulk.sample=bulk.id, keep.coords=TRUE,
-                    # N.B. read.depth.2sample requires region to be a GRanges with only
+                    # N.B. read_depth_2sample requires region to be a GRanges with only
                     # one range in it. Cases arise in regular use where excluding ranges
                     # from grs.for.sens that do not *start* in gr can lead to disjoint
                     # ranges. To be safe, read in depth info for the union of gr2 and gr
@@ -89,24 +89,24 @@ DEPRECATED_compute.spatial.sensitivity.depth <- function(single.cell.id, bulk.id
 # N.B. do NOT try to rewrite this function to use a SCAN2 object as argument. future()'s multi-
 # core implementation copies the entire parent memory space to each child thread no matter how I
 # try to prevent it. For human genomes, this means a waste of ~2-2.5G of RAM per thread.
-compute.spatial.sensitivity.abmodel <- function(
+compute_spatial_sensitivity_abmodel <- function(
     single.cell.id, ab.fits, integrated.table.path, genome.string, sens.tilewidth=1e3,
     grs.for.sens,  # no longer suggest a default. these bins are externally generated
-    #grs.for.sens=genome.string.to.tiling(genome.string, tilewidth=sens.tilewidth, group='auto'),
-    grs.for.parallelization=analysis.set.tiling.for.parallelization.helper(regions=GenomicRanges::reduce(grs.for.sens), total.tiles=10),
+    #grs.for.sens=genome_string_to_tiling(genome.string, tilewidth=sens.tilewidth, group='auto'),
+    grs.for.parallelization=analysis_set_tiling_for_parallelization_helper(regions=GenomicRanges::reduce(grs.for.sens), total.tiles=10),
     quiet=TRUE, report.mem=TRUE)
 {
     cat('Estimating genome-wide AB for spatial somatic calling sensitivity using', length(grs.for.parallelization), 'chunks.\n')
     cat('Parallelizing with', future::nbrOfWorkers(), 'cores.\n')
-    # Necessary for AB estimation (infer.gp uses matrix multiplication)
-    single.thread.blas()
+    # Necessary for AB estimation (infer_gp uses matrix multiplication)
+    single_thread_blas()
 
     cat('Estimating AB at window mid-points..\n')
     progressr::with_progress({
         p <- progressr::progressor(along=1:length(grs.for.parallelization))
         p(amount=0, class='sticky', perfcheck(print.header=TRUE))
         xs <- future.apply::future_lapply(1:length(grs.for.parallelization), function(i) {
-            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
+            single_thread_blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             gr <- grs.for.parallelization[i,]
 
             # Only retain grs.for.sens windows that *start* in the
@@ -119,7 +119,7 @@ compute.spatial.sensitivity.abmodel <- function(
             gr2 <- grs.for.sens[IRanges::countOverlaps(grs.for.sens2, gr, minoverlap=1) > 0,]
 
             pc <- perfcheck(paste('get.training.sites',i),
-                    training.sites <- get.training.sites.for.abmodel.by.range(
+                    training.sites <- get_training_sites_for_abmodel_by_range(
                         # N.B. get.training.sites.for.abmodel.by.rnage requires `region` to be
                         # a GRanges with only
                         # one range in it. Cases arise in regular use where excluding ranges
@@ -139,7 +139,7 @@ compute.spatial.sensitivity.abmodel <- function(
                 ret <- NULL
             } else {
                 pc <- perfcheck(paste('compute.ab',i),
-                        ab <- compute.ab.given.sites.and.training.data(
+                        ab <- compute_ab_given_sites_and_training_data(
                             sites=data.table(chr=as.character(seqnames(gr2)), pos=(end(gr2)+start(gr2)) / 2),
                             training.hsnps=training.sites,
                             ab.fits=ab.fits, quiet=TRUE),  # have to set quiet=TRUE or progress bar will get overridden
@@ -156,7 +156,7 @@ compute.spatial.sensitivity.abmodel <- function(
 }
 
 
-model.somatic.sensitivity <- function(tiles, muttype=c('snv', 'indel'), alleletype=c('maj', 'min'), sex.chroms=c(), random.seed=0) {
+model_somatic_sensitivity <- function(tiles, muttype=c('snv', 'indel'), alleletype=c('maj', 'min'), sex.chroms=c(), random.seed=0) {
     muttype <- match.arg(muttype)
     alleletype <- match.arg(alleletype)
 
@@ -210,7 +210,7 @@ model.somatic.sensitivity <- function(tiles, muttype=c('snv', 'indel'), allelety
 #   alleles, representing the assumption that somatic mutations are equally
 #   likely to occur on either allele. this assumption is not always a good one:
 #   e.g., balancer chromosomes, perhaps Barr bodies, etc.
-select.muttype.and.alleletype <- function(object, data=object@spatial.sensitivity$data, muttype=c('snv', 'indel'), alleletype=c('both', 'maj', 'min')) {
+select_muttype_and_alleletype <- function(object, data=object@spatial.sensitivity$data, muttype=c('snv', 'indel'), alleletype=c('both', 'maj', 'min')) {
     muttype <- match.arg(muttype)
     alleletype <- match.arg(alleletype)
     
@@ -233,12 +233,12 @@ select.muttype.and.alleletype <- function(object, data=object@spatial.sensitivit
 }
 
 
-assess.predicted.somatic.sensitivity <- function(object, muttype=c('snv', 'indel'), alleletype=c('both', 'maj', 'min'))
+assess_predicted_somatic_sensitivity <- function(object, muttype=c('snv', 'indel'), alleletype=c('both', 'maj', 'min'))
 {
     # For assessing the model, need to use only the held-out tiles that were not
     # used for training.
     # ntotal > 0 makes the comparison similar to genome-wide mean germline sens.
-    stratify.tiles.by.somatic.sensitivity(
+    stratify_tiles_by_somatic_sensitivity(
         data=object@spatial.sensitivity$data[hold.out == TRUE],
         muttype=muttype, alleletype=alleletype)
 }
@@ -251,7 +251,7 @@ assess.predicted.somatic.sensitivity <- function(object, muttype=c('snv', 'indel
 #       * allele=maj, min
 #       * sensitivity=measured (at hSNPs), predicted (by model)
 #   - number of tiles in genome with this binned cov value
-assess.covariate <- function(object, cov, cov.bin.digits=2) {
+assess_covariate <- function(object, cov, cov.bin.digits=2) {
     xform <- identity
     cov.name <- cov
     if (cov == 'abs(gp.mu)' | cov == 'gp.sd') {
@@ -302,10 +302,10 @@ assess.covariate <- function(object, cov, cov.bin.digits=2) {
 # the number of somatic calls and germline sites in each region. this reduction in
 # sites increases noise in sensitivity estimates, which may outweigh the increase
 # in accuracy gained by using more digits from the predicted sensitivity.
-stratify.tiles.by.somatic.sensitivity <- function(object, data=object@spatial.sensitivity$data,
+stratify_tiles_by_somatic_sensitivity <- function(object, data=object@spatial.sensitivity$data,
     muttype=c('snv', 'indel'), alleletype=c('both', 'maj', 'min'), stratify.sensitivity.digits=2)
 {
-    ret <- select.muttype.and.alleletype(data=data, muttype=muttype, alleletype=alleletype)
+    ret <- select_muttype_and_alleletype(data=data, muttype=muttype, alleletype=alleletype)
 
     ret[, .(npass=sum(npass), ntotal=sum(ntotal),
             sens=sum(npass)/sum(ntotal),
@@ -321,7 +321,7 @@ stratify.tiles.by.somatic.sensitivity <- function(object, data=object@spatial.se
 # sensitivity because germline L-O-O estimates cannot, by definition, provide
 # information about regions of the genome where no germline variants are
 # present.
-somatic.sensitivity <- function(object, data=object@spatial.sensitivity$data,
+somatic_sensitivity <- function(object, data=object@spatial.sensitivity$data,
     muttype=c('snv', 'indel'), alleletype=c('both', 'maj', 'min'), keep.germline.zeros=FALSE)
 {
     if (!missing(object) & !missing(data))
@@ -332,7 +332,7 @@ somatic.sensitivity <- function(object, data=object@spatial.sensitivity$data,
 
     setNames(lapply(muttype, function(mt) {
         ret <- do.call(cbind, lapply(alleletype, function(at) {
-            this.ret <- select.muttype.and.alleletype(data=data, muttype=mt, alleletype=at)
+            this.ret <- select_muttype_and_alleletype(data=data, muttype=mt, alleletype=at)
             unlist(this.ret[!is.na(pred) & (keep.germline.zeros | ntotal > 0),
                 .(germline.training=sum(npass)/sum(ntotal),
                   predicted.somatic.mean=mean(pred, na.rm=TRUE),
@@ -388,7 +388,7 @@ somatic.sensitivity <- function(object, data=object@spatial.sensitivity$data,
 #      gives the total number of mutations in the genome.  This method suffers
 #      from the fact that NegBin is not applicable to N_i=0 or sensitivity_i=0,
 #      so many bins must be assigned X_i=0.
-sim.negbin.estimator <- function(strat.tab, n.sims) {
+sim_negbin_estimator <- function(strat.tab, n.sims) {
     # use a negative binomial process to estimate total number of mutations in
     # each sensitivity bin (i.e., number called and number missed(=negbin value))
     # This is usually not a great estimate because of the two conditions below:
@@ -417,7 +417,7 @@ sim.negbin.estimator <- function(strat.tab, n.sims) {
 #      of any spatial bias in mutation distribution.  E.g., in cancer mutations
 #      are known to be spatial biased toward (i.e., overrepresented) in closed
 #      chromatin regions.
-poisson.estimator <- function(strat.tab) {
+poisson_estimator <- function(strat.tab) {
     # ntotal > 0: for low depth cells, can have cases where 0 germline sites
     # are within bins with a similar sensitivity prediction.  Leads to sens=NaN.
     data <- strat.tab[sens > 0 & ntotal > 0]
@@ -438,7 +438,7 @@ poisson.estimator <- function(strat.tab) {
 }
 #   3. Negative binomial regression on N_i / S_i ~ sensitivity_i.  This is the
 #      same model as (2), but with an added overdispersion parameter.
-negbin.estimator <- function(strat.tab) {
+negbin_estimator <- function(strat.tab) {
     data <- strat.tab[sens > 0 & ntotal > 0]
     # glm.nb fails if all of ncalls=0. glm(family=poisson) does not have this issue
     if (sum(data$ncalls) == 0) {
@@ -454,7 +454,7 @@ negbin.estimator <- function(strat.tab) {
     list(model=negbin.m, burden=burden)
 }
 #   4. Mean estimator.
-mean.estimator <- function(strat.tab) {
+mean_estimator <- function(strat.tab) {
     # Don't use pred=NA, pred=0 or sens=0 bins to estimate the per-tile rate,
     # but do use all bins in the extrapolation (sum(strat.tab$n)).
     rate.per.tile.per.sens.bin <- strat.tab[!is.na(pred) & pred > 0 & sens > 0 & ntotal > 0, ncalls / sens / n]
@@ -470,7 +470,7 @@ mean.estimator <- function(strat.tab) {
 # the allele that was more amplified as "major" and less amplified is "minor".
 # there is no differentiation between VAF>=50% due to sampling noise and
 # actual differences in amplification level.
-estimate.burden.by.spatial.sensitivity <- function(object, data=object@spatial.sensitivity$data,
+estimate_burden_by_spatial_sensitivity <- function(object, data=object@spatial.sensitivity$data,
      muttype=c('snv', 'indel'), n.sims=1e4, stratify.sensitivity.digits=2, random.seed=0)
 {
     set.seed(random.seed)
@@ -482,19 +482,19 @@ estimate.burden.by.spatial.sensitivity <- function(object, data=object@spatial.s
     # the GERMLINE sites in each region are used to calculate sensitivity.
     allele.types <- c('both', 'maj', 'min')
     strat.tabs <- setNames(lapply(allele.types, function(at) {
-        strat.tab <- stratify.tiles.by.somatic.sensitivity(
+        strat.tab <- stratify_tiles_by_somatic_sensitivity(
             data=data, muttype=muttype, alleletype=at,
             stratify.sensitivity.digits=stratify.sensitivity.digits)
     }), allele.types)
 
     # Estimate 1.
-    sim.negbin.estimates <- lapply(strat.tabs, sim.negbin.estimator, n.sims=n.sims)
+    sim.negbin.estimates <- lapply(strat.tabs, sim_negbin_estimator, n.sims=n.sims)
     # Estimate 2
-    poisson.estimates <- lapply(strat.tabs, poisson.estimator)
+    poisson.estimates <- lapply(strat.tabs, poisson_estimator)
     # Estimate 3
-    negbin.estimates <- lapply(strat.tabs, negbin.estimator)
+    negbin.estimates <- lapply(strat.tabs, negbin_estimator)
     # Estimate 4
-    mean.estimates <- lapply(strat.tabs, mean.estimator)
+    mean.estimates <- lapply(strat.tabs, mean_estimator)
 
     # EQUAL-BURDEN ASSUMPTION: with a decent estimate of the number of mutations
     # on the VAF>=50% (major) allele, assume the other allele (diploid assumption,
@@ -514,18 +514,18 @@ estimate.burden.by.spatial.sensitivity <- function(object, data=object@spatial.s
 }
 
 
-experimental.mutburden.estimators <- function(object, muttype, estimators=c('sim.negbin.estimates', 'poisson.estimates', 'negbin.estimates', 'mean.estimates')) {
+experimental_mutburden_estimators <- function(object, muttype, estimators=c('sim.negbin.estimates', 'poisson.estimates', 'negbin.estimates', 'mean.estimates')) {
     sapply(object@spatial.sensitivity$burden[[muttype]][estimators], function(x)
         c(maj=x$maj$burden, min=x$min$burden, both=x$both$burden, equal.assumption=x$equal.burden))
 }
 
 
-compare.mutburden.estimators <- function(object, muttype=c('snv', 'indel')) {
+compare_mutburden_estimators <- function(object, muttype=c('snv', 'indel')) {
     muttype <- match.arg(muttype, several.ok=TRUE)
 
     setNames(lapply(muttype, function(mt) {
         original.estimator <- c(maj=NA, min=NA, both=mutburden(object, mt)[[1]], equal.assumption=NA)
-        spatial.estimators <- experimental.mutburden.estimators(object, mt)
+        spatial.estimators <- experimental_mutburden_estimators(object, mt)
         round(rbind(original.estimator, t(spatial.estimators)), 1)
     }), muttype)
 }
@@ -534,25 +534,25 @@ compare.mutburden.estimators <- function(object, muttype=c('snv', 'indel')) {
 # sites should be filtered for training.site==TRUE and one muttype
 # N.B. allele balance is probably a better indicator of underlying
 # amplification imbalance than VAF.
-count.germline.sites.for.sens <- function(grs, sites, seqinfo, neighborhood.tiles) {
-    sites.to.gr <- function(sites) {
+count_germline_sites_for_sens <- function(grs, sites, seqinfo, neighborhood.tiles) {
+    sites_to_gr <- function(sites) {
         GenomicRanges::GRanges(seqnames=sites$chr,
                 ranges=IRanges::IRanges(start=sites$pos, width=1),
                 seqinfo=seqinfo)
     }
     ret <- data.table::data.table(
         n.training=IRanges::countOverlaps(grs,
-            sites.to.gr(sites)),
+            sites_to_gr(sites)),
         n.training.maj=IRanges::countOverlaps(grs,
-            sites.to.gr(sites[af >= 0.5])),
+            sites_to_gr(sites[af >= 0.5])),
         n.training.min=IRanges::countOverlaps(grs,
-            sites.to.gr(sites[af < 0.5])),
+            sites_to_gr(sites[af < 0.5])),
         n.training.passed=IRanges::countOverlaps(grs,
-            sites.to.gr(sites[training.pass == TRUE])),
+            sites_to_gr(sites[training.pass == TRUE])),
         n.training.passed.maj=IRanges::countOverlaps(grs,
-            sites.to.gr(sites[training.pass == TRUE & af >= 0.5])),
+            sites_to_gr(sites[training.pass == TRUE & af >= 0.5])),
         n.training.passed.min=IRanges::countOverlaps(grs,
-            sites.to.gr(sites[training.pass == TRUE & af < 0.5])))
+            sites_to_gr(sites[training.pass == TRUE & af < 0.5])))
     ret[, n.training.neighborhood :=
         as.integer(stats::filter(n.training, filter=rep(1, 2*neighborhood.tiles), sides=2))]
     ret
@@ -560,16 +560,16 @@ count.germline.sites.for.sens <- function(grs, sites, seqinfo, neighborhood.tile
 
 
 # should really reuse above code. oh well.
-count.somatic.sites.for.sens <- function(grs, sites, seqinfo, neighborhood.tiles) {
-    sites.to.gr <- function(sites) {
+count_somatic_sites_for_sens <- function(grs, sites, seqinfo, neighborhood.tiles) {
+    sites_to_gr <- function(sites) {
         GenomicRanges::GRanges(seqnames=sites$chr,
                 ranges=IRanges::IRanges(start=sites$pos, width=1),
                 seqinfo=seqinfo)
     }
     ret <- data.table::data.table(
-        n.calls=IRanges::countOverlaps(grs, sites.to.gr(sites)),
-        n.calls.maj=IRanges::countOverlaps(grs, sites.to.gr(sites[af >= 0.5])),
-        n.calls.min=IRanges::countOverlaps(grs, sites.to.gr(sites[af < 0.5])))
+        n.calls=IRanges::countOverlaps(grs, sites_to_gr(sites)),
+        n.calls.maj=IRanges::countOverlaps(grs, sites_to_gr(sites[af >= 0.5])),
+        n.calls.min=IRanges::countOverlaps(grs, sites_to_gr(sites[af < 0.5])))
     ret[, n.neighborhood :=
         as.integer(stats::filter(n.calls, filter=rep(1, 2*neighborhood.tiles), sides=2))]
     ret

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Usage (from the repository root; absolute paths): gen_depth_inputs.sh <h25.bam> <hunamp.bam> <SCAN2 resources dir>
 # Prints the directory holding intermediates (covariate_windows.bed.gz is needed by abmodel_covariates.R).
-# Generate the run.pipeline() inputs missing from the legacy test data, using
+# Generate the run_pipeline() inputs missing from the legacy test data, using
 # the same commands as the parklab/SCAN2 Snakemake rules (cited per step).
 # Depth-derived files cover all of chr22 (as SCAN2 does: config['chrs']), and
 # so are identical for legacy_tiny and legacy_chr22.

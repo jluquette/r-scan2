@@ -1,8 +1,8 @@
 # Legacy test data (`inst/extdata/legacy_{tiny,chr22}_*`)
 
 The `legacy_tiny` (chr22:30-32 Mb) and `legacy_chr22` (all of chr22) test sets
-run the full `run.pipeline()` for single cell **h25** (MDA) and bulk **hunamp**
-with `mimic_legacy: true`, and `test.output()` compares the result to the
+run the full `run_pipeline()` for single cell **h25** (MDA) and bulk **hunamp**
+with `mimic_legacy: true`, and `test_output()` compares the result to the
 original SCAN-SNV calls (`*_snv_somatic_genotypes.rda`,
 `*_indel_somatic_genotypes.rda`).
 
@@ -26,11 +26,11 @@ Snakemake pipeline; the rule or script is named for each file.
 | File(s) | Change | Why |
 |---|---|---|
 | `*_config.yaml` | `gatk_regions` renamed `analysis_regions`; added `amplification: {h25: MDA}` | Renamed in 1c22c5a (2024-02); amplification required since 42e76ea (2024-03) |
-| `*_phased_all.vcf.gz` replaced by `*_phase_info.tab.gz` | 5-column table `chr pos refnt altnt phasedgt` | `annotate.gatk.phasing()` reads this format since 6828c10 (2024-03). Made with the SCAN2 rule `phasing_tablefy` (`bcftools query`); see `convert_phasing.sh` |
-| `*_integrated_table.tab.gz`, `*_resampling_details.rda` | Rebuilt with `make.integrated.table()` | Old tables predate 05270c8 (2024-03) and had a wrong `tcells` value (1 where `talt` = 0) at 97 (tiny) / 3,439 (chr22) sites. See `rebuild_integrated_table.R` |
+| `*_phased_all.vcf.gz` replaced by `*_phase_info.tab.gz` | 5-column table `chr pos refnt altnt phasedgt` | `annotate_gatk_phasing()` reads this format since 6828c10 (2024-03). Made with the SCAN2 rule `phasing_tablefy` (`bcftools query`); see `convert_phasing.sh` |
+| `*_integrated_table.tab.gz`, `*_resampling_details.rda` | Rebuilt with `make_integrated_table()` | Old tables predate 05270c8 (2024-03) and had a wrong `tcells` value (1 where `talt` = 0) at 97 (tiny) / 3,439 (chr22) sites. See `rebuild_integrated_table.R` |
 | `*_sc_dptab.rda` | Added `dptabs.sex <- list()` | Required since b0ef0cb (2024-03). Production writes an empty list when the analysis regions contain no sex chromosomes. `dptab` and `clamp.dp` unchanged |
 | `*_cigardata.tab.gz` | Regenerated with SCAN2 `scripts/pregenotyping.R` | Old file lacked the `id.score*`/`hs.score*` columns that production writes, so all excess-CIGAR scores were NaN. Count columns are unchanged |
-| `*_sc_binned_counts.tab.gz`, `*_bulk_binned_counts.tab.gz`, `*_gc_content_bins.tab.gz` | New | `run.pipeline()` inputs since b0ef0cb. SCAN2 rule `binned_counts_profile`; restricted to chr22 bins to keep the package small |
+| `*_sc_binned_counts.tab.gz`, `*_bulk_binned_counts.tab.gz`, `*_gc_content_bins.tab.gz` | New | `run_pipeline()` inputs since b0ef0cb. SCAN2 rule `binned_counts_profile`; restricted to chr22 bins to keep the package small |
 | `*_depth_covariates.tab.gz` | New | Since 1bc5ce7 (2024-04). SCAN2 rules `samtoolsdepth_depth_profile_scatter`, `sensitivity_covariates_chrom_bed`, `sensitivity_depth_covariates_scatter` |
 | `*_abmodel_covariates.tab.gz` | New | Since 1bc5ce7. SCAN2 `snakemake/scripts/abmodel_covariates.R` |
 

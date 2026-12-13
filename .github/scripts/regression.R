@@ -1,7 +1,7 @@
 # Run a legacy regression test set and compare against legacy SCAN-SNV calls.
 # Usage: Rscript .github/scripts/regression.R <legacy_tiny|legacy_chr22> [--allow-legacy-mismatch]
 #
-# Exits non-zero if the pipeline fails, or if any test.output() check fails
+# Exits non-zero if the pipeline fails, or if any test_output() check fails
 # (unless --allow-legacy-mismatch: legacy_chr22 has known differences from
 # legacy SCAN-SNV, so for it only a pipeline failure is fatal).
 args <- commandArgs(trailingOnly = TRUE)
@@ -14,7 +14,7 @@ t0 <- Sys.time()
 res <- scan2::testpipe(test.data = test.data, n.cores = n.cores, rebuild.integrated.table = FALSE)
 cat("Pipeline runtime:", format(Sys.time() - t0), "\n")
 
-out <- capture.output(scan2::test.output(res, verbose = TRUE))
+out <- capture.output(scan2::test_output(res, verbose = TRUE))
 writeLines(out)
 n.pass <- sum(grepl("PASS", out))
 n.fail <- sum(grepl("FAILED", out))

@@ -23,14 +23,14 @@ config$mimic_legacy <- FALSE
 config.path <- tempfile(fileext = ".yaml")
 yaml::write_yaml(config, config.path)
 
-dummy.object <- make.scan(config.path = config.path)
-x <- make.integrated.table(dummy.object = dummy.object,
+dummy.object <- make_scan(config.path = config.path)
+x <- make_integrated_table(dummy.object = dummy.object,
     mmq60.tab = fpath("mmq60.tab.gz"), mmq1.tab = fpath("mmq1.tab.gz"),
     phased.vcf = fpath("phase_info.tab.gz"), panel = fpath("cross_sample_panel.tab.gz"),
-    grs.for.parallelization = analysis.set.tiling.for.parallelization(dummy.object, n.cores = 1))
+    grs.for.parallelization = analysis_set_tiling_for_parallelization(dummy.object, n.cores = 1))
 
 out.gz <- fpath("production_integrated_table.tab.gz")
 tmp <- tempfile()
-write.integrated.table(inttab = x$gatk, out.tab = tmp, out.tab.gz = out.gz, overwrite = TRUE)
+write_integrated_table(inttab = x$gatk, out.tab = tmp, out.tab.gz = out.gz, overwrite = TRUE)
 unlink(tmp)
 cat("built", out.gz, ":", nrow(x$gatk), "rows,", ncol(x$gatk), "columns\n")

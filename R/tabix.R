@@ -1,7 +1,7 @@
 # Read the header and strip the leading '#', if it's there.
 # If the header is multilined (e.g., VCFs), then we assume the last line
 # contains column names.
-read.tabix.header <- function(tf) {
+read_tabix_header <- function(tf) {
      sub('^#', '', tail(Rsamtools::headerTabix(tf)$header, 1))
 }
 
@@ -14,7 +14,7 @@ read.tabix.header <- function(tf) {
 # (meaning tabix must be installed on the system; the Rsamtools package
 # likely is not sufficient) piped through cut to get only the relevant
 # columns.
-tabix.read.only.cols <- function(path, header, colClasses, region=NULL) {
+tabix_read_only_cols <- function(path, header, colClasses, region=NULL) {
     if (!is.null(region) & length(region) > 1)
         stop('region must contain only a single interval')
 
@@ -81,7 +81,7 @@ tabix.read.only.cols <- function(path, header, colClasses, region=NULL) {
 # -----------------------------------------------
 #             WARNING WARNING WARNING
 #
-# The fread() error above can still happen with chunked.fread(). The error happens
+# The fread() error above can still happen with chunked_fread(). The error happens
 # when a character vector is "too long" (R reports something like 2^32-1 bytes),
 # so even when limiting to 1 million lines, a table with very many columns could
 # still exceed the byte limit. In my experience, an integrated table with 45 cells
@@ -98,7 +98,7 @@ tabix.read.only.cols <- function(path, header, colClasses, region=NULL) {
 #
 #             WARNING WARNING WARNING
 # -----------------------------------------------
-chunked.fread <- function(header, data, nlines.per.chunk=1e6, ...) {
+chunked_fread <- function(header, data, nlines.per.chunk=1e6, ...) {
     ret <- data.table()
     trows <- length(data)
 
@@ -139,23 +139,23 @@ chunked.fread <- function(header, data, nlines.per.chunk=1e6, ...) {
 # Returns a data.table
 # region can only be a GRanges object with a single interval for the moment
 # (we just don't have any other use cases currently).
-read.tabix.data <- function(path, header, region=NULL, colClasses=NULL, quiet=TRUE, ...)
+read_tabix_data <- function(path, header, region=NULL, colClasses=NULL, quiet=TRUE, ...)
 {
-    file.ext <- function(x) tail(strsplit(x, split='.', fixed=TRUE)[[1]], 1)
+    file_ext <- function(x) tail(strsplit(x, split='.', fixed=TRUE)[[1]], 1)
 
     if (missing(header)) {
         # support binary VCFs (.bcf), which use a .csi index rather than .tbi.
         # UPDATE: although the tabix command line utility works with .bcf/.csi files,
         # Rsamtools::TabixFile does not. 
-        #tf <- Rsamtools::TabixFile(path, index=paste(path, ifelse(file.ext(path) == 'bcf', 'csi', 'tbi'), sep='.'))
+        #tf <- Rsamtools::TabixFile(path, index=paste(path, ifelse(file_ext(path) == 'bcf', 'csi', 'tbi'), sep='.'))
         tf <- Rsamtools::TabixFile(path)
         open(tf)
-        header <- read.tabix.header(tf)
+        header <- read_tabix_header(tf)
         close(tf)
     }
 
     if (is.null(region)) {
-        data <- tabix.read.only.cols(path=path, header=header, region=NULL, colClasses=colClasses) 
+        data <- tabix_read_only_cols(path=path, header=header, region=NULL, colClasses=colClasses) 
     } else {
         # Important: if a chromosome is requested that isn't in the Tabix file,
         # then instead of returning empty data it throws an error. The behavior
@@ -176,13 +176,13 @@ read.tabix.data <- function(path, header, region=NULL, colClasses=NULL, quiet=TR
             }
         } else {
             # otherwise, all regions were in the tabix file. go ahead with reading
-            data <- tabix.read.only.cols(path=path, header=header, region=region, colClasses=colClasses) 
+            data <- tabix_read_only_cols(path=path, header=header, region=region, colClasses=colClasses) 
         }
     }
 
     if (!quiet) cat("Read", length(data), 'lines\n')
 
-    # tabix.read.only.cols has already dropped any NULL colClasses
+    # tabix_read_only_cols has already dropped any NULL colClasses
     # this function does not fully implement colClasses features as in
     # read.table and fread
     if (!is.null(colClasses)) {
@@ -195,9 +195,9 @@ read.tabix.data <- function(path, header, region=NULL, colClasses=NULL, quiet=TR
         # be of type character, then the first row is NOT considered a header row. E.g.,
         # if the header contains a column name that is a number (like sample ID=1234), then
         # fread will reject the entire header line and treat it as a data line.
-        ret <- chunked.fread(header=header, data=data, colClasses=colClasses, ...)
+        ret <- chunked_fread(header=header, data=data, colClasses=colClasses, ...)
     } else {
-        ret <- chunked.fread(header=header, data=data, ...)
+        ret <- chunked_fread(header=header, data=data, ...)
     }
 
     # Handle a corner case that causes a site to show up in non-overlapping regions.

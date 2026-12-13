@@ -40,9 +40,9 @@
 #   1 - report only messages from this function, suppress messages from called functions
 #       (fcontrol is particularly noisy)
 #   2 - do not report messages
-setGeneric("update.static.filter.params", function(object, fdr.prior.mode, fdr.mode, compute.static.filters.mode, new.params=list(snv=list(), indel=list()), quiet=0)
-    standardGeneric("update.static.filter.params"))
-setMethod("update.static.filter.params", "SCAN2", function(object, fdr.prior.mode, fdr.mode, compute.static.filters.mode, new.params=list(snv=list(), indel=list()), quiet=0) {
+setGeneric("update_static_filter_params", function(object, fdr.prior.mode, fdr.mode, compute.static.filters.mode, new.params=list(snv=list(), indel=list()), quiet=0)
+    standardGeneric("update_static_filter_params"))
+setMethod("update_static_filter_params", "SCAN2", function(object, fdr.prior.mode, fdr.mode, compute.static.filters.mode, new.params=list(snv=list(), indel=list()), quiet=0) {
     if (!all(names(new.params) %in% c('snv', 'indel')))
         stop('new.params must be a list containing at least one list named "snv" or "indel"')
 
@@ -64,7 +64,7 @@ setMethod("update.static.filter.params", "SCAN2", function(object, fdr.prior.mod
 
     # Update somatic candidate loci and recompute static filters
     sfp <- object@static.filter.params
-    annotate.gatk.candidate.loci(object@gatk,
+    annotate_gatk_candidate_loci(object@gatk,
         snv.min.bulk.dp=sfp$snv$min.bulk.dp,
         snv.max.bulk.alt=sfp$snv$max.bulk.alt,
         snv.max.bulk.af=sfp$snv$max.bulk.af,
@@ -73,7 +73,7 @@ setMethod("update.static.filter.params", "SCAN2", function(object, fdr.prior.mod
         indel.max.bulk.alt=sfp$indel$max.bulk.alt,
         indel.max.bulk.af=sfp$indel$max.bulk.af,
         indel.max.bulk.binom.prob=sfp$indel$max.bulk.binom.prob)
-    object <- compute.static.filters(object,
+    object <- compute_static_filters(object,
         mode=ifelse(missing(compute.static.filters.mode), object@static.filter.params$mode, compute.static.filters.mode))
 
     if (!is.null(slot(object, 'fdr.prior.data'))) {
@@ -82,7 +82,7 @@ setMethod("update.static.filter.params", "SCAN2", function(object, fdr.prior.mod
         object@fdr.prior.data <- NULL
         object@gatk[, nt := NA]
         object@gatk[, na := NA]
-        object <- compute.fdr.prior.data(object,
+        object <- compute_fdr_prior_data(object,
             mode=ifelse(missing(fdr.prior.mode), old.mode, fdr.prior.mode),
             quiet=quiet > 0)
     }
@@ -92,7 +92,7 @@ setMethod("update.static.filter.params", "SCAN2", function(object, fdr.prior.mod
         object@fdr <- NULL
         object@gatk[, lysis.fdr := NA]
         object@gatk[, mda.fdr := NA]
-        object <- compute.fdr(object,
+        object <- compute_fdr(object,
             mode=ifelse(missing(fdr.mode), old.mode, fdr.mode),
             quiet=quiet > 0)
     }
@@ -100,12 +100,12 @@ setMethod("update.static.filter.params", "SCAN2", function(object, fdr.prior.mod
         if (quiet < 2) cat("    recalling all mutations\n")
         object@gatk[, pass := NA]
         object@gatk[, training.pass := NA]
-        object <- call.mutations(object)
+        object <- call_mutations(object)
     }
     if (!is.null(slot(object, 'mutburden'))) {
         if (quiet < 2) cat("    recalling all mutations\n")
         object@mutburden <- NULL
-        object <- compute.mutburden(object)
+        object <- compute_mutburden(object)
     }
     if (!is.null(slot(object, 'mutsig.rescue'))) {
         if (quiet < 2) cat("    voiding mutation signature-based rescue calls\n")
@@ -123,7 +123,7 @@ setMethod("update.static.filter.params", "SCAN2", function(object, fdr.prior.mod
 
 # Get some useful metrics about how many mutations were called in `object` and
 # how the total mutation burden was estimated.
-vary.get.metrics <- function(object, param.name, param.value) {
+vary_get_metrics <- function(object, param.name, param.value) {
     snv.total.resampled <- object@gatk[, sum(muttype == 'snv' & resampled.training.site == TRUE, na.rm=TRUE)]
     indel.total.resampled <- object@gatk[, sum(muttype == 'indel' & resampled.training.site == TRUE, na.rm=TRUE)]
 
@@ -165,7 +165,7 @@ vary.get.metrics <- function(object, param.name, param.value) {
 #      (param value, index in full object@gatk table)
 # The gatk table is very wide, so even saving a few thousand rows requires
 # ~100kb of memory.
-vary.get.calls <- function(object, param.name, param.value) {
+vary_get_calls <- function(object, param.name, param.value) {
     ret <- data.table(gatk.idx=which(object@gatk$pass))
     # not sure how to set name programatically, so create a table and update the name
     cbind(setnames(data.table(x=param.value), old='x', new=param.name), ret)
@@ -182,15 +182,15 @@ vary.get.calls <- function(object, param.name, param.value) {
 # really be redesigned, but works OK for the few parameters we profile by
 # default.
 #
-# `inner.function` - enable nested loops of vary.static.filter.param() calls
-#       by only running update.static.filter.params() on the inner-most loop
+# `inner.function` - enable nested loops of vary_static_filter_param() calls
+#       by only running update_static_filter_params() on the inner-most loop
 #       (i.e., with potentially multiple changed parameters).
 #       if `inner.function` is NULL, one parameter change is made.
 #
 #       `inner.function` takes (object=SCAN2, new.params=list()).
 #       `inner.function` must return a list(metrics, calls) as produced by
-#       vary.get.metrics() and vary.get.calls(). `inner.function` is responsible
-#       for calling update.static.filter.params() or similar (e.g., vary.target.fdr) 
+#       vary_get_metrics() and vary_get_calls(). `inner.function` is responsible
+#       for calling update_static_filter_params() or similar (e.g., vary_target_fdr) 
 #       the inner.function DOES NOT have to update the tables of metrics and calls
 #       to tag them with param.name=param.value pairs; this is handled automatically.
 #
@@ -198,23 +198,23 @@ vary.get.calls <- function(object, param.name, param.value) {
 #       possibly destroying the real results.  Copying the object avoids this.
 #       When varying more than one parameter, it is faster for the caller to
 #       create an object rather than always copying in each nested vary.param call.
-vary.static.filter.param <- function(object, param.name, param.values, new.params=list(),
+vary_static_filter_param <- function(object, param.name, param.values, new.params=list(),
     make.copy=TRUE, progress=TRUE, inner.function=NULL)
 {
     object.copy <- object
     if (make.copy)
         object.copy <- copy(object)
 
-    do.work <- function(param.value) {
+    do_work <- function(param.value) {
         # add the new param to the list of params that may have been built up by
         # previous calls to this function.
         new.params <- c(new.params, setNames(list(param.value), param.name))
 
         if (is.null(inner.function)) {
-            object <- update.static.filter.params(object=object,
+            object <- update_static_filter_params(object=object,
                   new.params=list(snv=new.params, indel=new.params))
-            ret <- list(metrics=vary.get.metrics(object, param.name, new.params[[param.name]]),
-                calls=vary.get.calls(object, param.name, new.params[[param.name]]))
+            ret <- list(metrics=vary_get_metrics(object, param.name, new.params[[param.name]]),
+                calls=vary_get_calls(object, param.name, new.params[[param.name]]))
         } else {
             ret <- inner.function(object.copy, new.params=new.params)
 
@@ -231,10 +231,10 @@ vary.static.filter.param <- function(object, param.name, param.values, new.param
     if (progress) {
         p <- progressr::progressor(along=1:length(param.values))
         progressr::with_progress({
-            changing.param <- lapply(param.values, do.work)
+            changing.param <- lapply(param.values, do_work)
         })
     } else {
-        changing.param <- lapply(param.values, do.work)
+        changing.param <- lapply(param.values, do_work)
     }
 
     list(metrics=rbindlist(lapply(changing.param, `[[`, 'metrics')),
@@ -253,7 +253,7 @@ vary.static.filter.param <- function(object, param.name, param.values, new.param
 #       the SCAN2 object needs to be copied before varying calling parameters or it
 #       will be overwritten. this is optional since, in some cases, callers want to
 #       make their own copies.
-vary.target.fdr <- function(object, target.fdrs, selected.target.fdr=object@call.mutations$target.fdr, make.copy=TRUE, progress=TRUE) {
+vary_target_fdr <- function(object, target.fdrs, selected.target.fdr=object@call.mutations$target.fdr, make.copy=TRUE, progress=TRUE) {
     target.fdrs <- unique(sort(c(selected.target.fdr, target.fdrs)))
 
     # do not alter the original gatk data.table. all SCAN2 methods update
@@ -263,15 +263,15 @@ vary.target.fdr <- function(object, target.fdrs, selected.target.fdr=object@call
         x <- data.table::copy(object)  
 
     # Just encapsulates the work so we can optionally call with_progress
-    do.work <- function(p) {
+    do_work <- function(p) {
         old.opt <- getOption('future.globals.maxSize')
         options(future.globals.maxSize=10e9)  # 10GB
         ret <- future.apply::future_lapply(target.fdrs, function(target.fdr) {
-                x <- call.mutations(x, target.fdr=target.fdr)
-                x <- compute.mutburden(x)
+                x <- call_mutations(x, target.fdr=target.fdr)
+                x <- compute_mutburden(x)
 
-                metrics <- vary.get.metrics(x, 'target.fdr', target.fdr)
-                calls <- vary.get.calls(x, 'target.fdr', target.fdr)
+                metrics <- vary_get_metrics(x, 'target.fdr', target.fdr)
+                calls <- vary_get_calls(x, 'target.fdr', target.fdr)
                 if (progress) p(amount=1)
                 list(metrics=metrics, calls=calls)
             },
@@ -283,9 +283,9 @@ vary.target.fdr <- function(object, target.fdrs, selected.target.fdr=object@call
 
     if (progress) {
         p <- progressr::progressor(along=1:length(target.fdrs))
-        progressr::with_progress(changing.fdrs <- do.work(p), enable=TRUE)
+        progressr::with_progress(changing.fdrs <- do_work(p), enable=TRUE)
     } else {
-        changing.fdrs <- do.work(NULL)
+        changing.fdrs <- do_work(NULL)
     }
 
     list(metrics=rbindlist(lapply(changing.fdrs, `[[`, 'metrics')),

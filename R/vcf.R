@@ -1,17 +1,17 @@
-helper.vcf.header <- function(object, ref.genome) {
+helper_vcf_header <- function(object, ref.genome) {
     # read the FASTA index for the reference
     fai <- read.table(paste0(ref.genome, '.fai'), sep='\t', stringsAsFactors=F)
 
-    #filter.descs <- compute.filter.reasons(object@gatk,
+    #filter.descs <- compute_filter_reasons(object@gatk,
         #target.fdr=target.fdr,
         #return.filter.descriptions=TRUE)
-    filter.descs <- compute.filter.reasons(return.filter.descriptions=TRUE)
+    filter.descs <- compute_filter_reasons(return.filter.descriptions=TRUE)
     vcf.header <- c(
         '##fileformat=VCFv4.4',
         paste0('##fileDate=', Sys.Date()),
         '##source=r-scan2',
         paste0('##r-scan2_version_for_analysis=', object@package.version),
-        paste0('##r-scan2_version_for_vcf=', get.rscan2.version()),
+        paste0('##r-scan2_version_for_vcf=', get_rscan2_version()),
         sprintf('##FILTER=<ID=%s,Description="%s">', names(filter.descs), filter.descs),
         '##INFO=<ID=DB,Number=0,Type=Flag,Description="dbSNP common variant.">',
         '##INFO=<ID=MSC,Number=A,Type=String,Description="Mutation signature channel assigned to each allele at this locus">',
@@ -40,7 +40,7 @@ helper.vcf.header <- function(object, ref.genome) {
     vcf.header
 }
 
-helper.build.info.string <- function(gatk) {
+helper_build_info_string <- function(gatk) {
     info <- sprintf("MSC=%s;BALT_LOWMQ=%s",
         ifelse(is.na(gatk$mutsig), '.', gatk$mutsig),
         ifelse(is.na(gatk$balt.lowmq), '.', as.character(gatk$balt.lowmq)))
@@ -53,12 +53,12 @@ helper.build.info.string <- function(gatk) {
 # Write out a results data frame to out.file
 # set file to NULL to return the VCF data in a data.table rather
 # than writing to file.
-setGeneric("write.vcf", function(object, file, gatktab=data(object), simple.filters=FALSE, overwrite=FALSE, config=object@config)
-    standardGeneric("write.vcf"))
-setMethod("write.vcf", "SCAN2", function(object, file, gatktab=data(object), simple.filters=FALSE, overwrite=FALSE, config=object@config)
+setGeneric("write_vcf", function(object, file, gatktab=data(object), simple.filters=FALSE, overwrite=FALSE, config=object@config)
+    standardGeneric("write_vcf"))
+setMethod("write_vcf", "SCAN2", function(object, file, gatktab=data(object), simple.filters=FALSE, overwrite=FALSE, config=object@config)
 {
-    helper.write.vcf(gatktab=gatktab, file=file,
-        header=helper.vcf.header(object, ref.genome=config$ref),
+    helper_write_vcf(gatktab=gatktab, file=file,
+        header=helper_vcf_header(object, ref.genome=config$ref),
         # use call.mutations$target.fdr rather than config$target_fdr since config$target_fdr
         # does not update on calls to, e.g., call.mutations(target.fdr)
         target.fdr=object@call.mutations$target.fdr,
@@ -67,16 +67,16 @@ setMethod("write.vcf", "SCAN2", function(object, file, gatktab=data(object), sim
 })
 
 # Currently, the only difference is where target.fdr is taken from
-setMethod("write.vcf", "summary.SCAN2", function(object, file, gatktab=data(object), simple.filters=FALSE, overwrite=FALSE, config=object@config)
+setMethod("write_vcf", "summary.SCAN2", function(object, file, gatktab=data(object), simple.filters=FALSE, overwrite=FALSE, config=object@config)
 {
-    helper.write.vcf(gatktab=gatktab, file=file,
-        header=helper.vcf.header(object, ref.genome=config$ref),
+    helper_write_vcf(gatktab=gatktab, file=file,
+        header=helper_vcf_header(object, ref.genome=config$ref),
         target.fdr=object@call.mutations.and.mutburden$selected.target.fdr,
         genome.string=object@genome.string,
         simple.filters=simple.filters, overwrite=overwrite)
 })
 
-helper.write.vcf <- function(gatktab, file, header, target.fdr, genome.string, simple.filters=FALSE, overwrite=FALSE) {
+helper_write_vcf <- function(gatktab, file, header, target.fdr, genome.string, simple.filters=FALSE, overwrite=FALSE) {
     write.file <- !is.null(file)
 
     # convenience for writing to stdout
@@ -97,13 +97,13 @@ helper.write.vcf <- function(gatktab, file, header, target.fdr, genome.string, s
     if ('rescue' %in% colnames(gatktab))
         rescue.col <- gatktab$rescue
 
-    contigs <- seqnames(genome.string.to.bsgenome.object(genome.string))
+    contigs <- seqnames(genome_string_to_bsgenome_object(genome.string))
     s <- gatktab[,.(
         # factorize chromosome so that it can be sorted to match contig list
         chr=factor(chr, levels=contigs, ordered=TRUE),
         pos, dbsnp, refnt, altnt, qual='.',
-        filter=compute.filter.reasons(gatktab, target.fdr=target.fdr, simple.filters=simple.filters),
-        info=helper.build.info.string(gatktab),
+        filter=compute_filter_reasons(gatktab, target.fdr=target.fdr, simple.filters=simple.filters),
+        info=helper_build_info_string(gatktab),
         format='GT:DP:AD:AF:AB:ABSD:ABC:PAA:AA:GQ:SC',
         sc=sprintf("%s:%d:%d,%d:%s:%s:%s:%s:%s:%s:%s:%d",
             ifelse((!is.na(pass) & pass) | (!is.na(rescue.col) & rescue.col), '0/1', './.'),

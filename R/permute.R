@@ -6,7 +6,7 @@
 #          permuted mutations.
 # genome - a BEDtools genome file, which lists one chromosome and its length
 #          per line, separated by a tab.
-bedtools.permute <- function(n.sample, genome.file, callable, seed) {
+bedtools_permute <- function(n.sample, genome.file, callable, seed) {
     g <- fread(genome.file)  # only read this to get a valid chromosome name
 
     real.n.sample <- n.sample
@@ -50,7 +50,7 @@ bedtools.permute <- function(n.sample, genome.file, callable, seed) {
 # Creates as many permutation sets as possible. (Each permutation set
 # has the same number of mutations per spectrum channel as the input
 # mutation set 'muts'.)
-select.perms <- function(spectrum.to.match, perms, quiet=FALSE)
+select_perms <- function(spectrum.to.match, perms, quiet=FALSE)
 {
     real.muts <- spectrum.to.match
     perm.muts <- table(perms$mutsig)
@@ -120,12 +120,12 @@ select.perms <- function(spectrum.to.match, perms, quiet=FALSE)
 #            the genome PRIOR to downsampling.
 #            this number should be quite high, especially if the mutation
 #            set has many mutated bases at CpGs.
-make.snv.perms.helper <- function(muts, spectrum, genome.object, genome.file,
+make_snv_perms_helper <- function(muts, spectrum, genome.object, genome.file,
     callable, seed, n.sample=5e4, quiet=FALSE)
 {
     if (!quiet) cat('snv generation parameter: n.sample=', n.sample, '\n')
 
-    perms <- bedtools.permute(n.sample=n.sample, genome.file=genome.file, callable=callable, seed=seed)
+    perms <- bedtools_permute(n.sample=n.sample, genome.file=genome.file, callable=callable, seed=seed)
 
     # Get the reference base at each permutation position. Could save time here
     # and get the trinucleotide context, but oh well.
@@ -159,10 +159,10 @@ make.snv.perms.helper <- function(muts, spectrum, genome.object, genome.file,
 
     perms$altnt <- apply(mutprobs[perms$refnt,,drop=FALSE], 1, function(row)
         sample(x=names(row), size=1, replace=FALSE, prob=row))
-    perms$mutsig <- get.3mer(perms, genome=genome.object)
+    perms$mutsig <- get_3mer(perms, genome=genome.object)
     perms <- perms[!is.na(perms$mutsig),]  # NAs can pop up here if there's an N in the trinucleotide context
 
-    select.perms(spectrum.to.match=spectrum, perms=perms, quiet=quiet)
+    select_perms(spectrum.to.match=spectrum, perms=perms, quiet=quiet)
 }
 
 
@@ -175,7 +175,7 @@ make.snv.perms.helper <- function(muts, spectrum, genome.object, genome.file,
 
 # For k=3, got ~100 of the rarest indel classes after removing
 # sites in blacklist or within 200 bp of each other.
-make.indel.perms.helper <- function(spectrum,
+make_indel_perms_helper <- function(spectrum,
     genome.object, genome.file, genome.string,
     callable, seed, k=1/10, quiet=FALSE)
 {
@@ -196,7 +196,7 @@ make.indel.perms.helper <- function(spectrum,
 
     n.sample <- ndels+nins+nrins
     if (!quiet) cat('generating', n.sample, 'candidates at a time\n')
-    perms <- bedtools.permute(n.sample=n.sample, genome.file=genome.file, callable=callable, seed=seed)
+    perms <- bedtools_permute(n.sample=n.sample, genome.file=genome.file, callable=callable, seed=seed)
     if (!quiet) {
         cat('memory after generating permutations:\n')
         print(gc())
@@ -279,15 +279,15 @@ make.indel.perms.helper <- function(spectrum,
     # Don't allow any Ns in the reference or alternate sequence
     d <- d[!grepl('N', d$refnt) & !grepl('N', d$altnt),]
 
-    # d needs to be sorted before classify.indels. use genome.object
+    # d needs to be sorted before classify_indels. use genome.object
     # to keep chroms in expected order.
     # NOTE: rbindlist converts data.frame -> data.table, which is now necessary
-    # for classify.indels.
+    # for classify_indels.
     d <- data.table::rbindlist(lapply(seqnames(genome.object), function(chr) {
         dd <- d[d$chr == chr, ]
         dd[order(dd$pos), ]
     }))
-    d$mutsig <- classify.indels(d, genome.string=genome.string, verbose=!quiet)
+    d$mutsig <- classify_indels(d, genome.string=genome.string, verbose=!quiet)
     data.table::setDF(d)  # return to data.frame since the rest of the permtool code predated data.table usage
     if (!quiet) {
         print(head(d))
@@ -302,7 +302,7 @@ make.indel.perms.helper <- function(spectrum,
 
     # NAs can pop up here if any Ns are in the nucleotides near pos
     d <- d[!is.na(d$mutsig),]
-    select.perms(spectrum.to.match=spectrum, perms=d, quiet=quiet)
+    select_perms(spectrum.to.match=spectrum, perms=d, quiet=quiet)
 }
     
 
@@ -322,11 +322,11 @@ make.indel.perms.helper <- function(spectrum,
 #   can be solved per call. (8 minute runtime)
 #
 # max RAM usage is ~4GB for n.samples=10 million or k=1/5
-make.perms <- function(muts, genome.file, genome.string,
+make_perms <- function(muts, genome.file, genome.string,
     callable, seed.base, muttype=c('snv','indel'),
     n.sample, k,   # {snv,indel}-generation-params. both must be specified though only one will be used
     desired.perms=1000,
-    genome.object=genome.string.to.bsgenome.object(genome.string),
+    genome.object=genome_string_to_bsgenome_object(genome.string),
     quiet=FALSE, ...)
 {
     muttype <- match.arg(muttype)
@@ -367,12 +367,12 @@ make.perms <- function(muts, genome.file, genome.string,
             cat('iteration', i, 'remaining to solve', desired.perms - total.solved, 'seed', this.seed, '\n')
         }
         if (muttype== 'indel') {
-            ret <- make.indel.perms.helper(spectrum=table(id83(muts$mutsig)),
+            ret <- make_indel_perms_helper(spectrum=table(id83(muts$mutsig)),
                 genome.object=genome.object, genome.file=genome.file, genome.string=genome.string,
                 callable=callable, seed=this.seed, quiet=quiet,
                 k=random.generation.multiplier*k, ...)
         } else {
-            ret <- make.snv.perms.helper(muts=muts, spectrum=table(sbs96(muts$mutsig)),
+            ret <- make_snv_perms_helper(muts=muts, spectrum=table(sbs96(muts$mutsig)),
                 genome.object=genome.object, genome.file=genome.file,
                 callable=callable, seed=this.seed, quiet=quiet,
                 n.sample=random.generation.multiplier*n.sample, ...)
@@ -416,8 +416,8 @@ make.perms <- function(muts, genome.file, genome.string,
 }
 
 
-# Concatenate permutation objects generated by make.perms()
-concat.perms <- function(permlist) {
+# Concatenate permutation objects generated by make_perms()
+concat_perms <- function(permlist) {
     if (!all(sapply(permlist, function(p) p$seed.base == permlist[[1]]$seed.base)))
         stop('found differing seed.base values in permlist; were all permutations generated from the same single cell sample?')
 

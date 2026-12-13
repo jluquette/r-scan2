@@ -3,7 +3,7 @@
 # global variables. Declaring them silences those NOTEs so that real problems
 # (undefined functions, typos) stand out.
 #
-# match.fdr is intentionally NOT listed: it is called in plot.fdr() but defined
+# match.fdr is intentionally NOT listed: it is called in plot_fdr() but defined
 # nowhere, and should stay visible in R CMD check until fixed.
 #
 # Regenerate: run R CMD check and copy the names under "Undefined global

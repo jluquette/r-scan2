@@ -38,7 +38,7 @@ perfcheck <- function(msg, expr, print.header=FALSE, report.mem=TRUE) {
 # it: plan(multisession) workers are separate R processes, and LLVM's OpenMP
 # runtime reinitializes after fork() in plan(multicore) workers. Call this at
 # the start of every future_lapply() worker function as well.
-single.thread.blas <- function(envir=parent.frame(), quiet=FALSE) {
+single_thread_blas <- function(envir=parent.frame(), quiet=FALSE) {
     if (!quiet)
         cat('Setting BLAS and OpenMP thread counts to 1. This prevents multithreaded matrix multiplication in chunks where it is undesired.\n')
     old.omp.threads <- RhpcBLASctl::omp_get_max_threads()
@@ -60,19 +60,19 @@ single.thread.blas <- function(envir=parent.frame(), quiet=FALSE) {
 #       if any component of what.to.compute is left out, then it will be neither
 #       computed OR read in from file - there will be no columns associated with
 #       that component in the final table.
-run.chunked.pipeline <- function(object, int.tab, abfits,
+run_chunked_pipeline <- function(object, int.tab, abfits,
     sccigars, bulkcigars, trainingcigars,
     ab.ests.and.models.path=NULL,
     excess.cigar.scores.path=NULL,
     what.to.compute=c("ab.ests.and.models", "excess.cigar"),
-    grs.for.parallelization=analysis.set.tiling.for.parallelization(object),
+    grs.for.parallelization=analysis_set_tiling_for_parallelization(object),
     report.mem=TRUE, verbose=TRUE)
 {
     what.to.compute <- match.arg(what.to.compute, several.ok=TRUE)
 
     cat('Starting chunked SCAN2 pipeline on', length(grs.for.parallelization), 'chunks\n')
     cat('Will compute:', what.to.compute, '\n')
-    single.thread.blas()
+    single_thread_blas()
 
     necessary.globals <- c('grs.for.parallelization', 'object', 'int.tab', 'verbose', 'report.mem', 'what.to.compute')
     if ('ab.ests.and.models' %in% what.to.compute)
@@ -84,34 +84,34 @@ run.chunked.pipeline <- function(object, int.tab, abfits,
         p <- progressr::progressor(along=1:length(grs.for.parallelization))
         p(amount=0, class='sticky', perfcheck(print.header=TRUE))
         xs <- future.apply::future_lapply(1:length(grs.for.parallelization), function(i) {
-            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
+            single_thread_blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             gr <- grs.for.parallelization[i,]
 
             # chunked object representing only the genomic region in 'gr'
-            chunked.object <- make.scan(config=object@config, single.cell=object@single.cell, region=gr,
+            chunked.object <- make_scan(config=object@config, single.cell=object@single.cell, region=gr,
                 pipeline.version=object@pipeline.version['version'],
                 pipeline.buildnum=object@pipeline.version['buildnum'],
                 pipeline.githash=object@pipeline.version['githash'])
 
             # Don't put the perfcheck() calls in p(), because progressr
             # doesn't evaluate those arguments if progress bars are turned off.
-            pc <- perfcheck(paste('read.integrated.table',i),
-                chunked.object <- read.integrated.table(chunked.object, path=int.tab, quiet=!verbose),
+            pc <- perfcheck(paste('read_integrated_table',i),
+                chunked.object <- read_integrated_table(chunked.object, path=int.tab, quiet=!verbose),
                 report.mem=report.mem)
             p(class='sticky', amount=0, pc)
 
             if ('ab.ests.and.models' %in% what.to.compute) {
-                pc <- perfcheck(paste('add.ab.fits',i),
-                    chunked.object <- add.ab.fits(chunked.object, path=abfits), report.mem=report.mem)
+                pc <- perfcheck(paste('add_ab_fits',i),
+                    chunked.object <- add_ab_fits(chunked.object, path=abfits), report.mem=report.mem)
                 p(class='sticky', amount=0, pc)
 
                 pc <- perfcheck(paste0('compute.ab.estimates ', ifelse(!is.null(ab.ests.and.models.path), '(precomputed) ', ''), i),
-                    chunked.object <- compute.ab.estimates(chunked.object, path=ab.ests.and.models.path, quiet=!verbose),
+                    chunked.object <- compute_ab_estimates(chunked.object, path=ab.ests.and.models.path, quiet=!verbose),
                     report.mem=report.mem)
                 p(class='sticky', amount=0, pc)
 
-                pc <- perfcheck(paste('compute.models', ifelse(!is.null(ab.ests.and.models.path), '(precomputed) ', ''), i),
-                    chunked.object <- compute.models(chunked.object, path=ab.ests.and.models.path, verbose=verbose),
+                pc <- perfcheck(paste('compute_models', ifelse(!is.null(ab.ests.and.models.path), '(precomputed) ', ''), i),
+                    chunked.object <- compute_models(chunked.object, path=ab.ests.and.models.path, verbose=verbose),
                     report.mem=report.mem)
                 p(class='sticky', amount=0, pc)
             }
@@ -119,11 +119,11 @@ run.chunked.pipeline <- function(object, int.tab, abfits,
 
             if ('excess.cigar' %in% what.to.compute) {
                 pc <- perfcheck(paste('add.cigar.data ',i),
-                    chunked.object <- add.cigar.data(chunked.object, sccigars, bulkcigars, quiet=!verbose),
+                    chunked.object <- add_cigar_data(chunked.object, sccigars, bulkcigars, quiet=!verbose),
                     report.mem=report.mem)
                 p(class='sticky', amount=0, pc)
     
-                # The 'legacy' mode for compute.excess.cigar.scores isn't actually legacy, it
+                # The 'legacy' mode for compute_excess_cigar_scores isn't actually legacy, it
                 # is still the default method. Legacy uses only resampled germline hets for
                 # the null CIGAR distn while the new mode uses all germline hets. The new
                 # mode is *way* too slow to use because the computation is O(n^2) where
@@ -131,7 +131,7 @@ run.chunked.pipeline <- function(object, int.tab, abfits,
                 # 2-d CIGAR op probability space with a fixed N (e.g., of gaussians) to
                 # guarantee reasonable runtime.
                 pc <- perfcheck(paste('compute.excess.cigar.scores ', ifelse(!is.null(excess.cigar.scores.path), '(precomputed) ', ''), i),
-                    chunked.object <- compute.excess.cigar.scores(object=chunked.object, null.path=trainingcigars, precomputed.path=excess.cigar.scores.path, legacy=TRUE, quiet=!verbose),
+                    chunked.object <- compute_excess_cigar_scores(object=chunked.object, null.path=trainingcigars, precomputed.path=excess.cigar.scores.path, legacy=TRUE, quiet=!verbose),
                     report.mem=report.mem)
                 p(class='sticky', amount=0, pc)
             }
@@ -153,17 +153,17 @@ run.chunked.pipeline <- function(object, int.tab, abfits,
 }
 
 
-run.pipeline <- function(object, int.tab, abfits, sccigars, bulkcigars, trainingcigars, dptab,
+run_pipeline <- function(object, int.tab, abfits, sccigars, bulkcigars, trainingcigars, dptab,
     sc.binned.counts, bulk.binned.counts, gc.content.bins,
     ab.ests.and.models.path=NULL,
     excess.cigar.scores.path=NULL,
     abmodel.covs=NULL,
     depth.covs=NULL,
-    grs.for.parallelization=analysis.set.tiling.for.parallelization(object),
+    grs.for.parallelization=analysis_set_tiling_for_parallelization(object),
     report.mem=TRUE, verbose=TRUE)
 {
     cat('Starting chunked SCAN2 pipeline on', length(grs.for.parallelization), 'chunks\n')
-    single.thread.blas()
+    single_thread_blas()
 
     mimic_legacy <- object@config$mimic_legacy
     mode <- 'new'
@@ -173,7 +173,7 @@ run.pipeline <- function(object, int.tab, abfits, sccigars, bulkcigars, training
     }
 
     # Nothing in the chunked pipeline depends on legacy mode - yet
-    x <- run.chunked.pipeline(object=object, int.tab=int.tab, abfits=abfits,
+    x <- run_chunked_pipeline(object=object, int.tab=int.tab, abfits=abfits,
         sccigars=sccigars, bulkcigars=bulkcigars, trainingcigars=trainingcigars,
         ab.ests.and.models.path=ab.ests.and.models.path,
         excess.cigar.scores.path=excess.cigar.scores.path,
@@ -181,7 +181,7 @@ run.pipeline <- function(object, int.tab, abfits, sccigars, bulkcigars, training
         grs.for.parallelization=grs.for.parallelization,
         report.mem=report.mem, verbose=verbose)
 
-    # The future_apply with future.seed in run.chunked.pipeline() changes R's
+    # The future_apply with future.seed in run_chunked_pipeline() changes R's
     # RNG implementation
     # to L'Ecuyer-CMRG.  To maintain compatibility with older SCAN2 packages,
     # need to reset to the R default Mersenne-Twister
@@ -190,47 +190,47 @@ run.pipeline <- function(object, int.tab, abfits, sccigars, bulkcigars, training
         RNGkind('Mersenne-Twister')
     }
 
-    pc <- perfcheck('compute.static.filters',
-        x <- compute.static.filters(object=x, mode=mode), report.mem=report.mem)
+    pc <- perfcheck('compute_static_filters',
+        x <- compute_static_filters(object=x, mode=mode), report.mem=report.mem)
     cat(pc, '\n')
 
-    pc <- perfcheck('compute.fdr.prior.data',
-        x <- compute.fdr.prior.data(x, mode=mode, quiet=!verbose),
+    pc <- perfcheck('compute_fdr_prior_data',
+        x <- compute_fdr_prior_data(x, mode=mode, quiet=!verbose),
         report.mem=report.mem)
     cat(pc, '\n')
 
-    pc <- perfcheck('compute.fdr',
-        x <- compute.fdr(x, mode=mode, quiet=!verbose),
+    pc <- perfcheck('compute_fdr',
+        x <- compute_fdr(x, mode=mode, quiet=!verbose),
         report.mem=report.mem)
     cat(pc, '\n')
 
-    pc <- perfcheck('call.mutations',
-        x <- call.mutations(x, target.fdr=object@config$target_fdr, quiet=!verbose),
+    pc <- perfcheck('call_mutations',
+        x <- call_mutations(x, target.fdr=object@config$target_fdr, quiet=!verbose),
         report.mem=report.mem)
     cat(pc, '\n')
 
-    pc <- perfcheck('add.depth.profile',
-        x <- add.depth.profile(x, depth.path=dptab),
+    pc <- perfcheck('add_depth_profile',
+        x <- add_depth_profile(x, depth.path=dptab),
         report.mem=report.mem)
     cat(pc, '\n')
 
-    pc <- perfcheck('add.binned.counts',
-        x <- add.binned.counts(x, sc.path=sc.binned.counts, bulk.path=bulk.binned.counts, gc.path=gc.content.bins),
+    pc <- perfcheck('add_binned_counts',
+        x <- add_binned_counts(x, sc.path=sc.binned.counts, bulk.path=bulk.binned.counts, gc.path=gc.content.bins),
         report.mem=report.mem)
     cat(pc, '\n')
 
-    pc <- perfcheck('compute.mutburden',
-        x <- compute.mutburden(x),
+    pc <- perfcheck('compute_mutburden',
+        x <- compute_mutburden(x),
         report.mem=report.mem)
     cat(pc, '\n')
 
-    pc <- perfcheck('add.sensitivity.covariates',
-        x <- add.sensitivity.covariates(x, abmodel.covs.path=abmodel.covs, depth.covs.path=depth.covs),
+    pc <- perfcheck('add_sensitivity_covariates',
+        x <- add_sensitivity_covariates(x, abmodel.covs.path=abmodel.covs, depth.covs.path=depth.covs),
         report.mem=report.mem)
     cat(pc, '\n')
 
-    pc <- perfcheck('compute.sensitivity.models',
-        x <- compute.sensitivity.models(x),
+    pc <- perfcheck('compute_sensitivity_models',
+        x <- compute_sensitivity_models(x),
         report.mem=report.mem)
     cat(pc, '\n')
     x
@@ -250,8 +250,8 @@ run.pipeline <- function(object, int.tab, abfits, sccigars, bulkcigars, training
 # Full GATK annotation pipeline. Creates an annotated integrated table, which
 # contains many site-specific annotations and the full matrix of alt and ref
 # read counts for all single cells and bulks.
-make.integrated.table <- function(dummy.object, mmq60.tab, mmq1.tab, phased.vcf, panel=NULL,
-    grs.for.parallelization=analysis.set.tiling.for.parallelization(dummy.object),
+make_integrated_table <- function(dummy.object, mmq60.tab, mmq1.tab, phased.vcf, panel=NULL,
+    grs.for.parallelization=analysis_set_tiling_for_parallelization(dummy.object),
     quiet=TRUE, report.mem=FALSE)
 {
     cat('Starting integrated table pipeline on', length(grs.for.parallelization), 'chunks.\n')
@@ -266,17 +266,17 @@ make.integrated.table <- function(dummy.object, mmq60.tab, mmq1.tab, phased.vcf,
     # Workers look up trinucleotide contexts in the BSgenome package. Load it
     # here first: loading it for the first time inside a forked (multicore)
     # worker segfaults on macOS.
-    invisible(genome.string.to.bsgenome.object(dummy.object@genome.string))
+    invisible(genome_string_to_bsgenome_object(dummy.object@genome.string))
 
     progressr::with_progress({
         p <- progressr::progressor(along=1:length(grs.for.parallelization))
         p(amount=0, class='sticky', perfcheck(print.header=TRUE))
         xs <- future.apply::future_lapply(1:length(grs.for.parallelization), function(i) {
-            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
+            single_thread_blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             gr <- grs.for.parallelization[i,]
 
             pc <- perfcheck(paste('read and annotate raw data',i), {
-                gatk <- read.tabix.data(path=mmq60.tab, region=gr, quiet=quiet,
+                gatk <- read_tabix_data(path=mmq60.tab, region=gr, quiet=quiet,
                     # force chromosome column to be type=str and position column to be type=int
                     # for chrom, forces e.g., 22 -> "22" so that non-numerical (e.g., X/Y)
                     # chroms can be added.
@@ -292,22 +292,22 @@ make.integrated.table <- function(dummy.object, mmq60.tab, mmq1.tab, phased.vcf,
                 sitewide <- gatk[,1:5]
                 samplespecific <- gatk[,-(1:5)]
 
-                annotate.gatk.counts(gatk.meta=sitewide, gatk=samplespecific,
+                annotate_gatk_counts(gatk.meta=sitewide, gatk=samplespecific,
                     bulk.sample=dummy.object@bulk, sc.samples=names(dummy.object@config$sc_bams),
                     legacy=mimic_legacy, quiet=quiet)
                 #p(amount=0, class='sticky', paste('counts', i))
-                annotate.gatk(gatk=sitewide, genome.string=dummy.object@genome.string, add.mutsig=TRUE)
+                annotate_gatk(gatk=sitewide, genome.string=dummy.object@genome.string, add.mutsig=TRUE)
                 #p(amount=0, class='sticky', paste('mutsigs', i))
-                annotate.gatk.lowmq(sitewide, path=mmq1.tab, bulk=dummy.object@bulk, region=gr, quiet=quiet)
+                annotate_gatk_lowmq(sitewide, path=mmq1.tab, bulk=dummy.object@bulk, region=gr, quiet=quiet)
                 #p(amount=0, class='sticky', paste('lowmq', i))
-                annotate.gatk.phasing(sitewide, phasing.path=phased.vcf, region=gr, quiet=quiet,
-                    haploid.chroms=haploid.chroms(dummy.object))
+                annotate_gatk_phasing(sitewide, phasing.path=phased.vcf, region=gr, quiet=quiet,
+                    haploid.chroms=haploid_chroms(dummy.object))
                 #p(amount=0, class='sticky', paste('phase info', i))
-                annotate.gatk.panel(sitewide, panel.path=panel, region=gr, quiet=quiet)
+                annotate_gatk_panel(sitewide, panel.path=panel, region=gr, quiet=quiet)
                 #p(amount=0, class='sticky', paste('panel', i))
                 snv.sfp <- dummy.object@static.filter.params$snv
                 indel.sfp <- dummy.object@static.filter.params$indel
-                annotate.gatk.candidate.loci(sitewide,
+                annotate_gatk_candidate_loci(sitewide,
                     snv.min.bulk.dp=snv.sfp$min.bulk.dp,
                     snv.max.bulk.alt=snv.sfp$max.bulk.alt,
                     snv.max.bulk.af=snv.sfp$max.bulk.af,
@@ -342,7 +342,7 @@ make.integrated.table <- function(dummy.object, mmq60.tab, mmq1.tab, phased.vcf,
     }
 
     # This is only true because we only support human and mouse
-    resampling.details <- gatk.resample.training.sites(gatk)
+    resampling.details <- gatk_resample_training_sites(gatk)
     list(gatk=gatk, resampling.details=resampling.details)
 }
 
@@ -371,8 +371,8 @@ make.integrated.table <- function(dummy.object, mmq60.tab, mmq1.tab, phased.vcf,
 # quite alot of RAM if read in its entirety.
 #
 # `dummy.object` - this is only used to get grs.for.parallelization.
-join.phased.hsnps <- function(dummy.object, bulk.called.vcf, hsnps.vcf,
-    grs.for.parallelization=analysis.set.tiling.for.parallelization(dummy.object),
+join_phased_hsnps <- function(dummy.object, bulk.called.vcf, hsnps.vcf,
+    grs.for.parallelization=analysis_set_tiling_for_parallelization(dummy.object),
     quiet=TRUE, report.mem=FALSE)
 {
     cat('Starting phased hSNP joining on', length(grs.for.parallelization), 'chunks.\n')
@@ -381,14 +381,14 @@ join.phased.hsnps <- function(dummy.object, bulk.called.vcf, hsnps.vcf,
         p <- progressr::progressor(along=1:length(grs.for.parallelization))
         p(amount=0, class='sticky', perfcheck(print.header=TRUE))
         xs <- future.apply::future_lapply(1:length(grs.for.parallelization), function(i) {
-            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
+            single_thread_blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             gr <- grs.for.parallelization[i,]
 
             pc <- perfcheck(paste('read vcfs and join',i), {
                 # the per-sample genotype information is not relevant - we're just annotating
                 # biallelic sites that are called (i.e., not no-called, which is genotype=./.
                 # in GATK parlance) in bulk.
-                gatk.dt <- read.tabix.data(path=bulk.called.vcf, region=gr, quiet=quiet)[,1:9]
+                gatk.dt <- read_tabix_data(path=bulk.called.vcf, region=gr, quiet=quiet)[,1:9]
                 colnames(gatk.dt)[1:9] <- c('chr', 'pos', 'dbsnp', 'refnt', 'altnt', 'qual', 'filter', 'info', 'format')
 
                 # Don't waste time reading in dbSNP if there are no GATK rows to annotate
@@ -396,7 +396,7 @@ join.phased.hsnps <- function(dummy.object, bulk.called.vcf, hsnps.vcf,
                     # add empty final phased genotype column just to preserve table structure
                     gatk.dt[, phasedgt := NA]
                 } else {
-                    hsnps.dt <- read.tabix.data(path=hsnps.vcf, region=gr, quiet=quiet,
+                    hsnps.dt <- read_tabix_data(path=hsnps.vcf, region=gr, quiet=quiet,
                         header='chr\tpos\tdbsnp\trefnt\taltnt\tqual\tfilter\tinfo\tformat\tphasedgt',
                         colClasses=list(character=c('refnt', 'altnt', 'qual', 'filter', 'info')))
                     hsnps.dt[, qual := '.']
@@ -428,14 +428,14 @@ join.phased.hsnps <- function(dummy.object, bulk.called.vcf, hsnps.vcf,
 
 
 
-digest.depth.profile <- function(object, matrix.path, clamp.dp=500,
-    grs.for.parallelization=analysis.set.tiling.for.parallelization(object),
+digest_depth_profile <- function(object, matrix.path, clamp.dp=500,
+    grs.for.parallelization=analysis_set_tiling_for_parallelization(object),
     quiet=TRUE, report.mem=TRUE)
 {
     cat('Digesting depth profile using', length(grs.for.parallelization), 'chunks.\n')
 
-    autosomes <- genome.string.to.chroms(object@genome.string, group='auto')
-    sex.chroms <- genome.string.to.chroms(object@genome.string, group='sex')
+    autosomes <- genome_string_to_chroms(object@genome.string, group='auto')
+    sex.chroms <- genome_string_to_chroms(object@genome.string, group='sex')
 
     cat("Profiling autosomes..\n")
     auto.parallel <- grs.for.parallelization[as.character(GenomeInfoDb::seqnames(grs.for.parallelization)) %in% autosomes]
@@ -445,10 +445,10 @@ digest.depth.profile <- function(object, matrix.path, clamp.dp=500,
             p <- progressr::progressor(along=1:length(auto.parallel))
             p(amount=0, class='sticky', perfcheck(print.header=TRUE))
             xs <- future.apply::future_lapply(1:length(auto.parallel), function(i) {
-                single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
+                single_thread_blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
                 gr <- auto.parallel[i,]
-                pc <- perfcheck(paste('digest.depth.2sample',i),
-                    dptab <- digest.depth.2sample(path=matrix.path, sc.sample=object@single.cell,
+                pc <- perfcheck(paste('digest_depth_2sample',i),
+                    dptab <- digest_depth_2sample(path=matrix.path, sc.sample=object@single.cell,
                         bulk.sample=object@bulk, clamp.dp=clamp.dp, region=gr, quiet=quiet),
                     report.mem=report.mem)
                 p(class='sticky', amount=1, pc)
@@ -477,10 +477,10 @@ digest.depth.profile <- function(object, matrix.path, clamp.dp=500,
                 p <- progressr::progressor(along=1:length(sex.parallel))
                 p(amount=0, class='sticky', perfcheck(print.header=TRUE))
                 xs <- future.apply::future_lapply(1:length(sex.parallel), function(i) {
-                    single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
+                    single_thread_blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
                     gr <- sex.parallel[i,]
-                    pc <- perfcheck(paste('digest.depth.2sample',i),
-                        dptab <- digest.depth.2sample(path=matrix.path, sc.sample=object@single.cell,
+                    pc <- perfcheck(paste('digest_depth_2sample',i),
+                        dptab <- digest_depth_2sample(path=matrix.path, sc.sample=object@single.cell,
                             bulk.sample=object@bulk, clamp.dp=clamp.dp, region=gr, quiet=quiet),
                         report.mem=report.mem)
                     p(class='sticky', amount=1, pc)
@@ -501,8 +501,8 @@ digest.depth.profile <- function(object, matrix.path, clamp.dp=500,
 
 # Recommended to use smaller tiles than the usual 10 MB. The files processed
 # here are basepair resolution and cover essentially the entire genome.
-make.callable.regions <- function(object, matrix.path, muttype=c('snv', 'indel'),
-    grs.for.parallelization=analysis.set.tiling.for.parallelization(object),
+make_callable_regions <- function(object, matrix.path, muttype=c('snv', 'indel'),
+    grs.for.parallelization=analysis_set_tiling_for_parallelization(object),
     quiet=TRUE, report.mem=TRUE)
 {
     muttype <- match.arg(muttype)
@@ -513,11 +513,11 @@ make.callable.regions <- function(object, matrix.path, muttype=c('snv', 'indel')
         p <- progressr::progressor(along=1:length(grs.for.parallelization))
         p(amount=0, class='sticky', perfcheck(print.header=TRUE))
         xs <- future.apply::future_lapply(1:length(grs.for.parallelization), function(i) {
-            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
+            single_thread_blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             gr <- grs.for.parallelization[i,]
 
-            pc <- perfcheck(paste('compute.callable.region',i),
-                g <- compute.callable.region(path=matrix.path, sc.sample=object@single.cell,
+            pc <- perfcheck(paste('compute_callable_region',i),
+                g <- compute_callable_region(path=matrix.path, sc.sample=object@single.cell,
                     bulk.sample=object@bulk, min.sc.dp=min.sc.dp, min.bulk.dp=min.bulk.dp,
                     region=gr, quiet=quiet),
                 report.mem=report.mem)
@@ -540,7 +540,7 @@ make.callable.regions <- function(object, matrix.path, muttype=c('snv', 'indel')
 #         will spend more time waiting on the overhead of calls to bedtools shuffle.
 # indel.K - reduces the number of random indels generated per iteration. With k=1/50,
 #           about 10 of the rarest indel types are produced per iteration.
-make.permuted.mutations <- function(sc.sample, muts, callable.bed, genome.string, genome.file, muttype=c('snv', 'indel'),
+make_permuted_mutations <- function(sc.sample, muts, callable.bed, genome.string, genome.file, muttype=c('snv', 'indel'),
     n.permutations=10000, snv.N=1e5, indel.K=1/50, n.chunks=100, quiet=TRUE, report.mem=TRUE)
 {
     muttype <- match.arg(muttype)
@@ -564,18 +564,18 @@ make.permuted.mutations <- function(sc.sample, muts, callable.bed, genome.string
         p <- progressr::progressor(along=1:n.chunks)
         p(amount=0, class='sticky', perfcheck(print.header=TRUE))
         xs <- future.apply::future_lapply(1:n.chunks, function(i) {
-            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
-            pc <- perfcheck(paste('make.perms',i), {
+            single_thread_blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
+            pc <- perfcheck(paste('make_perms',i), {
                     # The only difference between SNV and indel is the control
                     # parameters - n.sample for SNVs and k for indels.
                     #if (muttype == 'snv') {
-                        perms <- make.perms(muts=muts, callable=callable.bed,
+                        perms <- make_perms(muts=muts, callable=callable.bed,
                             genome.string=genome.string, genome.file=genome.file,
                             seed.base=seed.base,
                             muttype=muttype, desired.perms=perms.per.chunk[i],
                             quiet=quiet, n.sample=snv.N, k=indel.K)
                     #} else if (muttype == 'indel') {
-                        #perms <- make.perms(muts=muts, callable=callable.bed,
+                        #perms <- make_perms(muts=muts, callable=callable.bed,
                             #genome.string=genome.string, genome.file=genome.file,
                             #seed.base=seed.base,
                             #muttype=muttype, desired.perms=perms.per.chunk[i],
@@ -586,10 +586,10 @@ make.permuted.mutations <- function(sc.sample, muts, callable.bed, genome.string
             p(class='sticky', amount=1, pc)
 
             perms
-        }, future.seed=0)  # this is REQUIRED for make.perms()
+        }, future.seed=0)  # this is REQUIRED for make_perms()
     }, enable=TRUE)
 
-    perms <- concat.perms(xs)
+    perms <- concat_perms(xs)
 }
 
 
@@ -617,13 +617,13 @@ make.permuted.mutations <- function(sc.sample, muts, callable.bed, genome.string
 #     signature rescue.
 # artifact.sigs - names of signatures derived from 52
 #     human neurons in Luquette et al. 2022.  Users can supply other artifact signatures
-#     by providing them in the proper format (as.spectrum({sbs96,id83}(x))) in a list
+#     by providing them in the proper format (as_spectrum({sbs96,id83}(x))) in a list
 #     with 'snv' and 'indel' entries.  The list elements must be the _names_ of variables
 #     containing the signatures such that they can be accessed by get().
 # true.sig - same format as artifact.sigs, but for the spectrum of true mutations.  Should
 #     normally not be specified by the user--these are calculated from the high confidence
 #     mutation calls in the objects and add.muts.
-mutsig.rescue <- function(object.paths, add.muts, rescue.target.fdr=0.01,
+mutsig_rescue <- function(object.paths, add.muts, rescue.target.fdr=0.01,
     artifact.sigs=list(snv=utils::data(snv.artifact.signature.v3),
                        indel=utils::data(indel.artifact.signature.v1)),
     true.sig=NULL, quiet=FALSE, report.mem=TRUE)
@@ -656,10 +656,10 @@ mutsig.rescue <- function(object.paths, add.muts, rescue.target.fdr=0.01,
         p <- progressr::progressor(along=1:length(object.paths))
         p(amount=0, class='sticky', perfcheck(print.header=TRUE))
         gatks <- future.apply::future_lapply(1:length(object.paths), function(i) {
-            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
+            single_thread_blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             pc <- perfcheck(paste('prepare.object',i), {
                 x <- get(load(object.paths[i]))
-                ret <- reduce.table(data(x), target.fdr=x@call.mutations$target.fdr)
+                ret <- reduce_table(data(x), target.fdr=x@call.mutations$target.fdr)
             }, report.mem=report.mem)
             p(class='sticky', amount=1, pc)
 
@@ -683,7 +683,7 @@ mutsig.rescue <- function(object.paths, add.muts, rescue.target.fdr=0.01,
             return(true.sig[[mt]])
         } else {
             mutsigs <- do.call(c, lapply(gatks, function(gatk)
-                get.high.quality.mutations(gatk, muttype=mt)$mutsig))
+                get_high_quality_mutations(gatk, muttype=mt)$mutsig))
 
             if (use.add.muts) {
                 extra <- add.muts[muttype == mt]$mutsig
@@ -691,8 +691,8 @@ mutsig.rescue <- function(object.paths, add.muts, rescue.target.fdr=0.01,
                 mutsigs <- c(mutsigs, extra)
             }
 
-            if (mt == 'snv') true.sig <- as.spectrum(sbs96(mutsigs))
-            if (mt == 'indel') true.sig <- as.spectrum(id83(mutsigs))
+            if (mt == 'snv') true.sig <- as_spectrum(sbs96(mutsigs))
+            if (mt == 'indel') true.sig <- as_spectrum(id83(mutsigs))
 
             cat(mt, ': created true signature from', length(mutsigs), 'high confidence mutations.\n')
             return(true.sig)
@@ -719,14 +719,14 @@ mutsig.rescue <- function(object.paths, add.muts, rescue.target.fdr=0.01,
         p <- progressr::progressor(along=1:length(object.paths))
         p(amount=0, class='sticky', perfcheck(print.header=TRUE))
         results <- future.apply::future_lapply(1:length(object.paths), function(i) {
-            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
+            single_thread_blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             # Summary of old note: do not add any new columns to x@gatk in this
             # lapply. Because the objects are loaded from disk, data.table will
             # duplicate the entire 2.5-3.0 Gb data.table if asked to add a column.
-            pc <- perfcheck(paste('mutsig.rescue.one',i), {
+            pc <- perfcheck(paste('mutsig_rescue_one',i), {
                 x <- get(load(object.paths[i]))
                 for (mt in names(true.sigs)) {
-                    x@mutsig.rescue[[mt]] <- mutsig.rescue.one(x,
+                    x@mutsig.rescue[[mt]] <- mutsig_rescue_one(x,
                         muttype=mt,
                         artifact.sig=get(artifact.sigs[[mt]]),
                         true.sig=true.sigs[[mt]],
@@ -774,10 +774,10 @@ mutsig.rescue <- function(object.paths, add.muts, rescue.target.fdr=0.01,
 
 
 
-# NOT concat.perms - this function combines permutations across samples, not
+# NOT concat_perms - this function combines permutations across samples, not
 # across parallelized chunks of permutation-generation.
-combine.permutations <- function(perm.files, genome.string, report.mem=TRUE) {
-    genome.seqinfo <- genome.string.to.seqinfo.object(genome.string)
+combine_permutations <- function(perm.files, genome.string, report.mem=TRUE) {
+    genome.seqinfo <- genome_string_to_seqinfo_object(genome.string)
 
     cat('Combining permutations from', length(perm.files), 'samples.\n')
     cat('Parallelizing with', future::nbrOfWorkers(), 'cores.\n')
@@ -786,7 +786,7 @@ combine.permutations <- function(perm.files, genome.string, report.mem=TRUE) {
         p <- progressr::progressor(along=1:length(perm.files))
         p(amount=0, class='sticky', perfcheck(print.header=TRUE))
         data <- future.apply::future_lapply(perm.files, function(f) {
-            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
+            single_thread_blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             pc <- perfcheck(paste('load', substr(f, max(1, nchar(f)-20), nchar(f))),
                 permdata <- get(load(f)),
                 report.mem=report.mem)
@@ -815,7 +815,7 @@ combine.permutations <- function(perm.files, genome.string, report.mem=TRUE) {
         p <- progressr::progressor(along=1:length(perml[[1]]))
         p(amount=0, class='sticky', perfcheck(print.header=TRUE))
         zperml <- GenomicRanges::GRangesList(future.apply::future_lapply(1:length(perml[[1]]), function(i) {
-            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
+            single_thread_blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             pc <- perfcheck(paste('restructure permutations', i), {
                 z <- lapply(perml, function(ps) ps[[i]])
                 names(z) <- NULL # GRanges c() won't combine things with different names

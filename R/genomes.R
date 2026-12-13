@@ -1,6 +1,6 @@
 # Number of haploid basepairs (in billions) per genome. The default
 # value of 5.845001134 corresponds to AUTOSOMES as determined by GRCh37
-get.gbp.by.genome <- function(object) {
+get_gbp_by_genome <- function(object) {
     if (object@genome.string == 'hs37d5') {
         # 93 contigs includes unplaced; see http://genomewiki.ucsc.edu/index.php/Hg19_Genome_size_statistics.
         total <- 3137161264
@@ -51,10 +51,10 @@ get.gbp.by.genome <- function(object) {
 # queried. However, new installations of SCAN2 will likely use newer
 # bioconductor packages, leading to mismatches between our distributed
 # Seqinfo objects and the BSgenome packages.
-genome.string.to.seqinfo.object <- function(genome=c('hs37d5', 'hg38', 'mm10'), update=FALSE) {
+genome_string_to_seqinfo_object <- function(genome=c('hs37d5', 'hg38', 'mm10'), update=FALSE) {
     genome <- match.arg(genome)
 
-    update.or.return <- function(file.tag) {
+    update_or_return <- function(file.tag) {
         f <- system.file('extdata', paste0(genome, '___', file.tag, '.rda'), package='scan2')
         if (update) {
             cat(paste0('Updating internal SCAN2 Seqinfo object for genome ', genome, ' (=', file.tag, ')\n'))
@@ -68,11 +68,11 @@ genome.string.to.seqinfo.object <- function(genome=c('hs37d5', 'hg38', 'mm10'), 
     }
 
     if (genome == 'hs37d5') {
-        return(update.or.return('GRCh37.p13'))
+        return(update_or_return('GRCh37.p13'))
     } else if (genome == 'hg38') {
-        return(update.or.return('hg38'))
+        return(update_or_return('hg38'))
     } else if (genome == 'mm10') {
-        return(update.or.return('mm10'))
+        return(update_or_return('mm10'))
     } else {
         # shouldn't be possible
         stop("unsupported genome string")
@@ -84,7 +84,7 @@ genome.string.to.seqinfo.object <- function(genome=c('hs37d5', 'hg38', 'mm10'), 
 # large amount of memory and, due to using the futures package (which forks the
 # main R process) for our parallelization, that memory usage is multiplied by
 # the number of parallel cores used.
-genome.string.to.bsgenome.object <- function(genome=c('hs37d5', 'hg38', 'mm10')) {
+genome_string_to_bsgenome_object <- function(genome=c('hs37d5', 'hg38', 'mm10')) {
     genome <- match.arg(genome)
 
     # BSgenome packages are large and each is only needed for one genome, so
@@ -104,8 +104,8 @@ genome.string.to.bsgenome.object <- function(genome=c('hs37d5', 'hg38', 'mm10'))
 }
 
 
-genome.string.to.chroms <- function(genome,
-    sqi=genome.string.to.seqinfo.object(genome),
+genome_string_to_chroms <- function(genome,
+    sqi=genome_string_to_seqinfo_object(genome),
     group=c('auto', 'sex', 'circular', 'all'))
 {
     group <- match.arg(group)
@@ -126,28 +126,28 @@ genome.string.to.chroms <- function(genome,
 }
 
 
-haploid.chroms <- function(object) {
+haploid_chroms <- function(object) {
     haploid.chroms <- c()
     if (object@genome.string == 'hs37d5' | object@genome.string == 'hg38') {
         if (object@sex == 'male')
-            haploid.chroms <- genome.string.to.chroms(object@genome.string, group='sex')
+            haploid.chroms <- genome_string_to_chroms(object@genome.string, group='sex')
     } else if (object@genome.string == 'mm10') {
         if (object@sex == 'male')
-            haploid.chroms <- genome.string.to.chroms(object@genome.string, group='sex')
+            haploid.chroms <- genome_string_to_chroms(object@genome.string, group='sex')
     } else {
         stop(paste('unsupported genome string', object@genome.string))
     }
     return(haploid.chroms)
 }
 
-get.autosomes <- function(object) {
-    autosome.names <- genome.string.to.chroms(object@genome.string, group='auto')
+get_autosomes <- function(object) {
+    autosome.names <- genome_string_to_chroms(object@genome.string, group='auto')
     autosome.names <- autosome.names[autosome.names %in% as.character(seqnames(object@analysis.regions))]
     autosome.names
 }
 
-get.sex.chroms <- function(object) {
-    sex.chrom.names <- genome.string.to.chroms(object@genome.string, group='sex')
+get_sex_chroms <- function(object) {
+    sex.chrom.names <- genome_string_to_chroms(object@genome.string, group='sex')
     sex.chrom.names <- sex.chrom.names[sex.chrom.names %in% as.character(seqnames(object@analysis.regions))]
     sex.chrom.names
 }
@@ -160,12 +160,12 @@ get.sex.chroms <- function(object) {
 # They likely do not work well for highly non-contiguous sets like exomes.
 ######################################################################################
 
-genome.string.to.tiling <- function(genome=c('hs37d5', 'hg38', 'mm10'), tilewidth=10e6, group=c('auto', 'sex', 'circular', 'all')) {
+genome_string_to_tiling <- function(genome=c('hs37d5', 'hg38', 'mm10'), tilewidth=10e6, group=c('auto', 'sex', 'circular', 'all')) {
     genome <- match.arg(genome)
     group <- match.arg(group)
 
-    sqi <- genome.string.to.seqinfo.object(genome=genome)
-    chroms.to.tile <- genome.string.to.chroms(genome=genome, sqi=sqi, group=group)
+    sqi <- genome_string_to_seqinfo_object(genome=genome)
+    chroms.to.tile <- genome_string_to_chroms(genome=genome, sqi=sqi, group=group)
     grs <- GenomicRanges::tileGenome(seqlengths=sqi[chroms.to.tile], tilewidth=tilewidth, cut.last.tile.in.chrom=TRUE)
     grs
 }
@@ -173,13 +173,13 @@ genome.string.to.tiling <- function(genome=c('hs37d5', 'hg38', 'mm10'), tilewidt
 
 # Tile the analysis set with `tilewidth` windows.  The "analysis set" is `object@analysis.regions`
 # If you have a config.yaml file but no object, just build a dummy SCAN2 object with
-#   make.scan(config=config.yaml)
-analysis.set.tiling <- function(object, tilewidth=10e6, quiet=FALSE) {
-    analysis.set.tiling.helper(regions=object@analysis.regions, tilewidth=tilewidth, quiet=quiet)
+#   make_scan(config=config.yaml)
+analysis_set_tiling <- function(object, tilewidth=10e6, quiet=FALSE) {
+    analysis_set_tiling_helper(regions=object@analysis.regions, tilewidth=tilewidth, quiet=quiet)
 }
 
 
-analysis.set.tiling.helper <- function(regions, tilewidth=10e6, quiet=FALSE) {
+analysis_set_tiling_helper <- function(regions, tilewidth=10e6, quiet=FALSE) {
     # GenomicRanges::tile() does not preserve seqinfo() of the input GRanges.
     # Seems like unintended behavior.
     grs <- unlist(GenomicRanges::tile(regions, width=tilewidth)) 
@@ -199,7 +199,7 @@ analysis.set.tiling.helper <- function(regions, tilewidth=10e6, quiet=FALSE) {
 }
 
 
-# Wrapper for analysis.set.tiling() meant to select a tilewidth that will
+# Wrapper for analysis_set_tiling() meant to select a tilewidth that will
 # make decent (i.e., hopefully close to equal) use of the supplied cores.
 #
 # Split work into `total.tiles` = n.cores * tiles.per.core, except when this
@@ -221,9 +221,9 @@ analysis.set.tiling.helper <- function(regions, tilewidth=10e6, quiet=FALSE) {
 #      the analyzed area - for example, in AB estimation flanking regions
 #      of 10kb, 100kb or 1Mb are added to obtain heterozygous germline
 #      variants near the edges of each window.
-analysis.set.tiling.for.parallelization <- function(object, total.tiles=300, min.tile.width=1e5, n.cores=future::nbrOfWorkers(), quiet=FALSE)
+analysis_set_tiling_for_parallelization <- function(object, total.tiles=300, min.tile.width=1e5, n.cores=future::nbrOfWorkers(), quiet=FALSE)
 {
-    analysis.set.tiling.for.parallelization.helper(regions=object@analysis.regions,
+    analysis_set_tiling_for_parallelization_helper(regions=object@analysis.regions,
         total.tiles=total.tiles,
         min.tile.width=min.tile.width,
         n.cores=n.cores,
@@ -231,7 +231,7 @@ analysis.set.tiling.for.parallelization <- function(object, total.tiles=300, min
 }
 
 
-analysis.set.tiling.for.parallelization.helper <- function(regions, total.tiles=300, min.tile.width=1e5, n.cores=future::nbrOfWorkers(), quiet=FALSE)
+analysis_set_tiling_for_parallelization_helper <- function(regions, total.tiles=300, min.tile.width=1e5, n.cores=future::nbrOfWorkers(), quiet=FALSE)
 {
     total.bp <- sum(width(regions))
 
@@ -254,7 +254,7 @@ analysis.set.tiling.for.parallelization.helper <- function(regions, total.tiles=
     n.tiles <- n.cores*tiles.per.core
     tilewidth <- as.integer(ceiling(total.bp/n.tiles))
 
-    grs <- analysis.set.tiling.helper(regions=regions, tilewidth=tilewidth, quiet=quiet)
+    grs <- analysis_set_tiling_helper(regions=regions, tilewidth=tilewidth, quiet=quiet)
     if (!quiet) {
         cat('Parallelizing with', n.cores, 'cores,', tiles.per.core, 'target tiles per core,', length(grs), 'actual tiles.\n')
         cat('Tile size summary (in Mb):\n')

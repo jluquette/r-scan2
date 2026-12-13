@@ -8,15 +8,15 @@ fpath <- function(x) file.path(extdata, paste0(td, "_", x))
 
 suppressPackageStartupMessages(library(scan2))
 set.seed(1)
-dummy.object <- make.scan(config.path = fpath("config.yaml"))
-x <- make.integrated.table(dummy.object = dummy.object,
+dummy.object <- make_scan(config.path = fpath("config.yaml"))
+x <- make_integrated_table(dummy.object = dummy.object,
     mmq60.tab = fpath("mmq60.tab.gz"), mmq1.tab = fpath("mmq1.tab.gz"),
     phased.vcf = fpath("phase_info.tab.gz"), panel = fpath("cross_sample_panel.tab.gz"))
 
-# write.integrated.table(overwrite=TRUE) does not forward overwrite to bgzip
+# write_integrated_table(overwrite=TRUE) does not forward overwrite to bgzip
 unlink(fpath(c("integrated_table.tab.gz", "integrated_table.tab.gz.tbi")))
 tmp <- tempfile()
-write.integrated.table(inttab = x$gatk, out.tab = tmp,
+write_integrated_table(inttab = x$gatk, out.tab = tmp,
     out.tab.gz = fpath("integrated_table.tab.gz"), overwrite = TRUE)
 unlink(tmp)
 
