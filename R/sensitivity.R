@@ -394,13 +394,13 @@ sim.negbin.estimator <- function(strat.tab, n.sims) {
     # sens > 0 & ncalls > 0. The areas of the genome with no calls or no sensitivity
     # must be ignored because the negative binomial distribution does not support
     # size=0 or prob=0.
-    sims <- rowSums(apply(strat.tab[sens > 0 & ntotal > 0,.(ncalls, sens)], 1, function(row)
+    sims <- rowSums(matrix(apply(strat.tab[sens > 0 & ntotal > 0,.(ncalls, sens)], 1, function(row)
         if (row[1] == 0) {
             rep(0, n.sims)
         } else {
             row[1] + rnbinom(n=n.sims, size=row[1], prob=row[2])
         }
-    ))
+    ), nrow=n.sims))
 
     list(
         n.sims=n.sims,
@@ -417,10 +417,17 @@ sim.negbin.estimator <- function(strat.tab, n.sims) {
 #      are known to be spatial biased toward (i.e., overrepresented) in closed
 #      chromatin regions.
 poisson.estimator <- function(strat.tab) {
+    # ntotal > 0: for low depth cells, can have cases where 0 germline sites
+    # are within bins with a similar sensitivity prediction.  Leads to sens=NaN.
+    data <- strat.tab[sens > 0 & ntotal > 0]
+    # glm() cannot fit when no bins are informative (possible in very small
+    # analyses). burden=0 matches negbin.estimator and sim.negbin.estimator.
+    # TODO: NA is more accurate here (the burden cannot be estimated); change
+    # all estimators together.
+    if (nrow(data) == 0)
+        return(list(model=NULL, burden=0))
     pois.m <- stats::glm(ncalls ~ sens + offset(log(n)),
-        # ntotal > 0: for low depth cells, can have cases where 0 germline sites
-        # are within bins with a similar sensitivity prediction.  Leads to sens=NaN.
-        data=strat.tab[sens > 0 & ntotal > 0],
+        data=data,
         family=poisson)
 
     list(model=pois.m,
