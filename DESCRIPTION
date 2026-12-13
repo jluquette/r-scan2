@@ -1,9 +1,54 @@
 Package: scan2
-Version: 1.2.13
-Date: 2024-05-01
 Title: Single Cell ANalysis 2
+Version: 2.0.0.9000
+Authors@R:
+    person("Lovelace J.", "Luquette", email = "lovelace_luquette@hms.harvard.edu",
+           role = c("aut", "cre"))
 Description: Single cell genotyper using a spatial model of allele balance.
-Author: Lovelace J. Luquette <luquette@g.harvard.edu>
-Depends: data.table, GenomicRanges, GenomeInfoDb
-Imports: methods, MASS, fastGHQuad, yaml, pracma, Rsamtools, future, future.apply, progressr, RhpcBLASctl, reticulate, SigProfilerMatrixGeneratorR, BSgenome, qs, bedtoolsr, digest, viridisLite, DNAcopy, UpSetR, KernSmooth
-Maintainer: Lovelace J. Luquette <lovelace_luquette@hms.harvard.edu>
+License: file LICENSE
+Encoding: UTF-8
+Depends:
+    R (>= 4.1),
+    data.table,
+    GenomicRanges,
+    GenomeInfoDb
+Imports:
+    BiocGenerics,
+    bedtoolsr,
+    Biostrings,
+    BSgenome,
+    digest,
+    DNAcopy,
+    fastGHQuad,
+    future,
+    future.apply,
+    graphics,
+    IRanges,
+    KernSmooth,
+    MASS,
+    methods,
+    pracma,
+    progressr,
+    qs,
+    reticulate,
+    RhpcBLASctl,
+    Rsamtools,
+    S4Vectors,
+    SigProfilerMatrixGeneratorR,
+    stats,
+    UpSetR,
+    utils,
+    viridisLite,
+    yaml
+Suggests:
+    BSgenome.Hsapiens.1000genomes.hs37d5,
+    BSgenome.Hsapiens.UCSC.hg38,
+    BSgenome.Mmusculus.UCSC.mm10,
+    testthat (>= 3.0.0)
+Remotes:
+    AlexandrovLab/SigProfilerMatrixGeneratorR,
+    PhanstielLab/bedtoolsr
+SystemRequirements: htslib (tabix, bgzip), gzip
+biocViews:
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

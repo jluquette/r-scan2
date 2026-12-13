@@ -1,1 +1,6 @@
 ^data-raw$
+^\.github$
+^conda-recipes$
+^LEGACY_README$
+^.*\.Rproj$
+^\.Rproj\.user$
