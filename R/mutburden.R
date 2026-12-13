@@ -117,7 +117,7 @@ compute_mutburden_helper <- function(germline, somatic, sfp, dptab, copy.number,
         )[c(1,1,1),]  # repeat row 1 3 times
     } else {
         # (single cell  x  bulk) depth table
-        dptab <- dptab[1:min(max(germline$dp)+1, nrow(dptab)),]
+        dptab <- dptab[seq_len(min(max(germline$dp)+1, nrow(dptab))),]
 
         # Break data into 4 quantiles based on depth, use the middle 2 (i.e.,
         # middle 50%) to reduce noise caused by very low and very high depth.
@@ -141,7 +141,7 @@ compute_mutburden_helper <- function(germline, somatic, sfp, dptab, copy.number,
 
             # select the subset of the depth profile passing the bulk depth requirement
             # cut down dptab to the max value in g$dp (+1 because 1 corresponds to dp=0)
-            rowqs <- cut(0:(nrow(dptab)-1), qbreaks, include.lowest=T, labels=F)
+            rowqs <- cut(0:(nrow(dptab)-1), qbreaks, include.lowest=TRUE, labels=FALSE)
             rowqs[rowqs==3] <- 2
     
             # sapply(qstouse): can't do a data.table by=dpq because the table is not guaranteed

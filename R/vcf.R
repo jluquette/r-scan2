@@ -1,7 +1,7 @@
 #' @export
 helper_vcf_header <- function(object, ref.genome) {
     # read the FASTA index for the reference
-    fai <- read.table(paste0(ref.genome, '.fai'), sep='\t', stringsAsFactors=F)
+    fai <- read.table(paste0(ref.genome, '.fai'), sep='\t', stringsAsFactors=FALSE)
 
     #filter.descs <- compute_filter_reasons(object@gatk,
         #target.fdr=target.fdr,
@@ -94,6 +94,7 @@ helper_write_vcf <- function(gatktab, file, header, target.fdr, genome.string, s
     }
     if (write.file) {
         f <- file(file, 'w', raw=file == '/dev/stdout')
+        on.exit(close(f))
         writeLines(header, con=f)
     }
 
@@ -133,5 +134,4 @@ helper_write_vcf <- function(gatktab, file, header, target.fdr, genome.string, s
     if (nrow(s) > 0) {
         writeLines(s[,paste(chr,pos,dbsnp,refnt,altnt,qual,filter,info,format,sc,bulk,sep='\t')], con=f)
     }
-    close(f)
 }

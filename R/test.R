@@ -78,14 +78,10 @@ testpipe <- function(test.data=c('legacy_tiny', 'legacy_chr22', 'hg38_tiny', 'le
     # test parameters and files
     if (test.data != 'legacy_custom') {
         sc.sample <- 'h25'
-        bulk.sample <- 'hunamp'
-        tilewidth <- 1e6        # the test datasets are small
         fpath <- function(...) system.file('extdata', paste0(test.data, '_', ...), package='scan2')
     } else {
         sc.sample <- custom$sc.sample
-        bulk.sample <- custom$bulk.sample
-        tilewidth <- custom$tilewidth
-        fpath <- function(...) paste0(custom$path, '/', ...)
+        fpath <- function(...) file.path(custom$path, paste0(...))
     }
 
     mmq60 <- fpath('mmq60.tab.gz')
@@ -181,7 +177,7 @@ test_output <- function(pipeline.output,
                 system.file('extdata', paste0(test.data, '_', mt, '_somatic_genotypes.rda'),
                     package='scan2')
         } else {
-            legacy.rda <- paste0(custom$path, '/', mt, '_somatic_genotypes.rda')
+            legacy.rda <- file.path(custom$path, paste0(mt, '_somatic_genotypes.rda'))
         }
 
         l <- get(load(legacy.rda))

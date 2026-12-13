@@ -6,6 +6,8 @@ Authors@R:
            role = c("aut", "cre"))
 Description: Single cell genotyper using a spatial model of allele balance.
 License: file LICENSE
+URL: https://github.com/parklab/r-SCAN2
+BugReports: https://github.com/parklab/r-SCAN2/issues
 Encoding: UTF-8
 Depends:
     R (>= 4.1),

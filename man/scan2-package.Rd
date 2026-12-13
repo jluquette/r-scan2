@@ -9,6 +9,14 @@
 Somatic mutation calling for single cell whole-genome sequencing, using a
 spatial model of allele balance.
 }
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://github.com/parklab/r-SCAN2}
+  \item Report bugs at \url{https://github.com/parklab/r-SCAN2/issues}
+}
+
+}
 \author{
 \strong{Maintainer}: Lovelace J. Luquette \email{lovelace_luquette@hms.harvard.edu}
 

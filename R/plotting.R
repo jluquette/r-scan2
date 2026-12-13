@@ -276,7 +276,7 @@ helper_plot_mutsig_one <- function(spectrum, colors, ylim, mar, title=NULL, titl
 # Plot AB model and error distributions for a single site
 #' @export
 plot_ab <- function(ab) {
-    layout(matrix(1:4,nrow=2,byrow=T))
+    layout(matrix(1:4,nrow=2,byrow=TRUE))
     td <- ab$td[order(ab$td$dp),]
     plot(td$dp, td$mut, type='l', ylim=range(td[,c('mut', 'err1', 'err2')]),
         xlab="Depth", ylab="Model probabiblity")
@@ -1186,7 +1186,6 @@ helper_plot_mutsig_rescue <- function(x, mutsig.rescue, muttype=c('snv', 'indel'
     rc <- rescue_candidates(x, muttype=muttype)[rescue == FALSE]
 
     a <- rbindlist(list(p, r, rc))
-    afm <- sapply(name(x), function(sample.name) approxify(a[sample == sample.name, af]))
 
     # counts
     d <- a[,.(n.pass=sum(pass), n.rescue=sum(rescue), n.rejected=sum(rescue.candidate & !rescue)),by=sample] 
@@ -1238,7 +1237,7 @@ helper_plot_shared <- function(tab, max.intersects=100) {
     } else {
         # Shared tables can have >1 row per shared site
         samples <- tab[, .(samples=samples[1]), by=.(chr, pos, refnt, altnt)]$samples
-        x <- sort(table(samples), decreasing=T)
+        x <- sort(table(samples), decreasing=TRUE)
         if (length(x) > max.intersects)
             warning(paste("truncating to the", max.intersects, "largest intersections"))
 

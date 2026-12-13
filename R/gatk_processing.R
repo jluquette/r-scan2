@@ -126,7 +126,6 @@ read_table_1sample <- function(path, sample.id, meta.cols, region=NULL, quiet=FA
 #' @export
 annotate_gatk_counts <- function(gatk.meta, gatk, bulk.sample, sc.samples, legacy=FALSE, quiet=FALSE) {
     col.strings <- colnames(gatk)
-    tot.cols <- length(col.strings)
     bulk.idx <- Inf
     if (!missing(bulk.sample))
         bulk.idx <- which(col.strings == bulk.sample)

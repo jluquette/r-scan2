@@ -173,7 +173,7 @@ approx_abmodel_covariance <- function(object, bin.breaks=10^(0:5)) {
         z[, dist := pos.y - pos.x]
 
         # bin the adjacent hSNPs by the distance between them
-        z[, bin := cut(dist, breaks=bin.breaks, ordered_result=T)]
+        z[, bin := cut(dist, breaks=bin.breaks, ordered_result=TRUE)]
         z[, bin.min := bin.breaks[as.integer(bin)]]
         z[, bin.max := bin.breaks[as.integer(bin)+1]]
     
@@ -630,7 +630,7 @@ min_fdr <- function(pv, alphas, betas, nt, na) {
             alphas*na / (alphas*na + betas*nt), 0))
     x <- rbind(c(1, 0, 1), x)
     x <- x[pv <= x$alpha,] # passing values
-    x <- x[x$fdr == min(x$fdr),,drop=F]
+    x <- x[x$fdr == min(x$fdr),,drop=FALSE]
     x$fdr[1]
 }
 
@@ -716,8 +716,8 @@ resample_germline <- function(sites, hsnps, M=50, seed=0) {
     # Approximate the distributions
     dist.s <- get_distance_distn(spos)
     dist.h <- get_distance_distn(hpos)
-    ds <- dist.s$density[findInterval(hpos, dist.s$breaks, all.inside=T)]
-    dh <- dist.h$density[findInterval(hpos, dist.h$breaks, all.inside=T)]
+    ds <- dist.s$density[findInterval(hpos, dist.s$breaks, all.inside=TRUE)]
+    dh <- dist.h$density[findInterval(hpos, dist.h$breaks, all.inside=TRUE)]
     
     withr::local_seed(seed)
     u <- runif(n=length(ds))

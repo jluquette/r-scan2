@@ -494,7 +494,7 @@ estimate_burden_by_spatial_sensitivity <- function(object, data=object@spatial.s
     # the GERMLINE sites in each region are used to calculate sensitivity.
     allele.types <- c('both', 'maj', 'min')
     strat.tabs <- setNames(lapply(allele.types, function(at) {
-        strat.tab <- stratify_tiles_by_somatic_sensitivity(
+        stratify_tiles_by_somatic_sensitivity(
             data=data, muttype=muttype, alleletype=at,
             stratify.sensitivity.digits=stratify.sensitivity.digits)
     }), allele.types)

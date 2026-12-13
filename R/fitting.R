@@ -158,7 +158,7 @@ abmodel_approx_ctx <- function(x, y, d, hsnp.chunksize=100) {
 #' @export
 abmodel_approx_logp <- function(a, b, c, d, ctx,
     max.it=as.integer(50), verbose=FALSE) {
-    result <- .Call("laplace_approx_chunk_cpu",
+    result <- .Call(C_laplace_approx_chunk_cpu,
         ctx$hsnp.chunksize, c(a, b, c, d),
         ctx$x, ctx$y, ctx$d, as.integer(length(ctx$x)),
         ctx$U, ctx$V, ctx$B, ctx$sqrtW,

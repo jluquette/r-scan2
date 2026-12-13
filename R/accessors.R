@@ -970,7 +970,7 @@ helper_mnv <- function(tab, max.read.diff=2, return.rowids=FALSE, nearest.by.sam
     #  2. only consider sites with nearest=1 (note: nearest is bidirectional)
     #  3. detect boundaries between MNVs by finding where the distance between pos(mut_i)
     #     and the next row pos(mut_i+1) > 1 (note: this is unidirectional)
-    ret <- copy(tab)[, rowid := 1:.N]
+    ret <- copy(tab)[, rowid := seq_len(.N)]
 
     compute_nearest(ret, by.sample=nearest.by.sample)     # assigns 'nearest' by reference
     ret[nearest == 1, mnv.id := cumsum(c(diff(pos), Inf) == 1)]

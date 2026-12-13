@@ -146,8 +146,6 @@ chunked_fread <- function(header, data, nlines.per.chunk=1e6, ...) {
 #' @export
 read_tabix_data <- function(path, header, region=NULL, colClasses=NULL, quiet=TRUE, ...)
 {
-    file_ext <- function(x) tail(strsplit(x, split='.', fixed=TRUE)[[1]], 1)
-
     if (missing(header)) {
         # support binary VCFs (.bcf), which use a .csi index rather than .tbi.
         # UPDATE: although the tabix command line utility works with .bcf/.csi files,
