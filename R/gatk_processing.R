@@ -403,7 +403,7 @@ write.integrated.table <- function(inttab, out.tab,
 
     colnames(inttab)[1] <- paste0('#', colnames(inttab)[1]) # hack to comment out the header
     data.table::fwrite(inttab, file=out.tab, sep='\t', na='NA', quote=FALSE)
-    Rsamtools::bgzip(out.tab, out.tab.gz)
+    Rsamtools::bgzip(out.tab, out.tab.gz, overwrite=overwrite)
     # if we get here, overwrite is either TRUE or the file didn't exist,
     # so there's no danger of deleting a file without warning.
     #unlink(out.tab)

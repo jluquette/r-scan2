@@ -25,9 +25,9 @@ tabix.read.only.cols <- function(path, header, colClasses, region=NULL) {
     # be avoided.
     # tail - don't print the header line, ASSUMING it's only 1 line
     if (is.null(region)) {
-        command <- paste('gunzip -c', path, "| grep -v '^#'")
+        command <- paste('gunzip -c', shQuote(path), "| grep -v '^#'")
     } else {
-        command <- paste('tabix', path)
+        command <- paste('tabix', shQuote(path))
         if (!is.null(region))
             command <- paste(command,
                 sprintf('%s:%d-%d', seqnames(region)[1], start(region)[1], end(region)[1]))

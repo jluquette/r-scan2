@@ -15,6 +15,7 @@ DEPRECATED_compute.spatial.sensitivity.depth <- function(single.cell.id, bulk.id
     progressr::with_progress({
         p <- progressr::progressor(along=1:length(grs.for.parallelization))
         xs <- future.apply::future_lapply(1:length(grs.for.parallelization), function(i) {
+            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             gr <- grs.for.parallelization[i,]
 
             # Only retain grs.for.sens windows that *start* in the
@@ -92,20 +93,20 @@ compute.spatial.sensitivity.abmodel <- function(
     single.cell.id, ab.fits, integrated.table.path, genome.string, sens.tilewidth=1e3,
     grs.for.sens,  # no longer suggest a default. these bins are externally generated
     #grs.for.sens=genome.string.to.tiling(genome.string, tilewidth=sens.tilewidth, group='auto'),
-    grs.for.parallelization=analysis.set.tiling.for.parallelization(regions=GenomicRanges::reduce(grs.for.sens), total.tiles=10),
+    grs.for.parallelization=analysis.set.tiling.for.parallelization.helper(regions=GenomicRanges::reduce(grs.for.sens), total.tiles=10),
     quiet=TRUE, report.mem=TRUE)
 {
     cat('Estimating genome-wide AB for spatial somatic calling sensitivity using', length(grs.for.parallelization), 'chunks.\n')
     cat('Parallelizing with', future::nbrOfWorkers(), 'cores.\n')
     # Necessary for AB estimation (infer.gp uses matrix multiplication)
-    cat('Setting OpenBLAS corecount to 1. This prevents multithreaded matrix multiplication in chunks where it is undesired.\n')
-    RhpcBLASctl::blas_set_num_threads(1)
+    single.thread.blas()
 
     cat('Estimating AB at window mid-points..\n')
     progressr::with_progress({
         p <- progressr::progressor(along=1:length(grs.for.parallelization))
         p(amount=0, class='sticky', perfcheck(print.header=TRUE))
         xs <- future.apply::future_lapply(1:length(grs.for.parallelization), function(i) {
+            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             gr <- grs.for.parallelization[i,]
 
             # Only retain grs.for.sens windows that *start* in the

@@ -474,6 +474,7 @@ compute.fdr.prior.data.for.candidates <- function(candidates, hsnps, bins=20, ra
             })
 
             fcs <- future.apply::future_lapply(hsnps.by.depth, function(thisdp) {
+                single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
                 ret <- fcontrol(germ.df=thisdp$germ.df, som.df=thisdp$som.df, bins=bins, eps=eps, quiet=quiet)
                 if (!quiet) p()
                 ret
@@ -575,6 +576,7 @@ estimate.fdr.priors.old <- function(candidates, prior.data)
         dp <- candidates$dp
         p <- progressr::progressor(along=1:(length(dp)/100))
         nt.na <- future.apply::future_sapply(1:length(dp), function(i) {
+            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             if (i %% 100 == 0) p()
             idx = min(dp[i], max.dp+1) + 1
             if (is.null(fcs[[idx]]$pops))

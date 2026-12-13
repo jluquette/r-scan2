@@ -81,6 +81,7 @@ abmodel.refine.parameter.space <-
         p <- progressr::progressor(along=1:n.chunks)
         p(amount=0, class='sticky')
         logp.samples <- do.call(rbind, future.apply::future_lapply(1:n.chunks, function(i) {
+            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             p(amount=0)
             ctx <- abmodel.approx.ctx(x=hsnps$pos, y=hsnps$phased.hap1,
                 d=hsnps$phased.hap1 + hsnps$phased.hap2,

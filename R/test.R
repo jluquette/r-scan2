@@ -25,7 +25,7 @@ test.tol <- function(a, b, msg, tolerance=1e-6, verbose=FALSE) {
         return()
     nfail <- sum(xor(is.na(a), is.na(b)) | abs(a-b) > tolerance, na.rm=TRUE)
     if (nfail > 0) {
-        cat(sprintf('test: %-30sFAILED equality w/tolerance=%f (%d sites)\n', msg, nfail, tolerance))
+        cat(sprintf('test: %-30sFAILED equality w/tolerance=%g (%d sites)\n', msg, tolerance, nfail))
         w <- which(xor(is.na(a), is.na(b)) | abs(a - b) > 
             tolerance)
         cat('indexes: '); print(w)
@@ -40,7 +40,16 @@ test.tol <- function(a, b, msg, tolerance=1e-6, verbose=FALSE) {
 # Prebuilt integrated tables are distributed for the standard test
 # sets. Rebuilding is only necessary if the parsing code for combining
 # and annotating GATK tables, phasing and cross-sample panels changes.
-testpipe <- function(test.data=c('legacy_tiny', 'legacy_chr22', 'legacy_custom'), verbose=FALSE, custom=NULL, legacy=TRUE, n.cores=future::availableCores(), rebuild.integrated.table=TRUE)
+#
+# The genome is always split into the chunks that a single worker would use,
+# regardless of n.cores. AB estimates near chunk edges depend slightly on
+# where the chunks start, and the default tiling changes with the number of
+# workers, so a fixed tiling is needed for results to be identical at any
+# n.cores.
+#
+# report.mem - passed to perfcheck(). Each memory report runs gc() twice;
+#       on the test data this more than doubles the runtime.
+testpipe <- function(test.data=c('legacy_tiny', 'legacy_chr22', 'legacy_custom'), verbose=FALSE, custom=NULL, legacy=TRUE, n.cores=future::availableCores(), rebuild.integrated.table=TRUE, report.mem=FALSE)
 {
     if (n.cores > 1) {
         require(future)
@@ -93,7 +102,9 @@ testpipe <- function(test.data=c('legacy_tiny', 'legacy_chr22', 'legacy_custom')
         dummy.object <- make.scan(config.path=config.yaml)
         x <- make.integrated.table(dummy.object=dummy.object,
             mmq60.tab=mmq60, mmq1.tab=mmq1,
-            phased.vcf=phased.vcf, panel=panel)
+            phased.vcf=phased.vcf, panel=panel,
+            grs.for.parallelization=analysis.set.tiling.for.parallelization(dummy.object, n.cores=1),
+            report.mem=report.mem)
         write.integrated.table(inttab=x$gatk, out.tab=int.tab.path, out.tab.gz=int.tab.gz.path)
     } else {
         cat("Using prebuilt integrated table. Use rebuild.integrated.table=TRUE to test table integration code.\n")
@@ -109,7 +120,8 @@ testpipe <- function(test.data=c('legacy_tiny', 'legacy_chr22', 'legacy_custom')
         sc.binned.counts=sc.binned.counts, bulk.binned.counts=bulk.binned.counts,
         gc.content.bins=gc.content.bins,
         abmodel.covs=abmodel.covs, depth.covs=depth.covs,
-        verbose=FALSE)
+        grs.for.parallelization=analysis.set.tiling.for.parallelization(object, n.cores=1),
+        report.mem=report.mem, verbose=FALSE)
 
     # Using old files (particularly CIGAR op count tables) allows comparison
     # of some columns that no longer make sense to compare.
