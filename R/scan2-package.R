@@ -17,6 +17,9 @@
 # stats::start. Importing them also lets the code run where only the namespace
 # is loaded, such as plan(multisession) workers.
 #
+# R.utils is never called directly: data.table::fread() needs it to read .gz
+# files. The gunzip import is only there so R CMD check counts it as used.
+#
 # Exports are declared with @export next to each function, S4 generic and
 # class. Methods that scan2 adds to generics it does not own (show, summary)
 # are exported here.
@@ -24,6 +27,7 @@
 #' @useDynLib scan2, .registration = TRUE
 #' @exportMethod show summary
 #' @importFrom methods show
+#' @importFrom R.utils gunzip
 #' @importFrom BiocGenerics boxplot density image
 #' @importFrom data.table := as.data.table copy data.table fread indices is.data.table melt rbindlist setcolorder setindex setkey setnames
 #' @importFrom fastGHQuad ghQuad

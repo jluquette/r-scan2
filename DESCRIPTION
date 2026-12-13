@@ -30,6 +30,7 @@ Imports:
     pracma,
     progressr,
     qs2,
+    R.utils,
     reticulate,
     RhpcBLASctl,
     Rsamtools,

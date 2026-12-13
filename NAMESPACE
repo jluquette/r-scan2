@@ -323,6 +323,7 @@ importFrom(IRanges,
   quantile,
   sd
 )
+importFrom(R.utils,gunzip)
 importFrom(S4Vectors,
   head,
   tail
