@@ -13,8 +13,8 @@ DEPRECATED_compute_spatial_sensitivity_depth <- function(single.cell.id, bulk.id
     sfp <- static.filter.params
 
     progressr::with_progress({
-        p <- progressr::progressor(along=1:length(grs.for.parallelization))
-        xs <- future.apply::future_lapply(1:length(grs.for.parallelization), function(i) {
+        p <- progressr::progressor(along=seq_along(grs.for.parallelization))
+        xs <- future.apply::future_lapply(seq_along(grs.for.parallelization), function(i) {
             single_thread_blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             gr <- grs.for.parallelization[i,]
 
@@ -104,9 +104,9 @@ compute_spatial_sensitivity_abmodel <- function(
 
     cat('Estimating AB at window mid-points..\n')
     progressr::with_progress({
-        p <- progressr::progressor(along=1:length(grs.for.parallelization))
+        p <- progressr::progressor(along=seq_along(grs.for.parallelization))
         p(amount=0, class='sticky', perfcheck(print.header=TRUE))
-        xs <- future.apply::future_lapply(1:length(grs.for.parallelization), function(i) {
+        xs <- future.apply::future_lapply(seq_along(grs.for.parallelization), function(i) {
             single_thread_blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             gr <- grs.for.parallelization[i,]
 
@@ -182,7 +182,7 @@ model_somatic_sensitivity <- function(tiles, muttype=c('snv', 'indel'), allelety
         collapse=" + ")
 
     # Build model
-    set.seed(random.seed)  # glm may not be deterministic. Just be safe.
+    withr::local_seed(random.seed)  # glm may not be deterministic. Just be safe.
     model <- glm(paste(model.lhs, '~', model.rhs), family=binomial, data=tiles[hold.out == FALSE])
 
     # Predict on the entire data table (INCLUDING training data) and save predictions
@@ -485,7 +485,7 @@ mean_estimator <- function(strat.tab) {
 estimate_burden_by_spatial_sensitivity <- function(object, data=object@spatial.sensitivity$data,
      muttype=c('snv', 'indel'), n.sims=1e4, stratify.sensitivity.digits=2, random.seed=0)
 {
-    set.seed(random.seed)
+    withr::local_seed(random.seed)
     muttype <- match.arg(muttype)
 
     # use the model-assigned sensitivity to every tile in the genome to roughly

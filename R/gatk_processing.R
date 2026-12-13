@@ -76,7 +76,7 @@ read_table_1sample <- function(path, sample.id, meta.cols, region=NULL, quiet=FA
 
     if (!quiet) {
         cat("Selecting columns:\n")
-        for (i in 1:length(col.strings)) {
+        for (i in seq_along(col.strings)) {
             if (i <= n.meta.cols) {
                 cat(sprintf("    (%d)", i), col.strings[i], '\n')
             } else if (any(i == sample.idx + 0:2)) {
@@ -133,7 +133,7 @@ annotate_gatk_counts <- function(gatk.meta, gatk, bulk.sample, sc.samples, legac
 
     if (!quiet) {
         cat("Selecting columns:\n")
-        for (i in 1:length(col.strings)) {
+        for (i in seq_along(col.strings)) {
             if (any(i == bulk.idx + 0:2)) {
                 cat(sprintf("    (%d)", i), col.strings[i], '[bulk]\n')
             }

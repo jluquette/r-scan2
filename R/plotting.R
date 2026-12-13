@@ -193,7 +193,7 @@ helper_plot_mutsig <- function(spectrum, colors, ylim, mode=c('sbs96', 'id83'), 
 
     if (ncol(spectrum) > 1) {
         lm <- matrix(0, nrow=min(max.nrow, ncol(spectrum)), ncol=ceiling(ncol(spectrum)/max.nrow))
-        lm[1:ncol(spectrum)] <- 1:ncol(spectrum)
+        lm[seq_len(ncol(spectrum))] <- seq_len(ncol(spectrum))
         layout(lm)
     }
 
@@ -201,7 +201,7 @@ helper_plot_mutsig <- function(spectrum, colors, ylim, mode=c('sbs96', 'id83'), 
         ylim <- c(0, max(spectrum)*1.20)
 
     mar <- c(botlines,4,toplines,1/4)
-    for (i in 1:ncol(spectrum)) {
+    for (i in seq_len(ncol(spectrum))) {
         # only use this column's max count to determine y-axis. still add extra space
         # for title.
         if (!uniform.y.axis)
@@ -298,7 +298,7 @@ plot_fcontrol <- function(fc) {
         type='l', lwd=2)
     lines(fc$binmids, fc$s/sum(fc$s), col=2, lwd=2)
 
-    for (i in 1:length(fc$pops)) {
+    for (i in seq_along(fc$pops)) {
         pop <- fc$pops[[i]]
         barplot(names.arg=fc$binmids, t(pop), col=1:2,
             main=sprintf('Assumption: ~%d true sSNVs', sum(round(pop[,1],0))), las=2)
@@ -313,11 +313,11 @@ plot_fcontrol <- function(fc) {
 plot_fdr <- function(fc, dps=c(10,20,30,60,100,200), target.fdr=0.1, div=2) {
     afs <- fc$binmids
     layout(matrix(1:(3*length(fc$pops)), nrow=3))
-    for (i in 1:length(fc$pops)) {
+    for (i in seq_along(fc$pops)) {
         # from fcontrol: pops[[i]] has rows corresponding to afs
         pop <- fc$pops[[i]]
         l <- lapply(dps, function(dp) {
-            sapply(1:length(afs), function(i)
+            sapply(seq_along(afs), function(i)
                 match.fdr(afs[i], dp, nt=pop[i,1], na=pop[i,2],
                     target.fdr=target.fdr, div=div)
             )
@@ -1095,7 +1095,7 @@ helper_plot_dp_distn <- function(dpmat, ...) {
     matplot(dpmat[-1,1], dpmat[-1,-1],
         bty='l', lwd=lwd, lty='solid', type='l',
         xlab='Sequencing depth', ylab='Bases', xlim=xlim, ...)
-    means.xy <- cbind(round(mean.dps), dpmat[cbind(1+round(mean.dps), 1:ncol(dpmat))])[-1,,drop=FALSE]
+    means.xy <- cbind(round(mean.dps), dpmat[cbind(1+round(mean.dps), seq_len(ncol(dpmat)))])[-1,,drop=FALSE]
     colnames(means.xy) <- c('x', 'y')
     points(means.xy, pch=20, ...) #col=1:6)
 }

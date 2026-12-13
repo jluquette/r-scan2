@@ -50,12 +50,10 @@ classify_muts <- function(df, genome.string, spectype='SNV',
 
     # will write, eg., position=7000000 as 7e6, which will
     # confuse sigprofilermatrixgenerator
-    old.opt <- options('scipen')$scipen
-    options(scipen=10000)
-    writeLines(paste(s$chr, s$pos, '.', s$refnt, s$altnt, 
-        ".", "PASS", ".", "GT", "0/1", sep = "\t"), con = f)
+    withr::with_options(list(scipen=10000),
+        writeLines(paste(s$chr, s$pos, '.', s$refnt, s$altnt, 
+        ".", "PASS", ".", "GT", "0/1", sep = "\t"), con = f))
     close(f)
-    options(scipen=old.opt)
 
     if (verbose) {
         mat <- SigProfilerMatrixGeneratorR::SigProfilerMatrixGeneratorR(sample.name, genome.string, spmgd, seqInfo=TRUE, plot=save.plot)

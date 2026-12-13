@@ -190,7 +190,7 @@ segment_cbs <- function(binned.counts, genome.string, method=c('baslan', 'baslan
     # Factors will be sorted correctly. No need to map to integers.
     chr.factor <- factor(binned.counts$chr, levels=chrom.order, ordered=TRUE)
 
-    set.seed(seed)
+    withr::local_seed(seed)
     co <- DNAcopy::CNA(log2(binned.counts$ratio.gcnorm),
         chr.factor, binned.counts$start, data.type='logratio', sampleid='dummy')
     sco <- DNAcopy::smooth.CNA(co) 
@@ -199,7 +199,7 @@ segment_cbs <- function(binned.counts, genome.string, method=c('baslan', 'baslan
 
     # `segs` reduces binned.counts to one row per segment. Remap the
     # segment copy number values and a segment identifier back to the original bins.
-    binned.counts[, seg.id := rep(1:nrow(segs), segs$num.mark)]
+    binned.counts[, seg.id := rep(seq_len(nrow(segs)), segs$num.mark)]
     # N.B.: method=garvin ignores the segment ratios (recomputes a similar value)
     binned.counts[, ratio.gcnorm.segmented := rep(2^segs$seg.mean, segs$num.mark)]
     binned.counts

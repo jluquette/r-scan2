@@ -45,7 +45,8 @@ utils::globalVariables(c(
     "sc.sample", "scalt", "scalt.x", "scalt.y", "scref", "seg.id", "sens",
     "snv.artifact.signature.v3", "snv.n.training.maj", "snv.n.training.min",
     "snv.n.training.passed.maj", "snv.n.training.passed.min",
-    "somatic.candidate", "static.filter", "talt", "tcells", "total.resampled",
+    "somatic.candidate", "static.filter", "talt", "target.fdr", "tcells",
+    "total.resampled",
     "training.pass", "training.site", "unique.bulks", "unique.cells",
     "unique.donors"
 ))

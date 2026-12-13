@@ -233,7 +233,7 @@ vary_static_filter_param <- function(object, param.name, param.values, new.param
     }
 
     if (progress) {
-        p <- progressr::progressor(along=1:length(param.values))
+        p <- progressr::progressor(along=seq_along(param.values))
         progressr::with_progress({
             changing.param <- lapply(param.values, do_work)
         })
@@ -269,8 +269,7 @@ vary_target_fdr <- function(object, target.fdrs, selected.target.fdr=object@call
 
     # Just encapsulates the work so we can optionally call with_progress
     do_work <- function(p) {
-        old.opt <- getOption('future.globals.maxSize')
-        options(future.globals.maxSize=10e9)  # 10GB
+        withr::local_options(future.globals.maxSize=10e9)  # 10GB
         ret <- future.apply::future_lapply(target.fdrs, function(target.fdr) {
                 x <- call_mutations(x, target.fdr=target.fdr)
                 x <- compute_mutburden(x)
@@ -282,12 +281,11 @@ vary_target_fdr <- function(object, target.fdrs, selected.target.fdr=object@call
             },
             future.globals=list(x=x, progress=progress, p=p)
         )
-        options(future.globals.maxSize=old.opt)
         ret
     }
 
     if (progress) {
-        p <- progressr::progressor(along=1:length(target.fdrs))
+        p <- progressr::progressor(along=seq_along(target.fdrs))
         progressr::with_progress(changing.fdrs <- do_work(p), enable=TRUE)
     } else {
         changing.fdrs <- do_work(NULL)

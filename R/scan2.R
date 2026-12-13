@@ -191,7 +191,7 @@ setValidity("SCAN2", function(object) {
         return("must provide exactly one genome name")
 
     if (!is.null(object@genome.seqinfo)) {
-        if (class(object@genome.seqinfo) != 'Seqinfo')
+        if (!is(object@genome.seqinfo, 'Seqinfo'))
             stop('@genome.seqinfo must be of class Seqinfo')
     }
 
@@ -1054,7 +1054,7 @@ setMethod("compute_sensitivity_models", "SCAN2", function(object, seed=0) {
     data <- object@spatial.sensitivity$data
 
     # Split data into two halves for later hold-out training
-    set.seed(seed)
+    withr::local_seed(seed)
     data[, hold.out := rbinom(nrow(.SD), size=1, prob=1/2)]
 
     # Standardized Z-score for depth - there is still an issue where depth is generally

@@ -37,9 +37,10 @@ setClass("summary.SCAN2", slots=c(
     mutsig.rescue='null.or.list'
 ))
 
-#' @export
-setGeneric("summary", function(object) standardGeneric("summary"))
-setMethod("summary", "SCAN2", function(object) {
+# summary() is base R's generic, so scan2 adds a method to it and does not
+# define its own (which would mask base::summary and the Bioconductor methods).
+setGeneric("summary")
+setMethod("summary", "SCAN2", function(object, ...) {
     make_summary_scan2(object)
 })
 
@@ -173,7 +174,7 @@ load_summary <- function(paths, quiet=FALSE) {
         if (!quiet)
             print(path)
         smry <- get(load(path))
-        if (class(smry) != 'summary.SCAN2') {
+        if (!is(smry, 'summary.SCAN2')) {
             warning(paste0("got non-summary.SCAN2 object at path '", path, "'.  ignoring."))
             return(NA)
         } else {
@@ -670,8 +671,8 @@ summarize_call_mutations_and_mutburden <- function(object,
 
         param.grid <- expand.grid(params.to.test, KEEP.OUT.ATTRS=FALSE)
         # assume progressr::handlers(global=TRUE)
-        global.p <- progressr::progressor(along=1:nrow(param.grid))
-        metrics.and.calls <- lapply(1:nrow(param.grid), function(i) {
+        global.p <- progressr::progressor(along=seq_len(nrow(param.grid)))
+        metrics.and.calls <- lapply(seq_len(nrow(param.grid)), function(i) {
             this.params <- param.grid[i,,drop=TRUE]  # creates a list(name1=val_i, name2=val_i, ...)
             param.string <- paste0(names(this.params), '=', this.params, collapse=' ')
 

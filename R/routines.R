@@ -93,22 +93,22 @@ adjust_phase <- function(pht, dist.cutoff=1e4, quiet=FALSE) {
 
     pos <- pht$pos
     dp <- pht$phased.hap1 + pht$phased.hap2
-    # copy will be overwritten as the sapply below runs
+    # copy will be overwritten as the loop below runs
     af <- pht$phased.hap1 / dp
     cat(sprintf("adjust.phase: neighboring hSNP correlation before adjustment: %0.3f\n",
         cor(af[-1], af[-nrow(pht)], use='complete.obs')))
 
     # this can't be by independently evaluating each site. after evaluation of one
     # site, the next site's results may change.
-    swapped <- rep(F, length(af))
-    sapply(2:length(af), function(i) {
-        swap.i <- pos[i] - pos[i-1] < dist.cutoff &
-                !is.na(af[i-1]) & !is.na(af[i]) &
+    swapped <- logical(length(af))
+    for (i in seq_along(af)[-1]) {
+        swap.i <- pos[i] - pos[i-1] < dist.cutoff &&
+                !is.na(af[i-1]) && !is.na(af[i]) &&
                 abs(af[i-1]-af[i]) > abs(af[i-1]-(1-af[i]))
-        swapped[i] <<- swap.i
+        swapped[i] <- swap.i
         if (swap.i)
-            af[i] <<- 1-af[i]
-    })
+            af[i] <- 1-af[i]
+    }
 
     pht[, c('phased.hap1', 'phased.hap2', 'phase.adjusted') :=
         list(ifelse(swapped, phased.hap2, phased.hap1),
