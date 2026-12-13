@@ -34,7 +34,7 @@ bedtools_permute <- function(n.sample, genome.file, callable, seed) {
     if (nrow(perms) < real.n.sample)
         stop(paste('failed to generate enough sites. requested', n.sample, 'got', nrow(perms)))
 
-    if (any(duplicated(paste(perms$chr, perms$pos))))
+    if (anyDuplicated(paste(perms$chr, perms$pos)) > 0)
         stop('duplicate permutations found despite noOverlapping=TRUE')
 
     perms
@@ -80,7 +80,7 @@ select_perms <- function(spectrum.to.match, perms, quiet=FALSE)
     #if (k < 1)
         #stop("n.sample too low: unable to complete any permutations")
     
-    if (any(is.na(perms$mutsig))) {
+    if (anyNA(perms$mutsig)) {
         print(perms[is.na(perms$mutsig),])
         stop('got NA mutsigs in perms BEFORE sample')
     }
@@ -88,7 +88,7 @@ select_perms <- function(spectrum.to.match, perms, quiet=FALSE)
     # just randomly reorder (this isn't necessary, bt.shuffle is already unordered
     perms <- perms[sample(nrow(perms), size=nrow(perms), replace=FALSE),]
 
-    if (any(is.na(perms$pos))) {
+    if (anyNA(perms$pos)) {
         print(table(is.na(perms$pos)))
         stop('got NA positions in perms AFTER sample')
     }
@@ -100,7 +100,7 @@ select_perms <- function(spectrum.to.match, perms, quiet=FALSE)
         ret <- head(perms[perms$mutsig == mt,], k*n.real)
         # rownames take up an unbelievably large amount of memory and aren't useful
         rownames(ret) <- NULL
-        if (any(is.na(ret$pos))) {
+        if (anyNA(ret$pos)) {
             cat('k=', k, '\n')
             cat('n.real=', n.real, '\n')
             cat('mt=', mt, '\n')

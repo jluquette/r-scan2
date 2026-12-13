@@ -146,7 +146,7 @@ mutsig_rescue_one <- function(object, artifact.sig, true.sig,
         # Apply blank entries to the whole table since only the part joining
         # to `tmpgatk` will be updated below.
         object@gatk[ , c('rescue.candidate', 'rweight', 'rescue.fdr', 'rescue') :=
-            list(as.logical(FALSE), as.numeric(NA), as.numeric(NA), as.logical(FALSE))]
+            list(FALSE, NA_real_, NA_real_, FALSE)]
         object@gatk[tmpgatk, on=.(chr, pos, refnt, altnt),
             c('rescue.candidate', 'rweight', 'rescue.fdr', 'rescue') :=
                 list(TRUE, i.rweight, i.rescue.fdr, i.rescue)]

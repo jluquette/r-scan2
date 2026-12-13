@@ -157,7 +157,7 @@ abmodel_approx_ctx <- function(x, y, d, hsnp.chunksize=100) {
 # USE THIS WITH CAUTION!
 #' @export
 abmodel_approx_logp <- function(a, b, c, d, ctx,
-    max.it=as.integer(50), verbose=FALSE) {
+    max.it=50L, verbose=FALSE) {
     result <- .Call(C_laplace_approx_chunk_cpu,
         ctx$hsnp.chunksize, c(a, b, c, d),
         ctx$x, ctx$y, ctx$d, as.integer(length(ctx$x)),
@@ -252,7 +252,7 @@ alg3_2_2 <- function(a, b, c, d, ctx, Xnew) {
     v <- forwardsolve(L, outer(sqrtW, rep(1, ncol(covK))) * covK)
 
     cov.new <- outer(Xnew, Xnew, K_func, a=a, b=b, c=c, d=d) - t(v) %*% v
-    if (any(is.na(mean.new)) | any(is.na(cov.new)))
+    if (anyNA(mean.new) || anyNA(cov.new))
         stop("NA values predicted")
 
     list(mean=mean.new, cov=cov.new)
