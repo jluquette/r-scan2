@@ -26,6 +26,7 @@
 #' @importFrom fastGHQuad ghQuad
 #' @importFrom GenomeInfoDb seqlengths seqlevelsStyle
 #' @importFrom GenomicRanges GRanges binnedAverage countOverlaps end flank mcolAsRleList reduce seqinfo "seqinfo<-" seqnames start width
+#' @importFrom grDevices rgb
 #' @importFrom graphics abline axis barplot hist layout legend lines matplot mtext par points polygon smoothScatter strwidth text
 #' @importFrom IRanges IRanges cor median quantile sd
 #' @importFrom methods as is new setClass setClassUnion setGeneric setMethod setValidity slot

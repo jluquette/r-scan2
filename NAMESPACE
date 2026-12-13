@@ -51,6 +51,7 @@ importFrom(data.table,
   setnames
 )
 importFrom(fastGHQuad,ghQuad)
+importFrom(grDevices,rgb)
 importFrom(graphics,
   abline,
   axis,

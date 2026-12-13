@@ -16,15 +16,14 @@ Imports:
     BiocGenerics,
     bedtoolsr,
     Biostrings,
-    BSgenome,
     digest,
     DNAcopy,
     fastGHQuad,
     future,
     future.apply,
     graphics,
+    grDevices,
     IRanges,
-    KernSmooth,
     MASS,
     methods,
     pracma,
@@ -41,9 +40,11 @@ Imports:
     viridisLite,
     yaml
 Suggests:
+    BSgenome,
     BSgenome.Hsapiens.1000genomes.hs37d5,
     BSgenome.Hsapiens.UCSC.hg38,
     BSgenome.Mmusculus.UCSC.mm10,
+    KernSmooth,
     testthat (>= 3.0.0)
 Remotes:
     AlexandrovLab/SigProfilerMatrixGeneratorR,

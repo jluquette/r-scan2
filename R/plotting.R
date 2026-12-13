@@ -199,7 +199,7 @@ helper.plot.mutsig <- function(spectrum, colors, ylim, mode=c('sbs96', 'id83'), 
             ylim <- c(0, 1.2*max(spectrum[,i]))
         sample.name <- colnames(spectrum)[i]   # colnames(spectrum) are lost due to [,i]
         helper.plot.mutsig.one(spectrum=spectrum[,i], mode=mode,
-            col=colors, ylim=ylim, mar=mar,
+            colors=colors, ylim=ylim, mar=mar,
             title=ifelse(is.null(title), sample.name, title), title.cex=title.cex,
             show.types=show.types, show.detailed.types=show.detailed.types, ...)
     }
@@ -599,7 +599,6 @@ setMethod("plot.depth.profile", "summary.SCAN2", function(object, maxdp, keep.ze
 })
 
 helper.plot.depth.profile <- function(d, sex.ds, maxdp, keep.zero=FALSE, quantile=0.99) {
-    require(viridisLite)
     # row and column 1 correspond to 0 depth. these usually completely
     # drown out the rest of the depth signal.
     x=0:maxdp

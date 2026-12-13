@@ -1010,7 +1010,7 @@ setMethod("add.sensitivity.covariates", "SCAN2", function(object, abmodel.covs.p
         cov.data <- cbind(cov.data, hets)
 
         cat('Counting somatic', mt, 'calls..\n')
-        calls <- count.somatic.sites.for.sens(gr=sens.regions,
+        calls <- count.somatic.sites.for.sens(grs=sens.regions,
             sites=object@gatk[pass == TRUE & muttype == mt],
             seqinfo=genome.string.to.seqinfo.object(object@genome.string),
             neighborhood.tiles=neighborhood.tiles)

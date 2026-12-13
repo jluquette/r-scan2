@@ -23,9 +23,9 @@ get.gbp.by.genome <- function(object) {
         chrm <- 16299
         return((total - chrx - chry - chrm)*2 / 1e9) # = 4.936158956
     } else {
-        warn(paste('gbp not yet implemented for genome', object@genome.string))
-        warn("the mutation burden for this analysis is a placeholder!")
-        warn("DO NOT USE!")
+        warning(paste('gbp not yet implemented for genome', object@genome.string))
+        warning("the mutation burden for this analysis is a placeholder!")
+        warning("DO NOT USE!")
         # hopefully returning a negative number will alert people that something
         # has gone wrong so they don't ignore the warning messages above
         return(-1)
@@ -87,15 +87,15 @@ genome.string.to.seqinfo.object <- function(genome=c('hs37d5', 'hg38', 'mm10'), 
 genome.string.to.bsgenome.object <- function(genome=c('hs37d5', 'hg38', 'mm10')) {
     genome <- match.arg(genome)
 
-    if (genome == 'hs37d5') {
-        require(BSgenome.Hsapiens.1000genomes.hs37d5)
-        genome <- BSgenome.Hsapiens.1000genomes.hs37d5
-    } else if (genome == 'hg38') {
-        require(BSgenome.Hsapiens.UCSC.hg38)
-        genome <- BSgenome.Hsapiens.UCSC.hg38
-    } else if (genome == 'mm10') {
-        require(BSgenome.Mmusculus.UCSC.mm10)
-        genome <- BSgenome.Mmusculus.UCSC.mm10
+    # BSgenome packages are large and each is only needed for one genome, so
+    # they are Suggests: load the one requested and get its genome object.
+    pkg <- c(hs37d5='BSgenome.Hsapiens.1000genomes.hs37d5',
+             hg38='BSgenome.Hsapiens.UCSC.hg38',
+             mm10='BSgenome.Mmusculus.UCSC.mm10')[genome]
+    if (!is.na(pkg)) {
+        if (!requireNamespace(pkg, quietly=TRUE))
+            stop(sprintf("genome '%s' requires the Bioconductor package %s", genome, pkg))
+        genome <- getExportedValue(pkg, pkg)
     } else {
         # shouldn't be possible
         stop('unsupported genome string')
