@@ -48,7 +48,8 @@ Suggests:
     BSgenome.Mmusculus.UCSC.mm10,
     KernSmooth,
     qs,
-    testthat (>= 3.0.0)
+    testthat (>= 3.0.0),
+    withr
 Remotes:
     AlexandrovLab/SigProfilerMatrixGeneratorR,
     PhanstielLab/bedtoolsr

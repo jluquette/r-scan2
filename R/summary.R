@@ -131,12 +131,15 @@ compress.dt <- function(x) {
 is.qs.legacy <- function(x)
     length(x) >= 4 && identical(x[1:4], as.raw(c(0x0b, 0x0e, 0x0a, 0x0c)))
 
+# Separate function so tests can simulate qs being absent.
+has.qs <- function() requireNamespace('qs', quietly=TRUE)
+
 decompress.dt <- function(x) {
     if (is.data.table(x))
         return(x)
 
     if (is.qs.legacy(x)) {
-        if (!requireNamespace('qs', quietly=TRUE))
+        if (!has.qs())
             stop(paste("this summary object was made by scan2 < 2.0 and is compressed",
                 "with the 'qs' package, which is not installed (qs was archived on CRAN).",
                 "Either install qs (e.g., conda install -c conda-forge r-qs) or re-create the",
