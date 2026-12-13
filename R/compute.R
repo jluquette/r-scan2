@@ -6,6 +6,7 @@
 # XXX: Similar to find_nearest_germline, should choose one to keep and delete other.
 # This version is likely better (faster, less memory use) since it's totally
 # handled by data.table.
+#' @export
 compute_nearest <- function(muts, by.sample=TRUE) {
     if (by.sample) {
         muts[order(pos), nearest := pmin(c(Inf, diff(pos)), c(diff(pos), Inf)), by=.(sample, chr)]
@@ -26,6 +27,7 @@ compute_nearest <- function(muts, by.sample=TRUE) {
 # Genome-wide AB model estimation for spatial sensitivity covers the whole genome.
 # The short arms of acrocentric chromosomes (e.g., chr22) are so large (16MB) that
 # 10MB extensions are also sometimes necessary.
+#' @export
 get_training_sites_for_abmodel_by_range <- function(region, integrated.table.path,
     single.cell.id, flanks.to.try=10^(5:8), quiet=FALSE)
 {
@@ -54,6 +56,7 @@ get_training_sites_for_abmodel_by_range <- function(region, integrated.table.pat
 }
 
 
+#' @export
 get_training_sites_for_abmodel <- function(object, region,
     integrated.table.path=object@integrated.table.path,
     seqinfo=genome_string_to_seqinfo_object(object@genome.string),
@@ -82,6 +85,7 @@ get_training_sites_for_abmodel <- function(object, region,
 
 
 
+#' @export
 compute_ab_given_sites_and_training_data <- function(sites, training.hsnps, ab.fits, quiet=FALSE)
 {
     # Splitting by chromosome is not for parallelization; the AB model
@@ -131,6 +135,7 @@ compute_ab_given_sites_and_training_data <- function(sites, training.hsnps, ab.f
 #
 # There are many reasons why this is not a particularly accurate model of our
 # data. Its results are only used in diagnostics.
+#' @export
 binomial_effect_on_correlation <- function(cor, depth, n.samples=1e4) {
     # latent variable in normal space
     # Note to self: mvnfast doesn't improve
@@ -154,6 +159,7 @@ binomial_effect_on_correlation <- function(cor, depth, n.samples=1e4) {
 #       bin.breaks defines the distance break points for this binning. 
 #       CAUTION: this function can fail if bin.breaks creates very
 #       small bins (in which there are few or no hSNP pairs).
+#' @export
 approx_abmodel_covariance <- function(object, bin.breaks=10^(0:5)) {
     # Create a much smaller data.table (~50 Mb for humans) so copying won't be problematic
     tiny.gatk <- object@gatk[training.site == TRUE & muttype == 'snv', .(chr, pos, phased.dp=phased.hap1 + phased.hap2, phased.af=phased.hap1/(phased.hap1 + phased.hap2))]
@@ -233,6 +239,7 @@ approx_abmodel_covariance <- function(object, bin.breaks=10^(0:5)) {
 # by approximately 5-fold! Setting this as a global constant is critical!
 # XXX: ..but it would be nice if users could change it.
 ghd = fastGHQuad::gaussHermiteData(128)
+#' @export
 dreads <- function(ys, d, gp.mu, gp.sd, factor=1) { #, ghd=gaussHermiteData(128)) {
     sapply(ys, function(y)
         ghQuad(function(x) {
@@ -250,6 +257,7 @@ dreads <- function(ys, d, gp.mu, gp.sd, factor=1) { #, ghd=gaussHermiteData(128)
 # However, the true mutation model assumes that gp.mu
 # has already been matched to the VAF (by #alt reads) of the somatic
 # candidate, so it is not symmetric.
+#' @export
 mut_model_tables <- function(dp, gp.mu, gp.sd) {
     dps=0:dp
     mut=dreads(dps, d=dp, gp.mu=gp.mu, gp.sd=gp.sd)
@@ -294,6 +302,7 @@ mut_model_tables <- function(dp, gp.mu, gp.sd) {
 # N.B.:
 # Since these distributions are not unimodal, we define "more
 # significant" as any event with lower probability.
+#' @export
 compute_pvs_and_betas <- function(altreads, dp, gp.mu, gp.sd, verbose=TRUE) {
     progressr::with_progress({
         p <- progressr::progressor(along=1:(length(dp)/100))
@@ -322,6 +331,7 @@ compute_pvs_and_betas <- function(altreads, dp, gp.mu, gp.sd, verbose=TRUE) {
 }
 
 
+#' @export
 bin_afs <- function(afs, bins=20) {
     sq <- seq(0, 1, 1/bins)
     x <- findInterval(afs, sq, left.open=TRUE)
@@ -338,6 +348,7 @@ bin_afs <- function(afs, bins=20) {
 # WARNING! this is the *callable somatic burden*. if you want an
 # estimate of the total somatic burden genome-wide, there is
 # another function for that provides a better estimate!
+#' @export
 estimate_somatic_burden <- function(fc, min.s=1, max.s=5000, n.subpops=10, display=FALSE, rough.interval=0.99) {
     sim <- function(n.muts, g, s, n.samples=1000, diagnose=FALSE) {
         n.pass <- .colSums(rmultinom(n=n.samples, size=n.muts, prob=g) <= s, m=length(g), n=n.samples)
@@ -372,6 +383,7 @@ estimate_somatic_burden <- function(fc, min.s=1, max.s=5000, n.subpops=10, displ
 
 # {germ,som}.df need only have columns named dp and af
 # estimate the population component of FDR
+#' @export
 fcontrol <- function(germ.df, som.df, bins=20, rough.interval=0.99, eps=0.1, quiet=FALSE) {
     germ.afs <- germ.df$af[!is.na(germ.df$af) & germ.df$af > 0]
     som.afs <- som.df$af[!is.na(som.df$af)]
@@ -415,6 +427,7 @@ fcontrol <- function(germ.df, som.df, bins=20, rough.interval=0.99, eps=0.1, qui
 }
 
 
+#' @export
 compute_fdr_prior_data_for_candidates <- function(candidates, hsnps, bins=20, random.seed=0, quiet=FALSE, eps=0.1, legacy=FALSE)
 {
     if (nrow(hsnps) == 0 & nrow(candidates) > 0)
@@ -540,6 +553,7 @@ compute_fdr_prior_data_for_candidates <- function(candidates, hsnps, bins=20, ra
         mode=ifelse(legacy, 'legacy', 'new'))
 }
 
+#' @export
 make_nt_tab <- function(prior.data) {
     sapply(1:length(prior.data$b.vec), function(i) {
         S <- sum(prior.data$s.tab[,i])
@@ -554,6 +568,7 @@ make_nt_tab <- function(prior.data) {
     })
 }
 
+#' @export
 make_na_tab <- function(prior.data) {
     nt.tab <- make_nt_tab(prior.data)
     sapply(1:length(prior.data$b.vec), function(i) {
@@ -592,6 +607,7 @@ estimate_fdr_priors_old <- function(candidates, prior.data)
 
 # New implementation of above using tables rather than loops
 # Update: try not to pass the whole @gatk table to avoid memory duplication
+#' @export
 estimate_fdr_priors <- function(dp, af, prior.data, use.ghet.loo=FALSE)
 {
     # Assign each candidate mutation to a (VAF, DP) bin
@@ -612,6 +628,7 @@ estimate_fdr_priors <- function(dp, af, prior.data, use.ghet.loo=FALSE)
 
 
 # Finds the (alpha, beta, FDR) that minimizes FDR
+#' @export
 min_fdr <- function(pv, alphas, betas, nt, na) {
     x <- data.frame(alpha=alphas, beta=betas, 
         fdr=ifelse(alphas*na + betas*nt > 0,
@@ -627,6 +644,7 @@ min_fdr <- function(pv, alphas, betas, nt, na) {
 # be fully calculated to find the min. FDR.
 # Unlike the real legacy code, the alphas and betas corresponding to
 # the minimum FDR are not reported.
+#' @export
 compute_fdr_legacy <- function(altreads, dp, gp.mu, gp.sd, nt, na, verbose=TRUE) {
     if (length(dp) == 0)
         return(list(lysis.fdr=numeric(0), mda.fdr=numeric(0)))
@@ -659,6 +677,7 @@ compute_fdr_legacy <- function(altreads, dp, gp.mu, gp.sd, nt, na, verbose=TRUE)
 }
 
 
+#' @export
 resample_germline <- function(sites, hsnps, M=50, seed=0) {
     # Short circuit here if 0 sites given. Try to replicate the data structure that
     # would be generated below to some extent.

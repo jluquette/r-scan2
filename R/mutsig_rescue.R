@@ -2,6 +2,7 @@
 # signature.  Nothing special here, this function just makes it easier
 # to have a consistent definition for high quality mutations across the
 # package code.
+#' @export
 get_high_quality_mutations <- function(gatk, muttype=c('snv', 'indel')) {
     mt <- match.arg(muttype)
     gatk[muttype == mt & pass == TRUE]
@@ -11,6 +12,7 @@ get_high_quality_mutations <- function(gatk, muttype=c('snv', 'indel')) {
 # SCAN2 mutation signature rescue is only applied to sites that would
 # pass normally if target.fdr=0.5 (i.e., 50% false discovery rate, which
 # is very high; recommended target.fdr is 0.01 (1%)).
+#' @export
 reduce_table <- function(gatk, target.fdr) {
     # Filtering with these criteria produces a very small table, so the
     # copy created here is no big deal.
@@ -29,6 +31,7 @@ reduce_table <- function(gatk, target.fdr) {
 # simple.filters - 100-fold faster than full filters. Notably, simple.filters=TRUE
 #   selects just one arbitrary filter when many might apply; simple.filters=FALSED
 #   produces a ';'-separated list of all applicable filters.
+#' @export
 compute_filter_reasons <- function(gatk, target.fdr, simple.filters=FALSE, return.filter.descriptions=FALSE) {
     filter.descriptions <- c(
         PASS='VAF-based passing call (i.e., no mutation signature information was used)',
@@ -100,6 +103,7 @@ compute_filter_reasons <- function(gatk, target.fdr, simple.filters=FALSE, retur
 }
 
 
+#' @export
 mutsig_rescue_one <- function(object, artifact.sig, true.sig,
     target.fdr=object@call.mutations$target.fdr,
     rescue.target.fdr=0.01, muttype=c('snv', 'indel'))
@@ -182,6 +186,7 @@ mutsig_rescue_one <- function(object, artifact.sig, true.sig,
 # mutsigs - mutation signature channel values for each mutation under
 #    consideration for rescue.  DO NOT call as_spectrum() before calling
 #    get_sig_score().
+#' @export
 get_sig_score <- function(mutsigs, true.sig, artifact.sig, eps=0.001) {
     # pracma::lsqnonneg needs a vector; a 'table' doesn't cut it
     test.spectrum <- as.numeric(as_spectrum(mutsigs))
@@ -207,6 +212,7 @@ get_sig_score <- function(mutsigs, true.sig, artifact.sig, eps=0.001) {
 }
 
 
+#' @export
 sig_homogeneity_test <- function(object, true.sig, muttype=c('snv', 'indel')) {
     muttype <- match.arg(muttype)
     true.muts <- get_high_quality_mutations(data(object), muttype=muttype)
@@ -219,6 +225,7 @@ sig_homogeneity_test <- function(object, true.sig, muttype=c('snv', 'indel')) {
 }
 
 
+#' @export
 sig_homogeneity_test_vs_sig <- function(true.muts, true.sig, n.samples=1e5, seed=10) {
     set.seed(seed)   # for reproducibility
     logp.cell <- dmultinom(true.muts, size=sum(true.muts), prob=true.sig, log=TRUE)

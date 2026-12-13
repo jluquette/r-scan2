@@ -1,5 +1,6 @@
 # Number of haploid basepairs (in billions) per genome. The default
 # value of 5.845001134 corresponds to AUTOSOMES as determined by GRCh37
+#' @export
 get_gbp_by_genome <- function(object) {
     if (object@genome.string == 'hs37d5') {
         # 93 contigs includes unplaced; see http://genomewiki.ucsc.edu/index.php/Hg19_Genome_size_statistics.
@@ -51,6 +52,7 @@ get_gbp_by_genome <- function(object) {
 # queried. However, new installations of SCAN2 will likely use newer
 # bioconductor packages, leading to mismatches between our distributed
 # Seqinfo objects and the BSgenome packages.
+#' @export
 genome_string_to_seqinfo_object <- function(genome=c('hs37d5', 'hg38', 'mm10'), update=FALSE) {
     genome <- match.arg(genome)
 
@@ -84,6 +86,7 @@ genome_string_to_seqinfo_object <- function(genome=c('hs37d5', 'hg38', 'mm10'), 
 # large amount of memory and, due to using the futures package (which forks the
 # main R process) for our parallelization, that memory usage is multiplied by
 # the number of parallel cores used.
+#' @export
 genome_string_to_bsgenome_object <- function(genome=c('hs37d5', 'hg38', 'mm10')) {
     genome <- match.arg(genome)
 
@@ -104,6 +107,7 @@ genome_string_to_bsgenome_object <- function(genome=c('hs37d5', 'hg38', 'mm10'))
 }
 
 
+#' @export
 genome_string_to_chroms <- function(genome,
     sqi=genome_string_to_seqinfo_object(genome),
     group=c('auto', 'sex', 'circular', 'all'))
@@ -126,6 +130,7 @@ genome_string_to_chroms <- function(genome,
 }
 
 
+#' @export
 haploid_chroms <- function(object) {
     haploid.chroms <- c()
     if (object@genome.string == 'hs37d5' | object@genome.string == 'hg38') {
@@ -140,12 +145,14 @@ haploid_chroms <- function(object) {
     return(haploid.chroms)
 }
 
+#' @export
 get_autosomes <- function(object) {
     autosome.names <- genome_string_to_chroms(object@genome.string, group='auto')
     autosome.names <- autosome.names[autosome.names %in% as.character(seqnames(object@analysis.regions))]
     autosome.names
 }
 
+#' @export
 get_sex_chroms <- function(object) {
     sex.chrom.names <- genome_string_to_chroms(object@genome.string, group='sex')
     sex.chrom.names <- sex.chrom.names[sex.chrom.names %in% as.character(seqnames(object@analysis.regions))]
@@ -160,6 +167,7 @@ get_sex_chroms <- function(object) {
 # They likely do not work well for highly non-contiguous sets like exomes.
 ######################################################################################
 
+#' @export
 genome_string_to_tiling <- function(genome=c('hs37d5', 'hg38', 'mm10'), tilewidth=10e6, group=c('auto', 'sex', 'circular', 'all')) {
     genome <- match.arg(genome)
     group <- match.arg(group)
@@ -174,11 +182,13 @@ genome_string_to_tiling <- function(genome=c('hs37d5', 'hg38', 'mm10'), tilewidt
 # Tile the analysis set with `tilewidth` windows.  The "analysis set" is `object@analysis.regions`
 # If you have a config.yaml file but no object, just build a dummy SCAN2 object with
 #   make_scan(config=config.yaml)
+#' @export
 analysis_set_tiling <- function(object, tilewidth=10e6, quiet=FALSE) {
     analysis_set_tiling_helper(regions=object@analysis.regions, tilewidth=tilewidth, quiet=quiet)
 }
 
 
+#' @export
 analysis_set_tiling_helper <- function(regions, tilewidth=10e6, quiet=FALSE) {
     # GenomicRanges::tile() does not preserve seqinfo() of the input GRanges.
     # Seems like unintended behavior.
@@ -221,6 +231,7 @@ analysis_set_tiling_helper <- function(regions, tilewidth=10e6, quiet=FALSE) {
 #      the analyzed area - for example, in AB estimation flanking regions
 #      of 10kb, 100kb or 1Mb are added to obtain heterozygous germline
 #      variants near the edges of each window.
+#' @export
 analysis_set_tiling_for_parallelization <- function(object, total.tiles=300, min.tile.width=1e5, n.cores=future::nbrOfWorkers(), quiet=FALSE)
 {
     analysis_set_tiling_for_parallelization_helper(regions=object@analysis.regions,
@@ -231,6 +242,7 @@ analysis_set_tiling_for_parallelization <- function(object, total.tiles=300, min
 }
 
 
+#' @export
 analysis_set_tiling_for_parallelization_helper <- function(regions, total.tiles=300, min.tile.width=1e5, n.cores=future::nbrOfWorkers(), quiet=FALSE)
 {
     total.bp <- sum(width(regions))

@@ -1,3 +1,4 @@
+#' @export
 setGeneric("name", function(x) standardGeneric("name"))
 setMethod("name", "SCAN2", function(x) {
     x@single.cell
@@ -17,6 +18,7 @@ setMethod("name", "list", function(x) {
 
 
 
+#' @export
 setGeneric("amp", function(x) standardGeneric("amp"))
 setMethod("amp", "SCAN2", function(x) {
     setNames(x@amplification, name(x))
@@ -36,6 +38,7 @@ setMethod("amp", "list", function(x) {
 
 
 
+#' @export
 setGeneric("bulk", function(x) standardGeneric("bulk"))
 setMethod("bulk", "SCAN2", function(x) {
     setNames(x@bulk, name(x))
@@ -55,6 +58,7 @@ setMethod("bulk", "list", function(x) {
 
 
 
+#' @export
 setGeneric("sex", function(x) standardGeneric("sex"))
 setMethod("sex", "SCAN2", function(x) {
     setNames(x@sex, name(x))
@@ -74,6 +78,7 @@ setMethod("sex", "list", function(x) {
 
 
 
+#' @export
 setGeneric("config", function(x) standardGeneric("config"))
 setMethod("config", "SCAN2", function(x) {
     x@config
@@ -93,6 +98,7 @@ setMethod("config", "list", function(x) {
 
 
 
+#' @export
 setGeneric("version", function(x) standardGeneric("version"))
 setMethod("version", "SCAN2", function(x) {
     list(package.version=x@package.version, pipeline.version=x@pipeline.version)
@@ -111,6 +117,7 @@ setMethod("version", "list", function(x) {
 })
 
 
+#' @export
 setGeneric("target_fdr", function(x) standardGeneric("target_fdr"))
 setMethod("target_fdr", "SCAN2", function(x) {
     x@call.mutations$target.fdr
@@ -129,6 +136,7 @@ setMethod("target_fdr", "list", function(x) {
 })
 
 
+#' @export
 setGeneric("dptab", function(x, include.sex.chroms=FALSE) standardGeneric("dptab"))
 setMethod("dptab", "SCAN2", function(x, include.sex.chroms=FALSE) {
     dptab <- x@depth.profile$dptab
@@ -145,6 +153,7 @@ setMethod("dptab", "summary.SCAN2", function(x, include.sex.chroms=FALSE) {
 })
 
 
+#' @export
 setGeneric("analyzable_basepairs", function(x, include.sex.chroms=FALSE) standardGeneric("analyzable_basepairs"))
 setMethod("analyzable_basepairs", "SCAN2", function(x, include.sex.chroms=FALSE) {
     helper_analyzable_basepairs(x, dptab=dptab(x, include.sex.chroms=include.sex.chroms), sfps=x@static.filter.params)
@@ -162,6 +171,7 @@ setMethod("analyzable_basepairs", "list", function(x) {
     do.call(rbind, lapply(setNames(x, name(x)), analyzable_basepairs))
 })
 
+#' @export
 helper_analyzable_basepairs <- function(x, dptab, sfps) {
     sfp <- sfps$snv
     if (sfp$min.sc.dp == 0)
@@ -183,6 +193,7 @@ helper_analyzable_basepairs <- function(x, dptab, sfps) {
 }
 
 
+#' @export
 setGeneric("abmodel_cov", function(x, type=c('fit', 'neighbor', 'neighbor.corrected', 'all')) standardGeneric("abmodel_cov"))
 setMethod("abmodel_cov", "SCAN2", function(x, type=c('fit', 'neighbor', 'neighbor.corrected', 'all')) {
     helper_abmodel_cov(
@@ -219,6 +230,7 @@ setMethod("abmodel_cov", "list", function(x, type=c('fit', 'neighbor', 'neighbor
 })
 
 
+#' @export
 helper_abmodel_cov <- function(ab.params, approx, single.cell, at=10^seq(1,5,length.out=20), type=c('fit', 'neighbor', 'neighbor.corrected', 'all'), sex.chroms=c()) {
     type <- match.arg(type)
     ret <- data.frame(dist=at)
@@ -244,6 +256,7 @@ helper_abmodel_cov <- function(ab.params, approx, single.cell, at=10^seq(1,5,len
 
 # Return AB model parameter fits
 # IMPORTANT: when type=mean, sex chromosomes are excluded
+#' @export
 setGeneric("ab_fits", function(x, type=c('chromosome', 'mean'), keep.cols=FALSE) standardGeneric("ab_fits"))
 setMethod("ab_fits", "SCAN2", function(x, type=c('chromosome', 'mean'), keep.cols=FALSE) {
     helper_ab_fits(ab.params=x@ab.fits, single.cell=name(x),
@@ -266,6 +279,7 @@ setMethod("ab_fits", "list", function(x, type=c('chromosome', 'mean'), keep.cols
     ret
 })
 
+#' @export
 helper_ab_fits <- function(ab.params, single.cell, type=c('chromosome', 'mean'), sex.chroms=c(), keep.cols=FALSE) {
     type <- match.arg(type)
     if (type == 'mean') {
@@ -296,6 +310,7 @@ helper_ab_fits <- function(ab.params, single.cell, type=c('chromosome', 'mean'),
 #       to disable this for internal purposes where adding the extra column to
 #       the entire table is very slow, but adding it later is fast due to post-
 #       data() filtering (e.g., in passing())
+#' @export
 setGeneric("data", function(object, type=c('filtered', 'shared'), add.sample.column=TRUE) standardGeneric("data"))
 setMethod("data", "SCAN2", function(object, type=c('filtered', 'shared'), add.sample.column=TRUE) {
     helper_data(object@gatk, single.cell=name(object), type=type, add.sample.column=add.sample.column)
@@ -320,6 +335,7 @@ setMethod("data", "summary.SCAN2", function(object, type=c('filtered', 'shared')
     ret
 })
 
+#' @export
 helper_data <- function(tab, single.cell, type=c('filtered', 'shared'), add.sample.column=TRUE) {
     type <- match.arg(type)
     if (type == 'filtered') {
@@ -336,6 +352,7 @@ helper_data <- function(tab, single.cell, type=c('filtered', 'shared'), add.samp
 # Return SCAN2 somatic mutation calls.  The default is to return VAF-based calls
 # (i.e., "first-pass" calls).  passtype=rescued returns ONLY rescued calls and
 # passtype=any returns both.  See the convenience wrappers rescued() and all_calls()
+#' @export
 setGeneric("passing", function(x, muttype=c('both', 'snv', 'indel'), passtype=c('vafbased', 'rescued', 'any'), combine.mnv=FALSE) standardGeneric("passing"))
 setMethod("passing", "SCAN2", function(x, muttype=c('both', 'snv', 'indel'), passtype=c('vafbased', 'rescued', 'any'), combine.mnv=FALSE) {
     mt <- match.arg(muttype)
@@ -398,6 +415,7 @@ setMethod("passing", "summary.SCAN2", function(x, muttype=c('both', 'snv', 'inde
 })
 
 
+#' @export
 helper_combine_mnv <- function(tab) {
     # retain whatever chromosome sort order `tab` had
     chr.order <- tab[!duplicated(chr), chr]
@@ -430,6 +448,7 @@ setMethod("passing", "list", function(x, muttype=c('both', 'snv', 'indel'), pass
 })
 
 # Return mutsig-rescued calls. Just an alias for passing(., passtype=rescued)
+#' @export
 setGeneric("rescued", function(x, muttype=c('both', 'snv', 'indel')) standardGeneric("rescued"))
 setMethod("rescued", "SCAN2", function(x, muttype=c('both', 'snv', 'indel'))
     passing(x, muttype=muttype, passtype='rescued')
@@ -443,6 +462,7 @@ setMethod("rescued", "list", function(x, muttype=c('both', 'snv', 'indel'))
 
 # Return CANDIDATES for mutsig rescued calls.  The actual calls are included;
 # remove them by rescue=F.
+#' @export
 setGeneric("rescue_candidates", function(x, muttype=c('both', 'snv', 'indel')) standardGeneric("rescue_candidates"))
 setMethod("rescue_candidates", "SCAN2", function(x, muttype=c('both', 'snv', 'indel')) {
     ret <- helper_rescue_candidates(data(x, add.sample.column=FALSE), muttype=muttype)
@@ -471,6 +491,7 @@ setMethod("rescue_candidates", "list", function(x, muttype=c('both', 'snv', 'ind
         tab
     }))
 })
+#' @export
 helper_rescue_candidates <- function(tab, muttype=c('both', 'snv', 'indel')) {
     muttype <- match.arg(muttype)
     if (muttype == 'both')
@@ -482,6 +503,7 @@ helper_rescue_candidates <- function(tab, muttype=c('both', 'snv', 'indel')) {
 
 
 # Return any call (either VAF-based or mutsig-rescued). Just an alias for passing(., passtype=any)
+#' @export
 setGeneric("all_calls", function(x, muttype=c('both', 'snv', 'indel')) standardGeneric("all_calls"))
 setMethod("all_calls", "SCAN2", function(x, muttype=c('both', 'snv', 'indel'))
     passing(x, muttype=muttype, passtype='any')
@@ -512,6 +534,7 @@ setMethod("all_calls", "list", function(x, muttype=c('both', 'snv', 'indel'))
 #   - chr, pos, refnt, altnt, muttype, mutsig, (single cell) af, dp
 #   - n.way - the number of cell sharing the mutation
 #   - samples - a "&"-separated list of sample names sharing the mutation
+#' @export
 setGeneric("shared", function(x, muttype=c('both', 'snv', 'indel'), method=c('calls', 'classifier')) standardGeneric("shared"))
 setMethod("shared", 'list', function(x, muttype=c('both', 'snv', 'indel'), method=c('calls', 'classifier')) {
     muttype <- match.arg(muttype)
@@ -556,6 +579,7 @@ setMethod("shared", 'list', function(x, muttype=c('both', 'snv', 'indel'), metho
 
 
 # Return all training heterozygous SNPs.
+#' @export
 setGeneric("training", function(object, muttype=c('both', 'snv', 'indel')) standardGeneric("training"))
 setMethod("training", "SCAN2", function(object, muttype=c('both', 'snv', 'indel')) {
     helper_training(data=data(object), muttype=muttype, single.cell=name(object))
@@ -565,6 +589,7 @@ setMethod("training", "summary.SCAN2", function(object, muttype=c('both', 'snv',
     helper_training(data=data(object), muttype=muttype, single.cell=name(object))
 })
 
+#' @export
 helper_training <- function(data, single.cell, muttype=c('both', 'snv', 'indel')) {
     mt <- match.arg(muttype)
 
@@ -577,6 +602,7 @@ helper_training <- function(data, single.cell, muttype=c('both', 'snv', 'indel')
 
 
 # Return the raw data table with all metrics used to call mutations.
+#' @export
 setGeneric("mutsig", function(x, sigtype=c('sbs96', 'id83'), eps=0, fraction=FALSE) standardGeneric("mutsig"))
 setMethod("mutsig", "SCAN2", function(x, sigtype=c('sbs96', 'id83'), eps=0, fraction=FALSE) {
     helper_mutsig(passing(x, muttype='both'), single.cell=name(x), sigtype=sigtype, eps=eps, fraction=fraction)
@@ -595,6 +621,7 @@ setMethod("mutsig", "list", function(x, sigtype=c('sbs96', 'id83'), eps=0, fract
     do.call(cbind, lapply(x, mutsig, sigtype=sigtype, eps=eps, fraction=fraction))
 })
 
+#' @export
 helper_mutsig <- function(passtab, single.cell, sigtype=c('sbs96', 'id83'), eps=0, fraction=FALSE) {
     sigtype <- match.arg(sigtype)
     if (sigtype == 'sbs96') {
@@ -616,6 +643,7 @@ helper_mutsig <- function(passtab, single.cell, sigtype=c('sbs96', 'id83'), eps=
 # evenness of amplification. Indels, which are more difficult to align than SNVs,
 # are known to be affected by reference bias so would likely skew or widen the
 # distribution.
+#' @export
 setGeneric("ab_distn", function(x, type=c('af', 'ab')) standardGeneric("ab_distn"))
 setMethod("ab_distn", "SCAN2", function(x, type=c('af', 'ab')) {
     ab <- summarize_ab_distn(x)
@@ -626,6 +654,7 @@ setMethod("ab_distn", "summary.SCAN2", function(x, type=c('af', 'ab')) {
     helper_ab_distn(ab=x@ab.distn, type=type, single.cell=name(x))
 })
 
+#' @export
 helper_ab_distn <- function(ab, single.cell, type=c('af', 'ab')) {
     type <- match.arg(type)
     ab <- ab$training.sites[[ifelse(type == 'ab', 'gp.mu', 'af')]]
@@ -652,6 +681,7 @@ setMethod("ab_distn", "list", function(x, type=c('af', 'ab')) {
 
 
 
+#' @export
 setGeneric("dp_distn", function(x) standardGeneric("dp_distn"))
 setMethod("dp_distn", "SCAN2", function(x) {
     helper_dp_distn(dp=rowSums(x@depth.profile$dptab), single.cell=name(x))
@@ -661,6 +691,7 @@ setMethod("dp_distn", "summary.SCAN2", function(x) {
     helper_dp_distn(dp=rowSums(decompress_dt(x@depth.profile$dptab)),single.cell=name(x))
 })
 
+#' @export
 helper_dp_distn <- function(dp, single.cell) {
     ret <- cbind(0:(length(dp)-1), dp)
     colnames(ret) <- c('dp', single.cell)
@@ -681,6 +712,7 @@ setMethod("dp_distn", "list", function(x) {
 
 
 
+#' @export
 setGeneric("mapd", function(x, type=c('curve', 'canonical')) standardGeneric("mapd"))
 setMethod("mapd", "SCAN2", function(x, type=c('curve', 'canonical')) {
     type <- match.arg(type)
@@ -721,6 +753,7 @@ setMethod("mapd", "list", function(x, type=c('curve', 'canonical')) {
 
 
 
+#' @export
 setGeneric("gc_bias", function(x) standardGeneric("gc_bias"))
 setMethod("gc_bias", "SCAN2", function(x) {
     bc <- summarize_binned_counts(x)$sc
@@ -733,6 +766,7 @@ setMethod("gc_bias", "summary.SCAN2", function(x) {
 
 # This function just inverts whatever gc_correct() did to derive
 # ratio.gcnorm from ratio.
+#' @export
 helper_gc_bias <- function(bc, single.cell) {
     # all values of 'fit' for the same 'gc' should be identical
     ret <- bc[, .(GC, fit=log2(ratio)-log2(ratio.gcnorm))]
@@ -762,6 +796,7 @@ setMethod("gc_bias", "list", function(x) {
 
 
 
+#' @export
 setGeneric("binned_counts", function(x, type=c('cnv', 'ratio.gcnorm', 'ratio', 'count'), along=c('pos', 'gc')) standardGeneric("binned_counts"))
 setMethod("binned_counts", "SCAN2", function(x, type=c('cnv', 'ratio.gcnorm', 'ratio', 'count'), along=c('pos', 'gc')) {
     helper_binned_counts(tab=summarize_binned_counts(x)$sc, type=type, along=along, single.cell=name(x))
@@ -771,6 +806,7 @@ setMethod("binned_counts", "summary.SCAN2", function(x, type=c('cnv', 'ratio.gcn
     helper_binned_counts(tab=x@binned.counts$sc, type=type, along=along, single.cell=name(x))
 })
 
+#' @export
 helper_binned_counts <- function(tab, single.cell, type=c('cnv', 'ratio.gcnorm', 'ratio', 'count'), along=c('pos', 'gc')) {
     along <- match.arg(along)
     type <- match.arg(type)
@@ -808,6 +844,7 @@ setMethod("binned_counts", "list", function(x, type=c('cnv', 'ratio.gcnorm', 'ra
 
 
 # just an accessor function, nothing computed here. see mutburden.R
+#' @export
 setGeneric("mutburden", function(x, muttype=c('both', 'snv', 'indel'))
     standardGeneric("mutburden"))
 setMethod("mutburden", "SCAN2", function(x, muttype=c('both', 'snv', 'indel')) {
@@ -850,6 +887,7 @@ setMethod("mutburden", "list", function(x, muttype=c('both', 'snv', 'indel')) {
     ret
 })
 
+#' @export
 helper_mutburden <- function(tab.one.row, suppress, muttype) {
     ret <- tab.one.row$burden
 
@@ -879,6 +917,7 @@ helper_mutburden <- function(tab.one.row, suppress, muttype) {
 #       * For MNVs of length > 2, rather than inspect read diffs between all
 #         pairs (e.g., base 1 vs. base 2, base 1 vs. base 3, base 2 vs. base 3,
 #         etc.), use the maximum difference.
+#' @export
 setGeneric("mnv", function(x, max.read.diff=2) standardGeneric("mnv"))
 setMethod("mnv", "SCAN2", function(x, max.read.diff=2) {
     helper_mnv(passing(x, muttype='snv', combine.mnv=FALSE))
@@ -906,6 +945,7 @@ setMethod("mnv", "list", function(x, max.read.diff=2) {
 #   sample individually, so compute_nearest(by.sample=TRUE) is fine. But if a user
 #   calls helper_mnv() on their own list of mutations, the list could already be
 #   multi-sample. Automate this by detecting a column named 'sample'.
+#' @export
 helper_mnv <- function(tab, max.read.diff=2, return.rowids=FALSE, nearest.by.sample='sample' %in% colnames(tab)) {
     # Is the distance to the nearest called SNV exactly 1? abs(diff(.)) addresses chromosome boundaries.
     #ret <- copy(tab)[, c('rowid', 'mnv') := list(1:.N, pmin(c(Inf,abs(diff(pos))), c(abs(diff(pos)),Inf))==1)]
@@ -973,6 +1013,7 @@ helper_mnv <- function(tab, max.read.diff=2, return.rowids=FALSE, nearest.by.sam
 
 # this might not fit in "accessors.R" since it isn't really about accessing data
 # but rather computing summarizations
+#' @export
 setGeneric("callstats", function(x, pdata=passing(x)) standardGeneric("callstats"))
 setMethod("callstats", "SCAN2", function(x, pdata=passing(x)) {
     stop('not implemented for full SCAN2 objects, please use a summary object instead')
@@ -991,6 +1032,7 @@ setMethod("callstats", "list", function(x, pdata=passing(x)) {
     rbindlist(lapply(x, function(s) helper_callstats(x=s, pdata=pdata)))
 })
 
+#' @export
 helper_callstats <- function(x, pdata=passing(x),
     # These false positive rates were derived in Luquette et al, Nat Genet 2022
     # from synthetic data with known spike-in somatic mutations at various rates.

@@ -8,6 +8,7 @@
 #
 # IMPORTANT!! Assumes male X, Y are haploid and female X is diploid.
 # One day, this could be better handled by copy number prediction.
+#' @export
 setGeneric("compute_mutburden", function(object, gbp.per.genome=get_gbp_by_genome(object), quiet=FALSE)
         standardGeneric("compute_mutburden"))
 setMethod("compute_mutburden", "SCAN2", function(object, gbp.per.genome=get_gbp_by_genome(object), quiet=FALSE) {
@@ -99,6 +100,7 @@ setMethod("compute_mutburden", "SCAN2", function(object, gbp.per.genome=get_gbp_
 # and somatic mutations are equally affected by the min depth reqs. So if
 # parts of the middle 50% are excluded by min depth reqs, this will be
 # reflected in the sensitivity estimates.
+#' @export
 compute_mutburden_helper <- function(germline, somatic, sfp, dptab, copy.number, haploid.gbp) {
     reason <- ''
 

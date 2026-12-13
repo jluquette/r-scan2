@@ -32,6 +32,7 @@ setMethod("show", "SCAN2", function(object) {
     show_spatial_sensitivity(object)
 })
 
+#' @export
 setGeneric("show_gatk", function(object) standardGeneric("show_gatk"))
 setMethod("show_gatk", "SCAN2", function(object) {
     cat("#   GATK:")
@@ -43,6 +44,7 @@ setMethod("show_gatk", "SCAN2", function(object) {
 })
 
 
+#' @export
 setGeneric("show_abmodel_training_sites", function(object) standardGeneric("show_abmodel_training_sites"))
 setMethod("show_abmodel_training_sites", "SCAN2", function(object) {
     cat("#   AB model training hSNPs:")
@@ -73,6 +75,7 @@ setMethod("show_abmodel_training_sites", "SCAN2", function(object) {
 })
     
 
+#' @export
 setGeneric("show_abmodel_params", function(object) standardGeneric("show_abmodel_params"))
 setMethod("show_abmodel_params", "SCAN2", function(object) {
     cat("#   AB model parameters:")
@@ -88,6 +91,7 @@ setMethod("show_abmodel_params", "SCAN2", function(object) {
 })
 
 
+#' @export
 setGeneric("show_abmodel_ab_distn", function(object) standardGeneric("show_abmodel_ab_distn"))
 setMethod("show_abmodel_ab_distn", "SCAN2", function(object) {
     cat("#   Allele balance:")
@@ -113,6 +117,7 @@ setMethod("show_abmodel_ab_distn", "SCAN2", function(object) {
 })
 
 
+#' @export
 setGeneric("show_abmodel", function(object) standardGeneric("show_abmodel"))
 setMethod("show_abmodel", "SCAN2", function(object) {
     show_abmodel_training_sites(object)
@@ -121,6 +126,7 @@ setMethod("show_abmodel", "SCAN2", function(object) {
 })
 
     
+#' @export
 setGeneric("show_mut_models", function(object) standardGeneric("show_mut_models"))
 setMethod("show_mut_models", "SCAN2", function(object) {
     cat("#   Mutation models:")
@@ -132,6 +138,7 @@ setMethod("show_mut_models", "SCAN2", function(object) {
 })
 
 
+#' @export
 setGeneric("show_cigar_data", function(object) standardGeneric("show_cigar_data"))
 setMethod("show_cigar_data", "SCAN2", function(object) {
     cat("#   CIGAR data:")
@@ -144,6 +151,7 @@ setMethod("show_cigar_data", "SCAN2", function(object) {
 })
 
 
+#' @export
 setGeneric("show_static_filters", function(object) standardGeneric("show_static_filters"))
 setMethod("show_static_filters", "SCAN2", function(object) {
     cat("#   Static filters: ")
@@ -163,6 +171,7 @@ setMethod("show_static_filters", "SCAN2", function(object) {
 })
 
 
+#' @export
 setGeneric("show_fdr_prior", function(object) standardGeneric("show_fdr_prior"))
 setMethod("show_fdr_prior", "SCAN2", function(object) {
     cat("#   FDR prior data: ")
@@ -183,6 +192,7 @@ setMethod("show_fdr_prior", "SCAN2", function(object) {
 })
 
 
+#' @export
 setGeneric("show_depth_profile", function(object) standardGeneric("show_depth_profile"))
 setMethod("show_depth_profile", "SCAN2", function(object) {
     cat("#   Depth profile: ")
@@ -207,6 +217,7 @@ setMethod("show_depth_profile", "SCAN2", function(object) {
 })
 
 
+#' @export
 setGeneric("show_call_mutations", function(object) standardGeneric("show_call_mutations"))
 setMethod("show_call_mutations", "SCAN2", function(object) {
     cat("#   Somatic mutation calls: ")
@@ -230,6 +241,7 @@ setMethod("show_call_mutations", "SCAN2", function(object) {
 })
 
 
+#' @export
 show_one_mutburden <- function(object, mt, chrtype, mb) {
     cat(sprintf("#       %6s %5s: %6d calls,   %0.1f%% sens,   %0.3f callable Gbp,   %0.1f muts/haploid Gbp,   %0.1f muts per genome%s%s%s\n",
         mt, substr(chrtype, 1, 5),
@@ -241,6 +253,7 @@ show_one_mutburden <- function(object, mt, chrtype, mb) {
     ))
 }
 
+#' @export
 setGeneric("show_mutburden", function(object) standardGeneric("show_mutburden"))
 setMethod("show_mutburden", "SCAN2", function(object) {
     cat("#   Somatic mutation burden: ")
@@ -264,6 +277,7 @@ setMethod("show_mutburden", "SCAN2", function(object) {
 })
 
 
+#' @export
 setGeneric("show_mutsig_rescue", function(object) standardGeneric("show_mutsig_rescue"))
 setMethod("show_mutsig_rescue", "SCAN2", function(object) {
     cat("#   Mutation rescue by signature: ")
@@ -284,6 +298,7 @@ setMethod("show_mutsig_rescue", "SCAN2", function(object) {
 
 
 
+#' @export
 setGeneric("show_spatial_sensitivity", function(object) standardGeneric("show_spatial_sensitivity"))
 setMethod("show_spatial_sensitivity", "SCAN2", function(object) {
     cat("#   Spatial sensitivity: ")

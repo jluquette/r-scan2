@@ -5,6 +5,7 @@ setClassUnion('null.or.list', c('NULL', 'list'))
 setClassUnion('null.or.dt', c('NULL', 'data.table'))
 setClassUnion('null.or.raw.or.dt', c('NULL', 'raw', 'data.table'))
 
+#' @export
 setClass("summary.SCAN2", slots=c(
     package.version='null.or.character',
     pipeline.version='null.or.character',
@@ -36,6 +37,7 @@ setClass("summary.SCAN2", slots=c(
     mutsig.rescue='null.or.list'
 ))
 
+#' @export
 setGeneric("summary", function(object) standardGeneric("summary"))
 setMethod("summary", "SCAN2", function(object) {
     make_summary_scan2(object)
@@ -60,6 +62,7 @@ setMethod("summary", "SCAN2", function(object) {
 #                   The primary use of this option is to summarize a SCAN2
 #                   analysis object already saved to disk, so that overwriting it
 #                   (in memory) does not lose any information.
+#' @export
 make_summary_scan2 <- function(object, preserve.object=TRUE, quiet=FALSE) {
     # Unfortunate - if object is loaded from disk, these data.tables cannot
     # have new columns added to them, which is necessary for summarization.
@@ -120,6 +123,7 @@ setMethod("show", "summary.SCAN2", function(object) {
 # compressed with qs, which was archived on CRAN and cannot be read by qs2.
 # Those are still read when qs is installed; otherwise the summary must be
 # re-created from the full SCAN2 object.
+#' @export
 compress_dt <- function(x) {
     if (is.raw(x))
         return(x)
@@ -134,6 +138,7 @@ is_qs_legacy <- function(x)
 # Separate function so tests can simulate qs being absent.
 has_qs <- function() requireNamespace('qs', quietly=TRUE)
 
+#' @export
 decompress_dt <- function(x) {
     if (is.data.table(x))
         return(x)
@@ -158,6 +163,7 @@ decompress_dt <- function(x) {
 #      and return those that contain only a single object of class=summary.SCAN2.
 #      if there are large, non-summary.SCAN2 objects in the directory loading
 #      could be seriously delayed.
+#' @export
 load_summary <- function(paths, quiet=FALSE) {
     if (missing(paths)) {
         paths <- list.files(path='.', pattern='.rda$')
@@ -203,18 +209,21 @@ load_summary <- function(paths, quiet=FALSE) {
 #     > uqr <- unquantize_raw1(z)
 #     > object.size(uqr)/1e6
 #     24.8 bytes
+#' @export
 quantize_raw1 <- function(x, a=min(x, na.rm=TRUE), b=max(x, na.rm=TRUE)) {
     ret <- as.raw(ifelse(is.na(x), 255L, as.integer(254*(x-a)/(b-a))))
     attr(ret, 'a') <- a
     attr(ret, 'b') <- b
     ret
 }
+#' @export
 unquantize_raw1 <- function(x, a=attr(x, 'a'), b=attr(x, 'b'))
     ifelse(x == 255L, NA, as.integer(x)/254 * (b-a) + a)
 
 
 # quantize x using 2 bytes. NOTE: the returned value is twice as long as x,
 # so be careful when storing it alongside other values (e.g., in a data.table).
+#' @export
 quantize_raw2 <- function(x, a=min(x, na.rm=TRUE), b=max(x, na.rm=TRUE)) {
     # map x -> i is in [0, 10,000] or 65,535 if x=NA
     i <- ifelse(is.na(x), 65535L, as.integer(65534*(x-a)/(b-a)))
@@ -231,6 +240,7 @@ quantize_raw2 <- function(x, a=min(x, na.rm=TRUE), b=max(x, na.rm=TRUE)) {
 # this is really slow. the matrix version is only slightly slower than
 # the current version.  however, still orders of magnitude faster than
 # loading a full object.
+#' @export
 unquantize_raw2 <- function(x, a=attr(x, 'a'), b=attr(x, 'b')) {
     #ret <- colSums(matrix(as.integer(x), nrow=2)*c(1,256))/10000
     ret <- readBin(x, size=2, n=length(x)/2, what='integer', signed=FALSE)
@@ -244,6 +254,7 @@ unquantize_raw2 <- function(x, a=attr(x, 'a'), b=attr(x, 'b')) {
 # size >10-fold.
 #
 # q - the quantize.rawN lossy compression function for compressing sens numerics.
+#' @export
 compress_spatial_sens <- function(tab, q=quantize_raw2) {
     # run length encoding essentially removes this column
     list(chrom.rle=rle(tab$chr),          
@@ -263,6 +274,7 @@ compress_spatial_sens <- function(tab, q=quantize_raw2) {
 }
 
 # inverse of above function
+#' @export
 decompress_spatial_sens <- function(comptab, unq=unquantize_raw2) {
     dt1 <- decompress_dt(comptab$dt1)
     dt2 <- decompress_dt(comptab$dt2)
@@ -276,6 +288,7 @@ decompress_spatial_sens <- function(comptab, unq=unquantize_raw2) {
 }
 
 
+#' @export
 compress_spatial_training <- function(tab) {
     list(chrom.rle=rle(tab$chr),
         # we could bitpack muttype and pass, but the vast majority of memory
@@ -283,6 +296,7 @@ compress_spatial_training <- function(tab) {
         dt1=compress_dt(tab[,.(pos, refnt, altnt, muttype, af=quantize_raw1(af), dp, training.pass)])
     )
 }
+#' @export
 decompress_spatial_training <- function(comptab) {
     dt1 <- decompress_dt(comptab$dt1)
     dt1[, af := unquantize_raw1(af)]
@@ -298,6 +312,7 @@ decompress_spatial_training <- function(comptab) {
 # n.digits=3 and reproduces the distns almost exactly).
 #
 # N.B. two-dimensional reductions can also be made by passing x with two columns.
+#' @export
 approxify <- function(x, n.digits=3) {
     table(round(x, n.digits))
 }
@@ -305,10 +320,12 @@ approxify <- function(x, n.digits=3) {
 # undo the above approxify() function. allows, e.g., quantile(), density(),
 # ecdf(), etc. that are nearly identical to the full dataset if `n.digits`
 # was chosen well.
+#' @export
 unapproxify <- function(a) rep(as.numeric(names(a)), a)
 
 
 # smooth an approxify()ed 'atab'.  map.fn() allows he 
+#' @export
 approxify_to_density <- function(atab, from, to, map.fn=identity, ...) {
     # approxify produces a table: names(atab) are the values and ret are the freqs
     freqs <- atab
@@ -328,6 +345,7 @@ approxify_to_density <- function(atab, from, to, map.fn=identity, ...) {
 #
 # This table must not use any *single cell specific* information when choosing
 # the retained rows so that all cells can be compared against each other.
+#' @export
 filter_gatk_potentially_shared <- function(object, quiet=FALSE) {
     if (!quiet) cat("Retaining shared somatic candidates with minimal covariate data..\n")
     ret <- object@gatk[(somatic.candidate==T | bulk.binom.prob <= 1e-6 & bulk.af < 0.25) & (muttype=='snv'|csf.test) & tcells > 1,
@@ -343,6 +361,7 @@ filter_gatk_potentially_shared <- function(object, quiet=FALSE) {
 #       - this is performed on sites that only fail lysis.fdr <= cutoff test
 #
 # Retain the order of the original @gatk table.
+#' @export
 filter_gatk_and_nearby_hets <- function(object, flank=2500, quiet=FALSE) {
     if (!quiet) cat("Retaining candidate sites passing static filters and nearby germline hets...\n")
     # new: try to retain mosaic sites. it is important to continue to retain all sites
@@ -366,6 +385,7 @@ filter_gatk_and_nearby_hets <- function(object, flank=2500, quiet=FALSE) {
     compress_dt(ret)
 }
 
+#' @export
 summarize_gatk <- function(object, quiet=FALSE) {
     ret <- list(gatk.info=NULL, gatk.calls=NULL, filtered.gatk=NULL, shared.gatk=NULL)
     if (!quiet) cat("Summarizing raw GATK read count table...\n")
@@ -380,6 +400,7 @@ summarize_gatk <- function(object, quiet=FALSE) {
     ret
 }
 
+#' @export
 summarize_training_data <- function(object, quiet=FALSE) {
     if (!quiet) cat("Summarizing germline training sites...\n")
     ret <- list(n.sites=c(hsnps=NULL, hindels=NULL),
@@ -413,6 +434,7 @@ summarize_training_data <- function(object, quiet=FALSE) {
     ret
 }
 
+#' @export
 summarize_ab_fits <- function(object, quiet=FALSE) {
     if (!quiet) cat("Summarizing AB model parameter fits...\n")
     ret <- list(
@@ -429,6 +451,7 @@ summarize_ab_fits <- function(object, quiet=FALSE) {
     ret
 }
 
+#' @export
 summarize_ab_distn <- function(object, quiet=FALSE) {
     if (!quiet) cat("Summarizing AB distribution...\n")
     ret <- list(
@@ -453,6 +476,7 @@ summarize_ab_distn <- function(object, quiet=FALSE) {
     ret
 }
 
+#' @export
 summarize_mut_models <- function(object, quiet=FALSE) {
     if (!quiet) cat("Summarizing mutation models...\n")
     ret <- list(
@@ -472,6 +496,7 @@ summarize_mut_models <- function(object, quiet=FALSE) {
     ret
 }
 
+#' @export
 summarize_static_filters <- function(object, quiet=FALSE) {
     if (!quiet) cat("Summarizing static filters...\n")
     ret <- list(params=NULL)
@@ -483,6 +508,7 @@ summarize_static_filters <- function(object, quiet=FALSE) {
     ret
 }
 
+#' @export
 summarize_cigar_data <- function(object, quiet=FALSE) {
     if (!quiet) cat("Summarizing CIGAR data...\n")
     ret <- list(snv=NULL, indel=NULL)
@@ -493,6 +519,7 @@ summarize_cigar_data <- function(object, quiet=FALSE) {
     ret
 }
 
+#' @export
 summarize_fdr_prior_data <- function(object, quiet=FALSE) {
     if (!quiet) cat("Summarizing FDR prior data...\n")
     ret <- list(snv=NULL, indel=NULL, mode=NULL)
@@ -510,6 +537,7 @@ summarize_fdr_prior_data <- function(object, quiet=FALSE) {
 # to the *number* of variable width bins across the genome, no the number
 # of alignable basepairs per bin.  It just happens to turn out that the
 # two were roughly equivalent.
+#' @export
 summarize_mapd <- function(object, quiet=FALSE) {
     if (!quiet) cat("Summarizing MAPDs...\n")
     ret <- list(canonical.mapd=NULL, mapds=NULL)
@@ -523,6 +551,7 @@ summarize_mapd <- function(object, quiet=FALSE) {
     ret
 }
 
+#' @export
 summarize_binned_counts <- function(object, quiet=FALSE) {
     if (!quiet) cat("Summarizing binned counts...\n")
     ret <- list(sc=NULL, bulk=NULL)
@@ -538,6 +567,7 @@ summarize_binned_counts <- function(object, quiet=FALSE) {
     ret
 }
 
+#' @export
 summarize_depth_profile <- function(object, quiet=FALSE) {
     if (!quiet) cat("Summarizing per-basepair depth profile...\n")
     ret <- list(dptab=NULL, dptabs.sex=NULL, clamp.dp=NULL)
@@ -550,6 +580,7 @@ summarize_depth_profile <- function(object, quiet=FALSE) {
     ret
 }
 
+#' @export
 summarize_mutsig_rescue <- function(object, quiet=FALSE) {
     if (!quiet) cat("Summarizing mutation signature-based rescue..\n")
     # Just return the whole thing, even if NULL
@@ -603,6 +634,7 @@ summarize_mutsig_rescue <- function(object, quiet=FALSE) {
 #      params.to.test. This is because target.fdr does not change the somatic candidate
 #      set like the other parameters, which means that the FDR heuristics need not be
 #      recalculated when changing target.fdr.
+#' @export
 summarize_call_mutations_and_mutburden <- function(object,
     params.to.test=list(
         # important: must include both SNV and indel cutoffs here or else there won't be a summary
@@ -672,6 +704,7 @@ summarize_call_mutations_and_mutburden <- function(object,
     ret
 }
 
+#' @export
 summarize_spatial_sensitivity <- function(object, quiet=FALSE) {
     if (!quiet) cat("Summarizing spatial sensitivity...\n")
     ret <- list(tilewidth=NULL, neighborhood.tiles=NULL)

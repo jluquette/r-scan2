@@ -1,3 +1,4 @@
+#' @export
 read_binned_counts <- function(bin.path, gc.path) {
     binned.counts <- read_tabix_data(path=bin.path,
         colClasses=list(character='chr', integer=c('start', 'end', 'count')))
@@ -15,6 +16,7 @@ read_binned_counts <- function(bin.path, gc.path) {
 # sum of squares minimization.
 #
 # If n.bins > 1, also collapse bins 
+#' @export
 process_binned_counts <- function(object, n.bins=100) {
     primary.chroms <- c(genome_string_to_chroms(object@genome.string, group='auto'),
                         genome_string_to_chroms(object@genome.string, group='sex'))
@@ -29,6 +31,7 @@ process_binned_counts <- function(object, n.bins=100) {
 
 
 # Group bins into non-overlapping sets of `n.bins` each and sum them.
+#' @export
 collapse_binned_counts <- function(binned.counts, n.bins) {
     # Get original chromosome order
     chrs.in.order <- binned.counts[!duplicated(chr)]$chr
@@ -57,6 +60,7 @@ collapse_binned_counts <- function(binned.counts, n.bins) {
 # 
 # N.B. GC correction is often performed on log-ratios, so we also
 # use a log transform before calculating the residuals.
+#' @export
 gc_correct <- function(binned.counts) {
     # add a pseudocount to allow log() transforms
     binned.counts[, ratio := (count+1) / median(count+1)]
@@ -100,6 +104,7 @@ gc_correct <- function(binned.counts) {
 # computation.  However, as argued above, `cn1` has no effect on MAPD, so we
 # need not calculate cn1 for MAPD, which allows easy calculation of MAPD at many
 # different bin sizes.
+#' @export
 compute_mapd <- function(ratios) {
     median(abs(diff(log2(ratios))))
 }
@@ -109,6 +114,7 @@ compute_mapd <- function(ratios) {
 # Rather than let the user specify bins, make binsizes a sequence of powers
 # so that each binning step can be fed into the next step to greatly reduce
 # runtime.
+#' @export
 compute_mapds <- function(binned.counts, starting.width=1000, nbins.cum=2, nbins.max=1024) {
     mapd1 <- compute_mapd(gc_correct(binned.counts)$ratio.gcnorm)
     ret.df <- data.frame(binsize=starting.width, mapd=mapd1)
@@ -142,6 +148,7 @@ compute_mapds <- function(binned.counts, starting.width=1000, nbins.cum=2, nbins
 #            scripts. However, read the note on compute_mapd() as to why segmentation
 #            does not affect MAPD values.
 #   garvin - Garvin et al 2015 Nat Meth (Ginkgo)
+#' @export
 segment_cbs <- function(binned.counts, genome.string, method=c('baslan', 'baslan_mod', 'garvin')) {
     method <- match.arg(method)
     if (method == 'baslan') {
@@ -200,6 +207,7 @@ segment_cbs <- function(binned.counts, genome.string, method=c('baslan', 'baslan
 
 
 # mimic how ginkgo would run on a single cell with no reference.
+#' @export
 mimic_ginkgo <- function(segmented.binned.counts, total.ploidies=seq(1.5,6,by=0.05)) {
     # Ginkgo: per-segment ratio is the median GC-corrected value for each segment. After
     # all medians are calculated, divide by the mean of those medians so that the mean

@@ -17,10 +17,11 @@
 # stats::start. Importing them also lets the code run where only the namespace
 # is loaded, such as plan(multisession) workers.
 #
-# Exports stay exportPattern(".") until the explicit export list is written.
+# Exports are declared with @export next to each function, S4 generic and
+# class. The show() methods for SCAN2 and summary.SCAN2 are exported here.
 
 #' @useDynLib scan2
-#' @rawNamespace exportPattern(".")
+#' @exportMethod show
 #' @importFrom BiocGenerics boxplot density image
 #' @importFrom data.table := as.data.table copy data.table fread indices is.data.table melt rbindlist setcolorder setindex setkey setnames
 #' @importFrom fastGHQuad ghQuad

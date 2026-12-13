@@ -1,5 +1,6 @@
 # n.tiles - if NULL, then downsampling is not performed (uses full set of
 #           hSNP training sites).
+#' @export
 abmodel_fit_one_chrom <- function(path, sc.sample, chrom, genome.seqinfo,
     n.chunks=1, n.logp.samples.per.chunk=20000,  # this default implies no parallelization
     hsnp.tilesize=100, n.tiles=250,
@@ -49,6 +50,7 @@ abmodel_fit_one_chrom <- function(path, sc.sample, chrom, genome.seqinfo,
 
 # As name suggests, a random sample is taken here. Must expose a seed so
 # results are reproducible.
+#' @export
 abmodel_downsample_hsnps <- function(hsnps, hsnp.tilesize=100, n.tiles=250, seed=1, verbose=TRUE) {
     if (is.null(n.tiles)) {
         if (verbose) cat('skipping downsampling; n.tiles=NULL\n')
@@ -70,6 +72,7 @@ abmodel_downsample_hsnps <- function(hsnps, hsnp.tilesize=100, n.tiles=250, seed
 
 # Default values for a/b/c/dlim correspond to the pre-refinment
 # parameter space usually searched.
+#' @export
 abmodel_refine_parameter_space <-
     function(hsnps, n.chunks=1, n.logp.samples.per.chunk=20000, top.n=50, hsnp.tilesize=100,
     alim=c(-7, 2), blim=c(2, 4), clim=c(-7, 2), dlim=c(2, 6))
@@ -104,6 +107,7 @@ abmodel_refine_parameter_space <-
 }
 
 
+#' @export
 abmodel_shrink_parameter_space <- function(logp.samples, top.n=50) {
     dn <- dimnames(logp.samples)
     logp.samples <- as.matrix(logp.samples)
@@ -126,6 +130,7 @@ abmodel_shrink_parameter_space <- function(logp.samples, top.n=50) {
 
 # Allocate all necessary vectors for the C fitting code.
 # Trying to avoid memory copying since these matrices can be large.
+#' @export
 abmodel_approx_ctx <- function(x, y, d, hsnp.chunksize=100) {
     n <- hsnp.chunksize
 
@@ -150,6 +155,7 @@ abmodel_approx_ctx <- function(x, y, d, hsnp.chunksize=100) {
 # (or y or d) returns, among other things, the mode of the Laplace
 # approx.
 # USE THIS WITH CAUTION!
+#' @export
 abmodel_approx_logp <- function(a, b, c, d, ctx,
     max.it=as.integer(50), verbose=FALSE) {
     result <- .Call("laplace_approx_chunk_cpu",
@@ -165,6 +171,7 @@ abmodel_approx_logp <- function(a, b, c, d, ctx,
 # if seed=NULL, don't set it. this assumes that the caller is properly
 # setting the seed to be both: (1) different between parallelized chunks and
 # (2) reproducible
+#' @export
 abmodel_sample <- function(n=1000, alim=c(-7,2), blim=c(2,4), clim=c(-7,2), dlim=c(2,6),
     ctx, seed=0, max.it=50, verbose=FALSE) {
 
@@ -186,12 +193,14 @@ abmodel_sample <- function(n=1000, alim=c(-7,2), blim=c(2,4), clim=c(-7,2), dlim
 
 
 # must match the kernel function in src/laplace.c
+#' @export
 K_func <- function(x, y, a, b, c, d) exp(a - (x - y)^2 / b^2) + exp(c - (x-y)^2 / d^2)
 
 # From Rasmussen & Williams 2006.  Calculates the conditional distn of
 # the latent GP given the observed points without inverting K.  Since
 # the latent GP is MVN, "computing the distribution" only requires
 # solving for the mean and covariance.
+#' @export
 alg3_2_2 <- function(a, b, c, d, ctx, Xnew) {
     # (Using my notation): this conditional distribution is B|Y,X,D.
     # Approximated by the Laplace method, B|Y,X,D ~ MVN(mode, covmat).
@@ -255,6 +264,7 @@ alg3_2_2 <- function(a, b, c, d, ctx, Xnew) {
 # on B*|Y*, the balances at the candidate variant sites.
 # returns the mean and variance of the GP at the candidate sites.
     # WARNING: THIS IS ONLY GUARANTEED TO WORK WHEN ssnvs IS A SINGLE ROW
+#' @export
 infer_gp_block <- function(ssnvs, fit, hsnps, ctx, flank=1e5, max.hsnps=150, verbose=FALSE) {
     a <- fit$a
     b <- fit$b
@@ -312,6 +322,7 @@ infer_gp_block <- function(ssnvs, fit, hsnps, ctx, flank=1e5, max.hsnps=150, ver
 #           for each spikein snp, AB is estimated by temporarily leaving
 #           the single hsnp out of the training set.
 #           WARNING: spikein is only meant to be used with chunk=1!
+#' @export
 infer_gp <- function(ssnvs, fit, hsnps, chunk=2500, flank=1e5, max.hsnps=150,
     verbose=FALSE, spikein=FALSE) {
 
@@ -367,6 +378,7 @@ infer_gp <- function(ssnvs, fit, hsnps, chunk=2500, flank=1e5, max.hsnps=150,
 # 2. Compute efficiency. infer_gp_block requires matrix inversion, which is
 #    >O(n^2), so it is beneficial to make each matrix as small as possible
 #    without sacrificing accuracy.
+#' @export
 infer_gp1 <- function(ssnvs, fit, hsnps, flank=1e5, max.hsnps=150,
     verbose=FALSE)
 {

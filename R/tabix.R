@@ -1,6 +1,7 @@
 # Read the header and strip the leading '#', if it's there.
 # If the header is multilined (e.g., VCFs), then we assume the last line
 # contains column names.
+#' @export
 read_tabix_header <- function(tf) {
      sub('^#', '', tail(Rsamtools::headerTabix(tf)$header, 1))
 }
@@ -14,6 +15,7 @@ read_tabix_header <- function(tf) {
 # (meaning tabix must be installed on the system; the Rsamtools package
 # likely is not sufficient) piped through cut to get only the relevant
 # columns.
+#' @export
 tabix_read_only_cols <- function(path, header, colClasses, region=NULL) {
     if (!is.null(region) & length(region) > 1)
         stop('region must contain only a single interval')
@@ -98,6 +100,7 @@ tabix_read_only_cols <- function(path, header, colClasses, region=NULL) {
 #
 #             WARNING WARNING WARNING
 # -----------------------------------------------
+#' @export
 chunked_fread <- function(header, data, nlines.per.chunk=1e6, ...) {
     ret <- data.table()
     trows <- length(data)
@@ -139,6 +142,7 @@ chunked_fread <- function(header, data, nlines.per.chunk=1e6, ...) {
 # Returns a data.table
 # region can only be a GRanges object with a single interval for the moment
 # (we just don't have any other use cases currently).
+#' @export
 read_tabix_data <- function(path, header, region=NULL, colClasses=NULL, quiet=TRUE, ...)
 {
     file_ext <- function(x) tail(strsplit(x, split='.', fixed=TRUE)[[1]], 1)

@@ -9,6 +9,7 @@
 # keep.coords - whether to keep the chrom/pos columns. these files are
 #    basepair resolution, so doubling the memory required for reading
 #    can have a large impact on RAM needed.
+#' @export
 read_depth_2sample <- function(path, sc.sample, bulk.sample, keep.coords=TRUE, region=NULL, quiet=FALSE) {
     tf <- Rsamtools::TabixFile(path)
     open(tf)
@@ -63,6 +64,7 @@ read_depth_2sample <- function(path, sc.sample, bulk.sample, keep.coords=TRUE, r
 # region can be a GRanges object with a single interval to read only
 # a subset of the GATK table. The table is tabix indexed, so this can
 # be done quickly.
+#' @export
 digest_depth_2sample <- function(path, sc.sample, bulk.sample, clamp.dp=500, region=NULL, quiet=FALSE) {
     gatk.doc <- read_depth_2sample(path=path,
         sc.sample=sc.sample, bulk.sample=bulk.sample,
@@ -88,6 +90,7 @@ digest_depth_2sample <- function(path, sc.sample, bulk.sample, clamp.dp=500, reg
 
 # Returns a GRanges object of all ranges passing the minimum depth cutoffs
 # given in min.sc.dp and min.bulk.dp.
+#' @export
 compute_callable_region <- function(path, sc.sample, bulk.sample, min.sc.dp, min.bulk.dp, region=NULL, quiet=FALSE)
 {
     gatk.doc <- read_depth_2sample(path=path,
@@ -104,6 +107,7 @@ compute_callable_region <- function(path, sc.sample, bulk.sample, min.sc.dp, min
 
 
 
+#' @export
 setGeneric("mean_coverage", function(x, include.sex.chroms=FALSE) standardGeneric("mean_coverage"))
 setMethod("mean_coverage", "SCAN2", function(x, include.sex.chroms=FALSE) {
     check_slots(x, 'depth.profile')
@@ -122,6 +126,7 @@ setMethod("mean_coverage", "list", function(x, include.sex.chroms=FALSE) {
     do.call(rbind, lapply(setNames(x, name(x)), mean_coverage))
 })
 
+#' @export
 helper_mean_coverage <- function(x, dptab) {
     # rows correspond to single cell depth values, starting at 0 (row 1 = #bases at dp=0,
     # row 2 = #bases at dp=1, ...). rownames() actually records dp values as strings.

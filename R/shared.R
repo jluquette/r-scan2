@@ -1,5 +1,6 @@
 # Very crude method, increases sensitivity compared to requiring PASS
 # or RESCUE in both cells.  Only works for 2-way sharing.
+#' @export
 shared_classifier <- function(d1, d2, min.shared.alt=3) {
     if (!("chr__pos__refnt__altnt" %in% indices(d1)))
         stop("d1 must be index()ed (not keyed) by chr, pos, refnt, altnt")

@@ -4,6 +4,7 @@
 # report.mem - don't run gc(). each gc() takes 1-2s; on normal whole
 #     genome workloads this is unnoticable, but when running small test
 #     pipelines this can make up 99%+ of the runtime.
+#' @export
 perfcheck <- function(msg, expr, print.header=FALSE, report.mem=TRUE) {
     if (print.header) {
         return(sprintf('%45s | %7s %10s %7s %7s',  # add +1 for decimal, +1 for 1 place after decimal
@@ -38,6 +39,7 @@ perfcheck <- function(msg, expr, print.header=FALSE, report.mem=TRUE) {
 # it: plan(multisession) workers are separate R processes, and LLVM's OpenMP
 # runtime reinitializes after fork() in plan(multicore) workers. Call this at
 # the start of every future_lapply() worker function as well.
+#' @export
 single_thread_blas <- function(envir=parent.frame(), quiet=FALSE) {
     if (!quiet)
         cat('Setting BLAS and OpenMP thread counts to 1. This prevents multithreaded matrix multiplication in chunks where it is undesired.\n')
@@ -60,6 +62,7 @@ single_thread_blas <- function(envir=parent.frame(), quiet=FALSE) {
 #       if any component of what.to.compute is left out, then it will be neither
 #       computed OR read in from file - there will be no columns associated with
 #       that component in the final table.
+#' @export
 run_chunked_pipeline <- function(object, int.tab, abfits,
     sccigars, bulkcigars, trainingcigars,
     ab.ests.and.models.path=NULL,
@@ -153,6 +156,7 @@ run_chunked_pipeline <- function(object, int.tab, abfits,
 }
 
 
+#' @export
 run_pipeline <- function(object, int.tab, abfits, sccigars, bulkcigars, trainingcigars, dptab,
     sc.binned.counts, bulk.binned.counts, gc.content.bins,
     ab.ests.and.models.path=NULL,
@@ -250,6 +254,7 @@ run_pipeline <- function(object, int.tab, abfits, sccigars, bulkcigars, training
 # Full GATK annotation pipeline. Creates an annotated integrated table, which
 # contains many site-specific annotations and the full matrix of alt and ref
 # read counts for all single cells and bulks.
+#' @export
 make_integrated_table <- function(dummy.object, mmq60.tab, mmq1.tab, phased.vcf, panel=NULL,
     grs.for.parallelization=analysis_set_tiling_for_parallelization(dummy.object),
     quiet=TRUE, report.mem=FALSE)
@@ -371,6 +376,7 @@ make_integrated_table <- function(dummy.object, mmq60.tab, mmq1.tab, phased.vcf,
 # quite alot of RAM if read in its entirety.
 #
 # `dummy.object` - this is only used to get grs.for.parallelization.
+#' @export
 join_phased_hsnps <- function(dummy.object, bulk.called.vcf, hsnps.vcf,
     grs.for.parallelization=analysis_set_tiling_for_parallelization(dummy.object),
     quiet=TRUE, report.mem=FALSE)
@@ -428,6 +434,7 @@ join_phased_hsnps <- function(dummy.object, bulk.called.vcf, hsnps.vcf,
 
 
 
+#' @export
 digest_depth_profile <- function(object, matrix.path, clamp.dp=500,
     grs.for.parallelization=analysis_set_tiling_for_parallelization(object),
     quiet=TRUE, report.mem=TRUE)
@@ -501,6 +508,7 @@ digest_depth_profile <- function(object, matrix.path, clamp.dp=500,
 
 # Recommended to use smaller tiles than the usual 10 MB. The files processed
 # here are basepair resolution and cover essentially the entire genome.
+#' @export
 make_callable_regions <- function(object, matrix.path, muttype=c('snv', 'indel'),
     grs.for.parallelization=analysis_set_tiling_for_parallelization(object),
     quiet=TRUE, report.mem=TRUE)
@@ -540,6 +548,7 @@ make_callable_regions <- function(object, matrix.path, muttype=c('snv', 'indel')
 #         will spend more time waiting on the overhead of calls to bedtools shuffle.
 # indel.K - reduces the number of random indels generated per iteration. With k=1/50,
 #           about 10 of the rarest indel types are produced per iteration.
+#' @export
 make_permuted_mutations <- function(sc.sample, muts, callable.bed, genome.string, genome.file, muttype=c('snv', 'indel'),
     n.permutations=10000, snv.N=1e5, indel.K=1/50, n.chunks=100, quiet=TRUE, report.mem=TRUE)
 {
@@ -623,6 +632,7 @@ make_permuted_mutations <- function(sc.sample, muts, callable.bed, genome.string
 # true.sig - same format as artifact.sigs, but for the spectrum of true mutations.  Should
 #     normally not be specified by the user--these are calculated from the high confidence
 #     mutation calls in the objects and add.muts.
+#' @export
 mutsig_rescue <- function(object.paths, add.muts, rescue.target.fdr=0.01,
     artifact.sigs=list(snv=utils::data(snv.artifact.signature.v3),
                        indel=utils::data(indel.artifact.signature.v1)),
@@ -776,6 +786,7 @@ mutsig_rescue <- function(object.paths, add.muts, rescue.target.fdr=0.01,
 
 # NOT concat_perms - this function combines permutations across samples, not
 # across parallelized chunks of permutation-generation.
+#' @export
 combine_permutations <- function(perm.files, genome.string, report.mem=TRUE) {
     genome.seqinfo <- genome_string_to_seqinfo_object(genome.string)
 
