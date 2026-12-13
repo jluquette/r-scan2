@@ -25,7 +25,7 @@ test.tol <- function(a, b, msg, tolerance=1e-6, verbose=FALSE) {
         return()
     nfail <- sum(xor(is.na(a), is.na(b)) | abs(a-b) > tolerance, na.rm=TRUE)
     if (nfail > 0) {
-        cat(sprintf('test: %-30sFAILED equality w/tolerance=%f (%d sites)\n', msg, nfail, tolerance))
+        cat(sprintf('test: %-30sFAILED equality w/tolerance=%g (%d sites)\n', msg, tolerance, nfail))
         w <- which(xor(is.na(a), is.na(b)) | abs(a - b) > 
             tolerance)
         cat('indexes: '); print(w)
