@@ -9,8 +9,8 @@ framework (plan Phase 10).
 |---|---|---|
 | `tests/testthat/baselines/legacy_tiny_legacy.rds` | `legacy_tiny` | legacy (`mimic_legacy: true`) |
 | `tests/testthat/baselines/legacy_tiny_production.rds` | `legacy_tiny` | production (`mimic_legacy: false`) |
-| `tests/testthat/baselines/legacy_chr22_legacy.rds` | `legacy_chr22` | legacy; not in git yet (5.6 MB) |
-| `tests/testthat/baselines/legacy_chr22_production.rds` | `legacy_chr22` | production; not in git yet (6.2 MB) |
+| `tests/testthat/baselines/legacy_chr22_legacy.rds` | `legacy_chr22` | legacy (5.6 MB) |
+| `tests/testthat/baselines/legacy_chr22_production.rds` | `legacy_chr22` | production (6.2 MB) |
 | `tests/testthat/baselines/hg38_tiny_legacy.rds` | `hg38_tiny` | legacy |
 | `tests/testthat/baselines/hg38_tiny_production.rds` | `hg38_tiny` | production |
 
@@ -26,6 +26,10 @@ and must give the same result; this needs the hs37d5 and UCSC hg38 BSgenomes
 and SigProfilerMatrixGenerator with its GRCh37 and GRCh38 references, so CI does not run it
 yet (plan Phase 9). The `legacy_chr22` tests run only when
 `SCAN2_TEST_CHR22=true`.
+
+All baselines are kept in git, so each commit carries the baselines that match
+its code. `.Rbuildignore` keeps the two `legacy_chr22` baselines out of the
+built package, so they reach developers (through a git clone) but not users.
 
 ## Recording
 
