@@ -1,0 +1,74 @@
+# R CMD check on Linux and macOS, plus the quick legacy_tiny regression test.
+name: R-CMD-check
+
+on:
+  push:
+    branches: [main, modernize]
+  pull_request:
+  workflow_dispatch:
+
+permissions: read-all
+
+jobs:
+  R-CMD-check:
+    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.os }} (R ${{ matrix.r }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        r: [release]
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      R_KEEP_PKG_SOURCE: yes
+      # Suggests include multi-GB BSgenome genome packages that the checks
+      # and the regression tests do not need.
+      _R_CHECK_FORCE_SUGGESTS_: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tabix and bedtools (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y tabix bedtools
+
+      - name: Install tabix and bedtools (macOS)
+        if: runner.os == 'macOS'
+        run: brew install htslib bedtools
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: ${{ matrix.r }}
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          # qs (Suggests; reads pre-2.0 summaries) is archived on CRAN.
+          extra-packages: any::rcmdcheck, qs=?ignore
+          # No vignettes, so no pandoc. Deciding that would resolve all
+          # Suggests, including qs, without the ignore above (fails on macOS).
+          install-pandoc: false
+          needs: check
+          dependencies: '"hard"'
+
+      # Undocumented functions are WARNINGs until the documentation phase,
+      # so only ERRORs fail the build for now.
+      - uses: r-lib/actions/check-r-package@v2
+        with:
+          args: 'c("--no-manual", "--as-cran")'
+          build_args: 'c("--no-build-vignettes")'
+          error-on: '"error"'
+          upload-snapshots: true
+
+      # The legacy regression baseline reproduces exactly only on x86-64.
+      # Legacy FDR and abc.pv compare floating-point sums that are equal in
+      # exact arithmetic; x86's 80-bit long double accumulation keeps them
+      # equal, arm64's 64-bit long double does not, so a few legacy
+      # statistics jump on Apple silicon. Run it on Linux only until the
+      # legacy tests are replaced.
+      - name: Install scan2
+        if: runner.os == 'Linux'
+        run: R CMD INSTALL .
+
+      - name: Regression test (legacy_tiny)
+        if: runner.os == 'Linux'
+        run: Rscript .github/scripts/regression.R legacy_tiny

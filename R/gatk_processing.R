@@ -196,8 +196,6 @@ annotate.gatk <- function(gatk, genome.string, add.mutsig=TRUE) {
         #
         # N.B. using the integrated table workflow, we should only ever
         # have to annotate these values once.
-        require(BSgenome)
-        
         gatk[muttype == 'snv',
             mutsig := get.3mer(chr=chr, pos=pos, refnt=refnt, altnt=altnt,
                                genome=genome.string.to.bsgenome.object(genome.string))]

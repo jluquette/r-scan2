@@ -1,0 +1,43 @@
+# The longer legacy_chr22 regression test: on pull requests into main, or by hand.
+name: regression-chr22
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: read-all
+
+jobs:
+  legacy_chr22:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tabix and bedtools
+        run: sudo apt-get update && sudo apt-get install -y tabix bedtools
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          # qs (Suggests; reads pre-2.0 summaries) is archived on CRAN.
+          extra-packages: qs=?ignore
+          # No vignettes, so no pandoc. Deciding that would resolve all
+          # Suggests, including qs, without the ignore above (fails on macOS).
+          install-pandoc: false
+          dependencies: '"hard"'
+
+      - name: Install scan2
+        run: R CMD INSTALL .
+
+      # legacy_chr22 has known differences from legacy SCAN-SNV (AB model
+      # values ~1e-5 at a few sites; CIGAR scores), so only a pipeline
+      # failure fails this job. Exact comparison to the recorded baseline
+      # comes with the testthat suite.
+      - name: Regression test (legacy_chr22)
+        run: Rscript .github/scripts/regression.R legacy_chr22 --allow-legacy-mismatch

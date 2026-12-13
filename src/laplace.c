@@ -43,24 +43,24 @@
 //double *U, *V, *K, *A, *B, *sqrtW;
 
 #define PVd(_v) \
-printf("[ "); \
+Rprintf("[ "); \
 for(i = 0; i < 8; ++i) \
-    printf("%d ", (_v)[i]); \
-printf("]\n");
+    Rprintf("%d ", (_v)[i]); \
+Rprintf("]\n");
 
 #define PV(_v) \
-printf("[ "); \
+Rprintf("[ "); \
 for(i = 0; i < 8; ++i) \
-    printf("%0.4f ", (_v)[i]); \
-printf("]\n");
+    Rprintf("%0.4f ", (_v)[i]); \
+Rprintf("]\n");
 
 #define PM(A) \
 for(i = 0; i < 6; ++i) { \
-printf("[ "); \
+Rprintf("[ "); \
 for (j = i; j < 6; ++j) { \
-    printf("%0.4f ", A[IDX(i,j,len)]); \
+    Rprintf("%0.4f ", A[IDX(i,j,len)]); \
 } \
-printf("]\n"); \
+Rprintf("]\n"); \
 } \
 
 
@@ -169,9 +169,8 @@ laplace_approx_cpu(
         F77_CALL(dpotrf)("L", &m, A, &lda, &info FCONE);
 #endif
         if (info != 0) {
-            printf("laplace_approx: CPU Cholesky factorization failed: %d\n",
+            Rf_error("laplace_approx: CPU Cholesky factorization failed: %d",
                 info);
-            exit(1);
         }
 
         /* want to compute: A^{-1} sqrtW K V.
@@ -205,8 +204,7 @@ laplace_approx_cpu(
         F77_CALL(dpotrs)("L", &n, &nrhs, A, &lda, U, &lda, &info FCONE);
 #endif
         if (info != 0) {
-            printf("laplace_approx: CPU Cholesky solve failed\n");
-            exit(1);
+            Rf_error("laplace_approx: CPU Cholesky solve failed");
         }
 
         /* U <- sqrtW U and V <- V - U */
@@ -245,9 +243,8 @@ laplace_approx_cpu(
 
     //printf("%d iterations\n", iter);
     if (iter > maxit) {
-        printf("laplace_approx: reached maxit=%d iterations without converging\n",
+        Rf_error("laplace_approx: reached maxit=%d iterations without converging",
                maxit);
-        exit(1);
     }
 
     return logp;
@@ -303,7 +300,7 @@ laplace_approx_chunk_cpu(
     verbose = LOGICAL(_verbose)[0];
 
     if (verbose)
-        printf("chunk=%d, a=%f, b=%f, c=%f, d=%f, len=%d, maxit=%d, verbose=%d\n",
+        Rprintf("chunk=%d, a=%f, b=%f, c=%f, d=%f, len=%d, maxit=%d, verbose=%d\n",
             chunk, a, b, c, paramd, len, maxit, verbose);
 
     for (i = 0; i*chunk < len; ++i) {
@@ -318,7 +315,7 @@ laplace_approx_chunk_cpu(
                 maxit);
         logp += thislogp;
         if (verbose)
-            printf("chunk %d, N=%d, thislogp=%0.5f, logp=%0.5f\n",
+            Rprintf("chunk %d, N=%d, thislogp=%0.5f, logp=%0.5f\n",
                 i, thislen, thislogp, logp);
     }
 

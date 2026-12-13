@@ -23,7 +23,7 @@ process.binned.counts <- function(object, n.bins=100) {
         bc <- collapse.binned.counts(bc, n.bins)
 
     bc <- gc.correct(bc)
-    bc <- segment.cbs(bc, genome=object@genome.string, method='garvin')
+    bc <- segment.cbs(bc, genome.string=object@genome.string, method='garvin')
     bc <- mimic.ginkgo(bc)
 }
 
@@ -170,8 +170,6 @@ segment.cbs <- function(binned.counts, genome.string, method=c('baslan', 'baslan
         min.width <- 5
         seed <- 1 # seed is not set in ginkgo/process.R, but we'd like reproducible results
     }
-
-    require(DNAcopy)
 
     # The circular binary segmentation algorithm sorts the table, so we
     # have to encode chromosomes as integers to ensure sorting is like

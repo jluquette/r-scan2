@@ -7,7 +7,6 @@
 # genome - a BEDtools genome file, which lists one chromosome and its length
 #          per line, separated by a tab.
 bedtools.permute <- function(n.sample, genome.file, callable, seed) {
-    require(bedtoolsr)
     g <- fread(genome.file)  # only read this to get a valid chromosome name
 
     real.n.sample <- n.sample

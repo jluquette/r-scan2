@@ -52,8 +52,7 @@ test.tol <- function(a, b, msg, tolerance=1e-6, verbose=FALSE) {
 testpipe <- function(test.data=c('legacy_tiny', 'legacy_chr22', 'legacy_custom'), verbose=FALSE, custom=NULL, legacy=TRUE, n.cores=future::availableCores(), rebuild.integrated.table=TRUE, report.mem=FALSE)
 {
     if (n.cores > 1) {
-        require(future)
-        future::plan(multicore, workers=n.cores)
+        future::plan(future::multicore, workers=n.cores)
     }
 
     test.data <- match.arg(test.data)

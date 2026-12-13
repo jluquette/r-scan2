@@ -18,7 +18,6 @@ classify.muts <- function(df, genome.string, spectype='SNV',
         stop(sprintf("unrecognized spectype '%s', currently only supporting %s",
             spectype, paste('"', recognized.spectypes, '"', collapse=', ')))
 
-    require(SigProfilerMatrixGeneratorR)
     spmgd <- tempfile()  # For multithreaded workflows, it is CRITICAL that library(future)
                          # supply different random seeds to child processes.
     if (file.exists(spmgd))
