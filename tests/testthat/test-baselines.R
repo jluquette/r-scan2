@@ -18,6 +18,14 @@
 # 1e-9 difference in the model decides whether a tied outcome is counted and
 # abc.pv jumps (0.5 vs 1.0 on Ubuntu). Phase 7 makes that comparison
 # tie-aware; on the recording platform abc.pv is still compared exactly.
+#
+# The spatial sensitivity model coefficient tables (spatial.sensitivity$models)
+# are also left out across platforms. The tiny test sets have too little data
+# for these glm fits: some coefficients run off toward infinity (an intercept
+# of -27,460 with standard error 2.3e6) and stop wherever the fit gives up,
+# which differs between machines by about 5e-7. The sensitivities and
+# burdens computed from the fits are still compared. Phase 7 makes the code
+# recognize fits that did not converge, and these tables come back then.
 
 expect_matches_baseline <- function(test.data, legacy, rebuild=FALSE) {
     path <- baseline_path(test.data, legacy)
@@ -31,6 +39,8 @@ expect_matches_baseline <- function(test.data, legacy, rebuild=FALSE) {
     if (!exact) {
         x@gatk <- x@gatk[, !"abc.pv"]
         baseline@gatk <- baseline@gatk[, !"abc.pv"]
+        x@spatial.sensitivity$models <- NULL
+        baseline@spatial.sensitivity$models <- NULL
     }
     for (s in methods::slotNames(baseline))
         expect_equal(comparable_slot(x, s), comparable_slot(baseline, s), tolerance=tol,
