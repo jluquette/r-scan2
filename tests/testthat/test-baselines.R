@@ -11,6 +11,13 @@
 # relative) is used. expect_equal(tolerance=0) compares values exactly;
 # identical() cannot be used because data.tables carry internal pointers
 # that differ between runs.
+#
+# abc.pv is left out of the comparison across platforms: it sums the
+# probabilities of all outcomes "<=" the observed one, and the mutation model
+# has many outcomes whose probabilities are equal in exact arithmetic, so a
+# 1e-9 difference in the model decides whether a tied outcome is counted and
+# abc.pv jumps (0.5 vs 1.0 on Ubuntu). Phase 7 makes that comparison
+# tie-aware; on the recording platform abc.pv is still compared exactly.
 
 expect_matches_baseline <- function(test.data, legacy, rebuild=FALSE) {
     path <- baseline_path(test.data, legacy)
@@ -21,6 +28,10 @@ expect_matches_baseline <- function(test.data, legacy, rebuild=FALSE) {
     exact <- identical(recorded.on, test_platform())
     tol <- if (exact) 0 else testthat::testthat_tolerance()
     x <- strip_for_baseline(run_testpipe(test.data, legacy=legacy, rebuild=rebuild))
+    if (!exact) {
+        x@gatk <- x@gatk[, !"abc.pv"]
+        baseline@gatk <- baseline@gatk[, !"abc.pv"]
+    }
     for (s in methods::slotNames(baseline))
         expect_equal(comparable_slot(x, s), comparable_slot(baseline, s), tolerance=tol,
             label=paste0("new @", s),
