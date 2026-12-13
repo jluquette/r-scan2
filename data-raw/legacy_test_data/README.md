@@ -49,4 +49,4 @@ Run from the repository root with scan2 installed from this checkout, in this or
 5. `Rscript abmodel_covariates.R legacy_tiny . <dir printed by step 4>` (and `legacy_chr22`)
 
 `awk` must be GNU awk: macOS awk cannot parse the depth-covariate program.
-Paths must not contain spaces (`R/tabix.R` does not quote paths).
+The shell scripts here assume paths without spaces.
