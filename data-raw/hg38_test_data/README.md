@@ -56,24 +56,3 @@ has one donor. There are no original SCAN-SNV calls for hg38, so
 | `abmodel_covariates`, `depth_covariates` | `call_mutations/h25/{abmodel,depth}_covariates.tab.gz` |
 | `fits.rda` | `ab_model/h25/fits.rda` |
 | `sc_dptab.rda` | `depth_profile/h25_depth_table.rda` |
-
-## SCAN2 pipeline problems found on the way
-
-Worked around in the local install only; parklab/SCAN2 is unchanged. To fix
-there:
-
-- `bin/scan2`: `warning()` exits with status 1, so `scan2 validate` fails on
-  the single-donor makepanel warning.
-- `scan2 validate` requires Eagle panels for chr1-22 and chrX even when only
-  some chromosomes are analyzed.
-- `scan2 config --resources` defaults to `<prefix>/lib/scan2`, but
-  `recipes/scan2/build.sh` installs the resources in
-  `<prefix>/lib/scan2/resources`.
-- `recipes/scan2/build.sh` does not install `scripts/*.awk`
-  (`summarize_depth_scatter.awk` is needed), and the recipe does not list
-  GNU awk, which the depth rules need.
-- `scripts/summarize_depth_gather.R` requires at least two depth tables, so
-  an analysis of one chromosome cannot finish.
-- The README's hg38 reference URLs
-  (`storage.googleapis.com/genomics-public-data/...`) return 403; the same
-  files are in `gcp-public-data--broad-references/hg38/v0`.
