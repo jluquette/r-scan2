@@ -262,6 +262,12 @@ make.integrated.table <- function(dummy.object, mmq60.tab, mmq1.tab, phased.vcf,
         cat("mimic_legacy: WARNING: legacy resampled training sites (called hsnp_spikeins in legacy) will only be reproduced exactly if this pipeline is run on a single chromosome. Legacy resampling was performed one chromosome at a time; modern SCAN2 does not support this (and there is no reason to do so).\n")
         cat("mimic_legacy: WARNING: As a result, scores that rely on training site distributions (like CIGAR scores) will not match.\n")
     }
+
+    # Workers look up trinucleotide contexts in the BSgenome package. Load it
+    # here first: loading it for the first time inside a forked (multicore)
+    # worker segfaults on macOS.
+    invisible(genome.string.to.bsgenome.object(dummy.object@genome.string))
+
     progressr::with_progress({
         p <- progressr::progressor(along=1:length(grs.for.parallelization))
         p(amount=0, class='sticky', perfcheck(print.header=TRUE))
