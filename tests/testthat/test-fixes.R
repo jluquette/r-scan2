@@ -125,3 +125,19 @@ test_that("summarizing mutation calls leaves the object unchanged when preserve.
     # one row per parameter set, target FDR and mutation type (snv, indel)
     expect_equal(nrow(s$metrics), 4 * 2 * 2)
 })
+
+test_that("segment_cbs() passes each preset's undo.splits to DNAcopy::segment()", {
+    # The garvin preset's undo.splits='none' used to be replaced by "sdundo".
+    seen <- character(0)
+    local_mocked_bindings(genome_string_to_tiling=function(genome.string, group)
+        GenomicRanges::GRanges(if (group == "auto") "1" else "X", IRanges::IRanges(1, 2)))
+    local_mocked_bindings(segment=function(x, ..., undo.splits) {
+        seen <<- c(seen, undo.splits)
+        stop("segment called")
+    }, .package="DNAcopy")
+    bc <- data.table::data.table(chr="1", start=seq(1, by=1000, length.out=20),
+        ratio.gcnorm=rep(c(0.9, 1.1), 10))
+    for (m in c("baslan", "baslan_mod", "garvin"))
+        expect_error(segment_cbs(data.table::copy(bc), "hs37d5", method=m), "segment called")
+    expect_equal(seen, c("sdundo", "sdundo", "none"))
+})
