@@ -9,7 +9,13 @@ linters <- linters_with_tags(
     condition_message_linter = NULL,
     # These flag any string containing a slash, e.g. 'I/D' in messages.
     nonportable_path_linter = NULL,
-    absolute_path_linter = NULL
+    absolute_path_linter = NULL,
+    # x == "" and !nzchar(x) differ for NA, so these are not pure rewrites.
+    nzchar_linter = NULL,
+    # Flags the optional qs (reads pre-2.0 summaries) and mm10 packages.
+    missing_package_linter = NULL,
+    # Flags library(scan2) in tests/testthat.R, which testthat requires.
+    unused_import_linter = NULL
 )
 exclusions <- list("data-raw")
 encoding <- "UTF-8"

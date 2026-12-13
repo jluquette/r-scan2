@@ -295,7 +295,7 @@ infer_gp_block <- function(ssnvs, fit, hsnps, ctx, flank=1e5, max.hsnps=150, ver
         print(window)
         cat(sprintf("infer.gp.block: window=%d-%d, %d nearby hets\n",
             min(d$pos), max(d$pos), nrow(d)))
-        cat(sprintf("positions:"))
+        cat("positions:")
         print(ssnvs$pos)
     }
 
@@ -386,7 +386,7 @@ infer_gp1 <- function(ssnvs, fit, hsnps, flank=1e5, max.hsnps=150,
     if (verbose) {
         cat(sprintf("infer.gp: %d/%d loci scheduled for AB estimation are training hSNPs\n",
             sum(ssnv.is.hsnp), nrow(ssnvs)))
-        cat(sprintf("infer.gp: using leave-1-out strategy for AB estimation at hSNPs\n"))
+        cat("infer.gp: using leave-1-out strategy for AB estimation at hSNPs\n")
     }
 
     if (verbose) cat("infer.gp: building ssnvs <-> hsnps map\n")

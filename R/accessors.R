@@ -988,8 +988,8 @@ helper_mnv <- function(tab, max.read.diff=2, return.rowids=FALSE, nearest.by.sam
     
         # current imperfect strategy: just use the statistics of the first SNV
         ret <- ret[, c(.SD[1,],
-            new.refnt=paste0(refnt, collapse=''),
-            new.altnt=paste0(altnt, collapse=''),
+            new.refnt=paste(refnt, collapse=''),
+            new.altnt=paste(altnt, collapse=''),
             altd=diff(range(scalt)), refd=diff(range(scref))),
             by=mnv.id]
     

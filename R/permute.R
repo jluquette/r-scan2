@@ -234,7 +234,7 @@ make_indel_perms_helper <- function(spectrum,
     ins.refnts <- Biostrings::getSeq(genome.object,
         names=ins.chrs, start=ins.locs, end=ins.locs, as.character=TRUE)
     ins.altnts <- sapply(ins.lens, function(l)
-        paste0(sample(bases, l, replace=TRUE), collapse=''))
+        paste(sample(bases, l, replace=TRUE), collapse=''))
     ind <- data.frame(chr=ins.chrs, pos=ins.locs, refnt=ins.refnts,
         altnt=paste0(ins.refnts, ins.altnts),
         stringsAsFactors=FALSE)
@@ -267,7 +267,7 @@ make_indel_perms_helper <- function(spectrum,
     repli <- substr(nts,2,nchar(nts))
     refnts <- substr(nts, 1, 1)
     extension <- sapply(seq_along(rins.locs), function(i)
-        paste0(rep(repli[i], nunits[i]), collapse=''))
+        paste(rep(repli[i], nunits[i]), collapse=''))
     rind <- data.frame(chr=rins.chrs, pos=rins.locs, refnt=refnts,
         altnt=paste0(refnts, extension),
         stringsAsFactors=FALSE)
