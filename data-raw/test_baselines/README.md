@@ -11,14 +11,19 @@ framework (plan Phase 10).
 | `tests/testthat/baselines/legacy_tiny_production.rds` | `legacy_tiny` | production (`mimic_legacy: false`) |
 | `tests/testthat/baselines/legacy_chr22_legacy.rds` | `legacy_chr22` | legacy; not in git yet (5.6 MB) |
 | `tests/testthat/baselines/legacy_chr22_production.rds` | `legacy_chr22` | production; not in git yet (6.2 MB) |
+| `tests/testthat/baselines/hg38_tiny_legacy.rds` | `hg38_tiny` | legacy |
+| `tests/testthat/baselines/hg38_tiny_production.rds` | `hg38_tiny` | production |
+
+`hg38_tiny` has no original SCAN-SNV calls, so its baselines are its only
+check; see `data-raw/hg38_test_data/README.md`.
 
 By default the tests run from the prebuilt integrated tables in `inst/extdata`:
 `<test set>_integrated_table.tab.gz` (legacy mode) and
 `<test set>_production_integrated_table.tab.gz` (production mode, built by
 `data-raw/legacy_test_data/build_production_integrated_table.R`). With
 `SCAN2_TEST_REBUILD=true`, the tables are also rebuilt from the raw test data
-and must give the same result; this needs the hs37d5 BSgenome and
-SigProfilerMatrixGenerator with its GRCh37 reference, so CI does not run it
+and must give the same result; this needs the hs37d5 and UCSC hg38 BSgenomes
+and SigProfilerMatrixGenerator with its GRCh37 and GRCh38 references, so CI does not run it
 yet (plan Phase 9). The `legacy_chr22` tests run only when
 `SCAN2_TEST_CHR22=true`.
 
