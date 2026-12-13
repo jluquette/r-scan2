@@ -119,10 +119,7 @@ setMethod("mean_coverage", "summary.SCAN2", function(x, include.sex.chroms=FALSE
 })
 
 setMethod("mean_coverage", "list", function(x, include.sex.chroms=FALSE) {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') && !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
-    }
+    check_scan2_list(x)
     do.call(rbind, lapply(setNames(x, name(x)), mean_coverage))
 })
 

@@ -141,3 +141,17 @@ test_that("segment_cbs() passes each preset's undo.splits to DNAcopy::segment()"
         expect_error(segment_cbs(data.table::copy(bc), "hs37d5", method=m), "segment called")
     expect_equal(seen, c("sdundo", "sdundo", "none"))
 })
+
+test_that("list methods accept lists of SCAN2 or summary.SCAN2 objects only", {
+    check <- scan2:::check_scan2_list
+    s <- methods::new("SCAN2")
+    smry <- methods::new("summary.SCAN2")
+    expect_silent(check(list(s, s)))
+    expect_silent(check(list(smry, smry)))
+    # Subclasses are SCAN2 objects too.
+    methods::setClass("SCAN2_test_subclass", contains="SCAN2", where=environment())
+    expect_silent(check(list(methods::new("SCAN2_test_subclass"))))
+    expect_error(check(list()), "non-empty list")
+    expect_error(check(list(s, smry)), "non-empty list")
+    expect_error(check(list(s, data.table::data.table(a=1))), "non-empty list")
+})

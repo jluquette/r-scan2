@@ -568,10 +568,7 @@ setMethod("plot_abmodel_cov", "summary.SCAN2", function(x, ...) {
 })
 
 setMethod("plot_abmodel_cov", "list", function(x, ...) {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') && !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 xs only')
-    }
+    check_scan2_list(x)
 
     # Only allow fit plotting since other lines would be too crowded
     m <- abmodel_cov(x, type='fit')
@@ -889,10 +886,7 @@ setMethod('plot_gc_bias', 'summary.SCAN2', function(x, separate=TRUE, ...) {
 })
 
 setMethod('plot_gc_bias', 'list', function(x, separate=FALSE, ...) {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') && !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 xs only')
-    }
+    check_scan2_list(x)
 
     helper_plot_gc_bias(gc_bias(x), binned.counts=binned_counts(x, type='ratio', along='gc'), separate=separate, ...)
 })
@@ -955,10 +949,7 @@ setMethod('plot_binned_counts', 'summary.SCAN2',
 setMethod('plot_binned_counts', 'list',
     function(x, type=c('cnv', 'count', 'ratio', 'ratio.gcnorm'), max.nrow=7)
 {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') && !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 xs only')
-    }
+    check_scan2_list(x)
 
     nrow <- min(length(x), max.nrow)
     layout(matrix(1:(ceiling(length(x)/nrow)*nrow), nrow=nrow))
@@ -1041,10 +1032,7 @@ setMethod('plot_ab_distn', 'summary.SCAN2', function(x, type=c('af', 'ab'), ...)
 })
 
 setMethod('plot_ab_distn', 'list', function(x, type=c('af', 'ab'), ...) {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') && !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
-    }
+    check_scan2_list(x)
 
     helper_plot_ab_distn(ab_distn(x, type=type), ...)
 })
@@ -1076,10 +1064,7 @@ setMethod('plot_dp_distn', 'summary.SCAN2', function(x, ...) {
 })
 
 setMethod('plot_dp_distn', 'list', function(x, ...) {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') && !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
-    }
+    check_scan2_list(x)
 
 
     helper_plot_dp_distn(dp_distn(x), ...)
@@ -1116,10 +1101,7 @@ setMethod('plot_mapd', 'summary.SCAN2', function(x, type=c('curve', 'canonical')
 })
 
 setMethod('plot_mapd', 'list', function(x, type=c('curve', 'canonical'), ...) {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') && !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
-    }
+    check_scan2_list(x)
 
     helper_plot_mapd(mapd(x, type=type), type=type, ...)
 })
@@ -1162,10 +1144,7 @@ setMethod('plot_mutsig_rescue', 'summary.SCAN2', function(x, muttype=c('snv', 'i
 
 setMethod('plot_mutsig_rescue', 'list', function(x, muttype=c('snv', 'indel')) {
     muttype <- match.arg(muttype)
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') && !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
-    }
+    check_scan2_list(x)
 
     # Assumes the whole list comes from the same batch.  No perfect way
     # to assert that.
@@ -1221,10 +1200,7 @@ setGeneric('plot_shared', function(x, muttype=c('both', 'snv', 'indel'), method=
 
 # "shared" does not make sense applied to individual SCAN2 or summary objects
 setMethod('plot_shared', 'list', function(x, muttype=c('both', 'snv', 'indel'), method=c('calls', 'classifier')) {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') && !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
-    }
+    check_scan2_list(x)
 
     helper_plot_shared(shared(x, muttype=muttype, method=method))
 })
