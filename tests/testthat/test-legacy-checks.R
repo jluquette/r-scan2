@@ -1,5 +1,5 @@
 # Compares legacy_tiny, run in legacy mode, with the output of legacy
-# SCAN-SNV: the 87 checks of test.output(). These tests are interim; they
+# SCAN-SNV: the 87 checks of test_output(). These tests are interim; they
 # will be retired once the new regression framework (plan Phase 10) is in place.
 
 platform_dependent <- c("lysis.fdr", "mda.fdr")
@@ -7,7 +7,7 @@ platform_dependent <- c("lysis.fdr", "mda.fdr")
 legacy_check_results <- function() {
     x <- run_testpipe("legacy_tiny", legacy=TRUE)
     res <- NULL
-    utils::capture.output(res <- test.output(x, verbose=FALSE))
+    utils::capture.output(res <- test_output(x, verbose=FALSE))
     res
 }
 

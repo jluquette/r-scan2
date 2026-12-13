@@ -15,7 +15,7 @@
 # training sets.
 
 
-cigar.emp.score <- function (training, test, which = c("id", "hs"), legacy=FALSE, quiet=FALSE) {
+cigar_emp_score <- function (training, test, which = c("id", "hs"), legacy=FALSE, quiet=FALSE) {
     xt <- training[[paste0(which, ".score.x")]]
     yt <- training[[paste0(which, ".score.y")]]
     x <- test[[paste0(which, ".score.x")]]
@@ -50,7 +50,7 @@ cigar.emp.score <- function (training, test, which = c("id", "hs"), legacy=FALSE
 }
 
 
-compute.cigar.scores <- function(cigar.data) {
+compute_cigar_scores <- function(cigar.data) {
     cigar.data[, c('id.score.y', 'id.score.x', 'hs.score.y', 'hs.score.x') :=
         list(ID.cigars / dp.cigars,
              ID.cigars.bulk / dp.cigars.bulk,
@@ -59,20 +59,20 @@ compute.cigar.scores <- function(cigar.data) {
 }
 
 
-read.cigar.data <- function(path, region, quiet=FALSE) {
+read_cigar_data <- function(path, region, quiet=FALSE) {
     if (!quiet) cat('Importing CIGAR stats from', path, '\n')
     col.classes <- c('character', rep('integer', 6))
-    read.tabix.data(path=path, region=region, quiet=quiet, colClasses=col.classes)
+    read_tabix_data(path=path, region=region, quiet=quiet, colClasses=col.classes)
 }
 
         
-setGeneric("add.cigar.data", function(object, sc.cigars.path, bulk.cigars.path, quiet=FALSE)
-    standardGeneric("add.cigar.data"))
-setMethod("add.cigar.data", "SCAN2", function(object, sc.cigars.path, bulk.cigars.path, quiet=FALSE) {
-    check.slots(object, 'gatk')
+setGeneric("add_cigar_data", function(object, sc.cigars.path, bulk.cigars.path, quiet=FALSE)
+    standardGeneric("add_cigar_data"))
+setMethod("add_cigar_data", "SCAN2", function(object, sc.cigars.path, bulk.cigars.path, quiet=FALSE) {
+    check_slots(object, 'gatk')
 
-    sc <- read.cigar.data(sc.cigars.path, region=object@region, quiet=quiet)
-    bulk <- read.cigar.data(bulk.cigars.path, region=object@region, quiet=quiet)
+    sc <- read_cigar_data(sc.cigars.path, region=object@region, quiet=quiet)
+    bulk <- read_cigar_data(bulk.cigars.path, region=object@region, quiet=quiet)
 
     if (!quiet) cat('joining CIGAR data..\n')
     object@gatk[sc, on=c('chr', 'pos'),
@@ -83,7 +83,7 @@ setMethod("add.cigar.data", "SCAN2", function(object, sc.cigars.path, bulk.cigar
             list(i.M.cigars, i.ID.cigars, i.HS.cigars, i.other.cigars, i.dp.cigars)]
 
     if (!quiet) cat('computing CIGAR op rates..\n')
-    compute.cigar.scores(object@gatk)  # modifies by reference
+    compute_cigar_scores(object@gatk)  # modifies by reference
     object@cigar.data <- data.frame(sc.sites=nrow(sc), bulk.sites=nrow(bulk),
         sc.path=sc.cigars.path, bulk.path=bulk.cigars.path)
     object
@@ -92,15 +92,15 @@ setMethod("add.cigar.data", "SCAN2", function(object, sc.cigars.path, bulk.cigar
 
 # It would be nice to use all training sites for this; however, computing excess
 # cigar scores is O(n^2), n=number of null sites.
-cigar.get.null.sites <- function(object, path=NULL, legacy=TRUE, quiet=FALSE) {
+cigar_get_null_sites <- function(object, path=NULL, legacy=TRUE, quiet=FALSE) {
     if (is.null(path)) {
-        check.slots(object, c('gatk', 'cigar.data'))
+        check_slots(object, c('gatk', 'cigar.data'))
         if (legacy) {
             null.sites <- object@gatk[resampled.training.site==TRUE]
         } else {
             null.sites <- object@gatk[training.site==TRUE]
         }
-        compute.cigar.scores(null.sites)
+        compute_cigar_scores(null.sites)
     } else {
         # When read from disk, scores were already computed
         null.sites <- data.table::fread(path)
@@ -110,11 +110,11 @@ cigar.get.null.sites <- function(object, path=NULL, legacy=TRUE, quiet=FALSE) {
 }
 
 
-setGeneric("compute.excess.cigar.scores", function(object, null.path=NULL, precomputed.path=NULL, legacy=TRUE, quiet=FALSE)
-    standardGeneric("compute.excess.cigar.scores"))
-setMethod("compute.excess.cigar.scores", "SCAN2", function(object, null.path=NULL, precomputed.path=NULL, legacy=TRUE, quiet=FALSE) {
-    check.slots(object, c('gatk', 'static.filter.params', 'cigar.data'))
-    null.sites <- cigar.get.null.sites(object, null.path, legacy, quiet)
+setGeneric("compute_excess_cigar_scores", function(object, null.path=NULL, precomputed.path=NULL, legacy=TRUE, quiet=FALSE)
+    standardGeneric("compute_excess_cigar_scores"))
+setMethod("compute_excess_cigar_scores", "SCAN2", function(object, null.path=NULL, precomputed.path=NULL, legacy=TRUE, quiet=FALSE) {
+    check_slots(object, c('gatk', 'static.filter.params', 'cigar.data'))
+    null.sites <- cigar_get_null_sites(object, null.path, legacy, quiet)
     if (!quiet) {
         if (legacy) {
             cat(sprintf('LEGACY: computing CIGAR op rates only at resampled training sites (n=%d)..\n',
@@ -131,16 +131,16 @@ setMethod("compute.excess.cigar.scores", "SCAN2", function(object, null.path=NUL
         test <- object@gatk[muttype == mt]
         if (is.null(precomputed.path)) {
             pc <- perfcheck("excess CIGAR ops (ID)",
-                    id.scores <- cigar.emp.score(training=null.sites.mt, test=test,
+                    id.scores <- cigar_emp_score(training=null.sites.mt, test=test,
                         which='id', quiet=quiet, legacy=legacy),
                 report.mem=FALSE)
             pc <- perfcheck("excess CIGAR ops (HS)",
-                    hs.scores <- cigar.emp.score(training=null.sites.mt, test=test,
+                    hs.scores <- cigar_emp_score(training=null.sites.mt, test=test,
                         which='hs', quiet=quiet, legacy=legacy),
                 report.mem=FALSE)
             if (!quiet) cat(pc, '\n')
         } else {
-            tab <- read.tabix.data(path=precomputed.path, region=object@region, quiet=quiet)
+            tab <- read_tabix_data(path=precomputed.path, region=object@region, quiet=quiet)
             tab <- tab[muttype == mt]
             id.scores <- tab$id.score
             hs.scores <- tab$hs.score

@@ -9,10 +9,10 @@
 # keep.coords - whether to keep the chrom/pos columns. these files are
 #    basepair resolution, so doubling the memory required for reading
 #    can have a large impact on RAM needed.
-read.depth.2sample <- function(path, sc.sample, bulk.sample, keep.coords=TRUE, region=NULL, quiet=FALSE) {
+read_depth_2sample <- function(path, sc.sample, bulk.sample, keep.coords=TRUE, region=NULL, quiet=FALSE) {
     tf <- Rsamtools::TabixFile(path)
     open(tf)
-    header <- read.tabix.header(tf)
+    header <- read_tabix_header(tf)
     close(tf)
     col.strings <- strsplit(header, '\t')[[1]]
 
@@ -45,7 +45,7 @@ read.depth.2sample <- function(path, sc.sample, bulk.sample, keep.coords=TRUE, r
         cols.to.read[1:2] <- c('character', 'integer')
 
     # Reading in a somewhat preparsed GATK DepthOfCoverage table
-    gatk.doc <- read.tabix.data(path=path, region=region, header=header, quiet=quiet, colClasses=cols.to.read)
+    gatk.doc <- read_tabix_data(path=path, region=region, header=header, quiet=quiet, colClasses=cols.to.read)
 
     colorder <- c(sc.sample, bulk.sample)
     if (keep.coords)
@@ -63,8 +63,8 @@ read.depth.2sample <- function(path, sc.sample, bulk.sample, keep.coords=TRUE, r
 # region can be a GRanges object with a single interval to read only
 # a subset of the GATK table. The table is tabix indexed, so this can
 # be done quickly.
-digest.depth.2sample <- function(path, sc.sample, bulk.sample, clamp.dp=500, region=NULL, quiet=FALSE) {
-    gatk.doc <- read.depth.2sample(path=path,
+digest_depth_2sample <- function(path, sc.sample, bulk.sample, clamp.dp=500, region=NULL, quiet=FALSE) {
+    gatk.doc <- read_depth_2sample(path=path,
         sc.sample=sc.sample, bulk.sample=bulk.sample,
         keep.coords=FALSE, region=region, quiet=quiet)
 
@@ -88,9 +88,9 @@ digest.depth.2sample <- function(path, sc.sample, bulk.sample, clamp.dp=500, reg
 
 # Returns a GRanges object of all ranges passing the minimum depth cutoffs
 # given in min.sc.dp and min.bulk.dp.
-compute.callable.region <- function(path, sc.sample, bulk.sample, min.sc.dp, min.bulk.dp, region=NULL, quiet=FALSE)
+compute_callable_region <- function(path, sc.sample, bulk.sample, min.sc.dp, min.bulk.dp, region=NULL, quiet=FALSE)
 {
-    gatk.doc <- read.depth.2sample(path=path,
+    gatk.doc <- read_depth_2sample(path=path,
         sc.sample=sc.sample, bulk.sample=bulk.sample,
         keep.coords=TRUE, region=region, quiet=quiet)
 
@@ -104,25 +104,25 @@ compute.callable.region <- function(path, sc.sample, bulk.sample, min.sc.dp, min
 
 
 
-setGeneric("mean.coverage", function(x, include.sex.chroms=FALSE) standardGeneric("mean.coverage"))
-setMethod("mean.coverage", "SCAN2", function(x, include.sex.chroms=FALSE) {
-    check.slots(x, 'depth.profile')
-    helper.mean.coverage(x, dptab(x, include.sex.chroms=include.sex.chroms))
+setGeneric("mean_coverage", function(x, include.sex.chroms=FALSE) standardGeneric("mean_coverage"))
+setMethod("mean_coverage", "SCAN2", function(x, include.sex.chroms=FALSE) {
+    check_slots(x, 'depth.profile')
+    helper_mean_coverage(x, dptab(x, include.sex.chroms=include.sex.chroms))
 })
 
-setMethod("mean.coverage", "summary.SCAN2", function(x, include.sex.chroms=FALSE) {
-    helper.mean.coverage(x, dptab(x, include.sex.chroms=include.sex.chroms))
+setMethod("mean_coverage", "summary.SCAN2", function(x, include.sex.chroms=FALSE) {
+    helper_mean_coverage(x, dptab(x, include.sex.chroms=include.sex.chroms))
 })
 
-setMethod("mean.coverage", "list", function(x, include.sex.chroms=FALSE) {
+setMethod("mean_coverage", "list", function(x, include.sex.chroms=FALSE) {
     classes <- sapply(x, class)
     if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
         stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
     }
-    do.call(rbind, lapply(setNames(x, name(x)), mean.coverage))
+    do.call(rbind, lapply(setNames(x, name(x)), mean_coverage))
 })
 
-helper.mean.coverage <- function(x, dptab) {
+helper_mean_coverage <- function(x, dptab) {
     # rows correspond to single cell depth values, starting at 0 (row 1 = #bases at dp=0,
     # row 2 = #bases at dp=1, ...). rownames() actually records dp values as strings.
     # columns correspond to bulk in the same way

@@ -1,8 +1,8 @@
-read.binned.counts <- function(bin.path, gc.path) {
-    binned.counts <- read.tabix.data(path=bin.path,
+read_binned_counts <- function(bin.path, gc.path) {
+    binned.counts <- read_tabix_data(path=bin.path,
         colClasses=list(character='chr', integer=c('start', 'end', 'count')))
 
-    gc.content <- read.tabix.data(path=gc.path,
+    gc.content <- read_tabix_data(path=gc.path,
         colClasses=list(character='chr', integer=c('start', 'end'), numeric='GC'))
     
     binned.counts <- binned.counts[gc.content,,on=.(chr, start, end)]
@@ -15,21 +15,21 @@ read.binned.counts <- function(bin.path, gc.path) {
 # sum of squares minimization.
 #
 # If n.bins > 1, also collapse bins 
-process.binned.counts <- function(object, n.bins=100) {
-    primary.chroms <- c(genome.string.to.chroms(object@genome.string, group='auto'),
-                        genome.string.to.chroms(object@genome.string, group='sex'))
+process_binned_counts <- function(object, n.bins=100) {
+    primary.chroms <- c(genome_string_to_chroms(object@genome.string, group='auto'),
+                        genome_string_to_chroms(object@genome.string, group='sex'))
     bc <- object@binned.counts$sc[chr %in% primary.chroms]
     if (n.bins > 1)
-        bc <- collapse.binned.counts(bc, n.bins)
+        bc <- collapse_binned_counts(bc, n.bins)
 
-    bc <- gc.correct(bc)
-    bc <- segment.cbs(bc, genome.string=object@genome.string, method='garvin')
-    bc <- mimic.ginkgo(bc)
+    bc <- gc_correct(bc)
+    bc <- segment_cbs(bc, genome.string=object@genome.string, method='garvin')
+    bc <- mimic_ginkgo(bc)
 }
 
 
 # Group bins into non-overlapping sets of `n.bins` each and sum them.
-collapse.binned.counts <- function(binned.counts, n.bins) {
+collapse_binned_counts <- function(binned.counts, n.bins) {
     # Get original chromosome order
     chrs.in.order <- binned.counts[!duplicated(chr)]$chr
 
@@ -57,7 +57,7 @@ collapse.binned.counts <- function(binned.counts, n.bins) {
 # 
 # N.B. GC correction is often performed on log-ratios, so we also
 # use a log transform before calculating the residuals.
-gc.correct <- function(binned.counts) {
+gc_correct <- function(binned.counts) {
     # add a pseudocount to allow log() transforms
     binned.counts[, ratio := (count+1) / median(count+1)]
     # f=0.05 greatly decreases the default level of smoothing. taken from
@@ -95,12 +95,12 @@ gc.correct <- function(binned.counts) {
 #       lowratio / cn1,
 # where lowratio is the mean normalized, GC-corrected read count per bin and
 # cn1 is the required change in lowratio to declare a single-copy change.  In
-# this code, `lowratio` is identical to `ratio.gcnorm` estimated by gc.correct().
-# `cn1` is estimated in segment.cbs, but requires a fair amount of additional
+# this code, `lowratio` is identical to `ratio.gcnorm` estimated by gc_correct().
+# `cn1` is estimated in segment_cbs, but requires a fair amount of additional
 # computation.  However, as argued above, `cn1` has no effect on MAPD, so we
 # need not calculate cn1 for MAPD, which allows easy calculation of MAPD at many
 # different bin sizes.
-compute.mapd <- function(ratios) {
+compute_mapd <- function(ratios) {
     median(abs(diff(log2(ratios))))
 }
 
@@ -109,20 +109,20 @@ compute.mapd <- function(ratios) {
 # Rather than let the user specify bins, make binsizes a sequence of powers
 # so that each binning step can be fed into the next step to greatly reduce
 # runtime.
-compute.mapds <- function(binned.counts, starting.width=1000, nbins.cum=2, nbins.max=1024) {
-    mapd1 <- compute.mapd(gc.correct(binned.counts)$ratio.gcnorm)
+compute_mapds <- function(binned.counts, starting.width=1000, nbins.cum=2, nbins.max=1024) {
+    mapd1 <- compute_mapd(gc_correct(binned.counts)$ratio.gcnorm)
     ret.df <- data.frame(binsize=starting.width, mapd=mapd1)
 
     rebinned.counts <- copy(binned.counts)
     nbins <- cumprod(rep(nbins.cum,30))
     nbins <- nbins[nbins <= nbins.max]
     for (n in nbins) {
-        rebinned.counts <- collapse.binned.counts(rebinned.counts, n.bins=nbins.cum)
-        gc.correct(rebinned.counts)
+        rebinned.counts <- collapse_binned_counts(rebinned.counts, n.bins=nbins.cum)
+        gc_correct(rebinned.counts)
         
         ret.df <- rbind(ret.df,
             data.frame(binsize=n*starting.width,
-                mapd=compute.mapd(rebinned.counts$ratio.gcnorm))
+                mapd=compute_mapd(rebinned.counts$ratio.gcnorm))
         )
     }
     ret.df
@@ -139,10 +139,10 @@ compute.mapds <- function(binned.counts, starting.width=1000, nbins.cum=2, nbins
 # corresponding to published pipelines:
 #   baslan - Baslan et al 2012 Nat Protoc
 #   baslan_mod - Modification of Baslan et al (by our lab) used in MAPD calculation
-#            scripts. However, read the note on compute.mapd() as to why segmentation
+#            scripts. However, read the note on compute_mapd() as to why segmentation
 #            does not affect MAPD values.
 #   garvin - Garvin et al 2015 Nat Meth (Ginkgo)
-segment.cbs <- function(binned.counts, genome.string, method=c('baslan', 'baslan_mod', 'garvin')) {
+segment_cbs <- function(binned.counts, genome.string, method=c('baslan', 'baslan_mod', 'garvin')) {
     method <- match.arg(method)
     if (method == 'baslan') {
         seed <- 25
@@ -177,8 +177,8 @@ segment.cbs <- function(binned.counts, genome.string, method=c('baslan', 'baslan
     # and not
     #   chr1 < chr10 < chr11 < ... < chr2 < chr20 < ...
     chrom.order <- c(
-        levels(seqnames(genome.string.to.tiling(genome.string, group='auto'))),
-        levels(seqnames(genome.string.to.tiling(genome.string, group='sex')))
+        levels(seqnames(genome_string_to_tiling(genome.string, group='auto'))),
+        levels(seqnames(genome_string_to_tiling(genome.string, group='sex')))
     )
     # Factors will be sorted correctly. No need to map to integers.
     chr.factor <- factor(binned.counts$chr, levels=chrom.order, ordered=TRUE)
@@ -200,7 +200,7 @@ segment.cbs <- function(binned.counts, genome.string, method=c('baslan', 'baslan
 
 
 # mimic how ginkgo would run on a single cell with no reference.
-mimic.ginkgo <- function(segmented.binned.counts, total.ploidies=seq(1.5,6,by=0.05)) {
+mimic_ginkgo <- function(segmented.binned.counts, total.ploidies=seq(1.5,6,by=0.05)) {
     # Ginkgo: per-segment ratio is the median GC-corrected value for each segment. After
     # all medians are calculated, divide by the mean of those medians so that the mean
     # seg value is 1.

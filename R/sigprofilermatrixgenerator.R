@@ -4,7 +4,7 @@
 # mostly useful for indel classification, but also good for doing TSB on SNVs
 #
 # `df` must be a data.table
-classify.muts <- function(df, genome.string, spectype='SNV',
+classify_muts <- function(df, genome.string, spectype='SNV',
     sample.name='dummy', save.plot=F, auto.delete=T, verbose=FALSE)
 {
     if (!data.table::is.data.table(df))
@@ -121,12 +121,12 @@ genome.to.spmgr.format <- c(
 # N.B.: don't provide a default genome.string; it's dangerous.
 #
 # `df` must be a data.table
-classify.indels <- function(df, genome.string, sample.name='dummy', save.plot=F, auto.delete=T, verbose=FALSE) {
+classify_indels <- function(df, genome.string, sample.name='dummy', save.plot=F, auto.delete=T, verbose=FALSE) {
     # SigProfilerMatrixGenerator returns ID415 by default, which is ID83 plus one of
     # 5 transcription strand states: B, N, Q, T, U. The format of the string is, e.g.,
     #    U:1:Del:T:1
     # Removing the first two characters "U:" leaves an ID83 type.
-    id415 <- classify.muts(df=df, genome.string=genome.to.spmgr.format[genome.string],
+    id415 <- classify_muts(df=df, genome.string=genome.to.spmgr.format[genome.string],
         spectype='ID', sample.name=sample.name, save.plot=save.plot,
         auto.delete=auto.delete, verbose=verbose)
     # id83() converts strings into a factor
