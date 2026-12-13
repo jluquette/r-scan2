@@ -15,6 +15,7 @@ DEPRECATED_compute.spatial.sensitivity.depth <- function(single.cell.id, bulk.id
     progressr::with_progress({
         p <- progressr::progressor(along=1:length(grs.for.parallelization))
         xs <- future.apply::future_lapply(1:length(grs.for.parallelization), function(i) {
+            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             gr <- grs.for.parallelization[i,]
 
             # Only retain grs.for.sens windows that *start* in the
@@ -105,6 +106,7 @@ compute.spatial.sensitivity.abmodel <- function(
         p <- progressr::progressor(along=1:length(grs.for.parallelization))
         p(amount=0, class='sticky', perfcheck(print.header=TRUE))
         xs <- future.apply::future_lapply(1:length(grs.for.parallelization), function(i) {
+            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             gr <- grs.for.parallelization[i,]
 
             # Only retain grs.for.sens windows that *start* in the

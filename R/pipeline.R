@@ -34,11 +34,13 @@ perfcheck <- function(msg, expr, print.header=FALSE, report.mem=TRUE) {
 # restored when the caller exits so that other OpenMP users in the session
 # (e.g., data.table) are not left single-threaded.
 #
-# N.B. only affects the current process. future workers that are separate R
-# processes (e.g., plan(multisession)) are not affected; forked workers
-# (plan(multicore)) inherit the setting.
-single.thread.blas <- function(envir=parent.frame()) {
-    cat('Setting BLAS and OpenMP thread counts to 1. This prevents multithreaded matrix multiplication in chunks where it is undesired.\n')
+# N.B. only affects the current process, and future workers do not inherit
+# it: plan(multisession) workers are separate R processes, and LLVM's OpenMP
+# runtime reinitializes after fork() in plan(multicore) workers. Call this at
+# the start of every future_lapply() worker function as well.
+single.thread.blas <- function(envir=parent.frame(), quiet=FALSE) {
+    if (!quiet)
+        cat('Setting BLAS and OpenMP thread counts to 1. This prevents multithreaded matrix multiplication in chunks where it is undesired.\n')
     old.omp.threads <- RhpcBLASctl::omp_get_max_threads()
     RhpcBLASctl::blas_set_num_threads(1)
     RhpcBLASctl::omp_set_num_threads(1)
@@ -82,6 +84,7 @@ run.chunked.pipeline <- function(object, int.tab, abfits,
         p <- progressr::progressor(along=1:length(grs.for.parallelization))
         p(amount=0, class='sticky', perfcheck(print.header=TRUE))
         xs <- future.apply::future_lapply(1:length(grs.for.parallelization), function(i) {
+            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             gr <- grs.for.parallelization[i,]
 
             # chunked object representing only the genomic region in 'gr'
@@ -263,6 +266,7 @@ make.integrated.table <- function(dummy.object, mmq60.tab, mmq1.tab, phased.vcf,
         p <- progressr::progressor(along=1:length(grs.for.parallelization))
         p(amount=0, class='sticky', perfcheck(print.header=TRUE))
         xs <- future.apply::future_lapply(1:length(grs.for.parallelization), function(i) {
+            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             gr <- grs.for.parallelization[i,]
 
             pc <- perfcheck(paste('read and annotate raw data',i), {
@@ -371,6 +375,7 @@ join.phased.hsnps <- function(dummy.object, bulk.called.vcf, hsnps.vcf,
         p <- progressr::progressor(along=1:length(grs.for.parallelization))
         p(amount=0, class='sticky', perfcheck(print.header=TRUE))
         xs <- future.apply::future_lapply(1:length(grs.for.parallelization), function(i) {
+            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             gr <- grs.for.parallelization[i,]
 
             pc <- perfcheck(paste('read vcfs and join',i), {
@@ -434,6 +439,7 @@ digest.depth.profile <- function(object, matrix.path, clamp.dp=500,
             p <- progressr::progressor(along=1:length(auto.parallel))
             p(amount=0, class='sticky', perfcheck(print.header=TRUE))
             xs <- future.apply::future_lapply(1:length(auto.parallel), function(i) {
+                single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
                 gr <- auto.parallel[i,]
                 pc <- perfcheck(paste('digest.depth.2sample',i),
                     dptab <- digest.depth.2sample(path=matrix.path, sc.sample=object@single.cell,
@@ -465,6 +471,7 @@ digest.depth.profile <- function(object, matrix.path, clamp.dp=500,
                 p <- progressr::progressor(along=1:length(sex.parallel))
                 p(amount=0, class='sticky', perfcheck(print.header=TRUE))
                 xs <- future.apply::future_lapply(1:length(sex.parallel), function(i) {
+                    single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
                     gr <- sex.parallel[i,]
                     pc <- perfcheck(paste('digest.depth.2sample',i),
                         dptab <- digest.depth.2sample(path=matrix.path, sc.sample=object@single.cell,
@@ -500,6 +507,7 @@ make.callable.regions <- function(object, matrix.path, muttype=c('snv', 'indel')
         p <- progressr::progressor(along=1:length(grs.for.parallelization))
         p(amount=0, class='sticky', perfcheck(print.header=TRUE))
         xs <- future.apply::future_lapply(1:length(grs.for.parallelization), function(i) {
+            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             gr <- grs.for.parallelization[i,]
 
             pc <- perfcheck(paste('compute.callable.region',i),
@@ -550,6 +558,7 @@ make.permuted.mutations <- function(sc.sample, muts, callable.bed, genome.string
         p <- progressr::progressor(along=1:n.chunks)
         p(amount=0, class='sticky', perfcheck(print.header=TRUE))
         xs <- future.apply::future_lapply(1:n.chunks, function(i) {
+            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             pc <- perfcheck(paste('make.perms',i), {
                     # The only difference between SNV and indel is the control
                     # parameters - n.sample for SNVs and k for indels.
@@ -641,6 +650,7 @@ mutsig.rescue <- function(object.paths, add.muts, rescue.target.fdr=0.01,
         p <- progressr::progressor(along=1:length(object.paths))
         p(amount=0, class='sticky', perfcheck(print.header=TRUE))
         gatks <- future.apply::future_lapply(1:length(object.paths), function(i) {
+            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             pc <- perfcheck(paste('prepare.object',i), {
                 x <- get(load(object.paths[i]))
                 ret <- reduce.table(data(x), target.fdr=x@call.mutations$target.fdr)
@@ -703,6 +713,7 @@ mutsig.rescue <- function(object.paths, add.muts, rescue.target.fdr=0.01,
         p <- progressr::progressor(along=1:length(object.paths))
         p(amount=0, class='sticky', perfcheck(print.header=TRUE))
         results <- future.apply::future_lapply(1:length(object.paths), function(i) {
+            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             # Summary of old note: do not add any new columns to x@gatk in this
             # lapply. Because the objects are loaded from disk, data.table will
             # duplicate the entire 2.5-3.0 Gb data.table if asked to add a column.
@@ -769,6 +780,7 @@ combine.permutations <- function(perm.files, genome.string, report.mem=TRUE) {
         p <- progressr::progressor(along=1:length(perm.files))
         p(amount=0, class='sticky', perfcheck(print.header=TRUE))
         data <- future.apply::future_lapply(perm.files, function(f) {
+            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             pc <- perfcheck(paste('load', substr(f, max(1, nchar(f)-20), nchar(f))),
                 permdata <- get(load(f)),
                 report.mem=report.mem)
@@ -797,6 +809,7 @@ combine.permutations <- function(perm.files, genome.string, report.mem=TRUE) {
         p <- progressr::progressor(along=1:length(perml[[1]]))
         p(amount=0, class='sticky', perfcheck(print.header=TRUE))
         zperml <- GenomicRanges::GRangesList(future.apply::future_lapply(1:length(perml[[1]]), function(i) {
+            single.thread.blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             pc <- perfcheck(paste('restructure permutations', i), {
                 z <- lapply(perml, function(ps) ps[[i]])
                 names(z) <- NULL # GRanges c() won't combine things with different names
