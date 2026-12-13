@@ -1,17 +1,19 @@
 # Exact comparison of the whole SCAN2 object with a recorded baseline, in
-# legacy and production (mimic_legacy: false) modes. Baselines are recorded
+# legacy and production (mimic_legacy: false) modes, from the prebuilt
+# integrated tables; with SCAN2_TEST_REBUILD=true, also from tables rebuilt
+# from the raw test data, which must give the same result. Baselines are recorded
 # on x86-64 by data-raw/test_baselines/record_test_baselines.R; re-record
 # them only for intended changes to results.
 #
 # expect_equal(tolerance=0) compares values exactly; identical() cannot be
 # used because data.tables carry internal pointers that differ between runs.
 
-expect_matches_baseline <- function(test.data, legacy) {
+expect_matches_baseline <- function(test.data, legacy, rebuild=FALSE) {
     path <- baseline_path(test.data, legacy)
     if (!file.exists(path))
         testthat::skip(paste("no baseline recorded:", path))
     baseline <- readRDS(path)
-    x <- strip_for_baseline(run_testpipe(test.data, legacy=legacy))
+    x <- strip_for_baseline(run_testpipe(test.data, legacy=legacy, rebuild=rebuild))
     for (s in methods::slotNames(baseline))
         expect_equal(methods::slot(x, s), methods::slot(baseline, s), tolerance=0,
             label=paste0("new @", s), expected.label=paste0("baseline @", s))
@@ -42,3 +44,19 @@ test_that("legacy_chr22, production mode, matches its baseline exactly", {
     skip_if_not_x86_64()
     expect_matches_baseline("legacy_chr22", legacy=FALSE)
 })
+
+for (test.data in c("legacy_tiny", "legacy_chr22")) {
+    for (legacy in c(TRUE, FALSE)) {
+        local({
+            td <- test.data; lg <- legacy
+            test_that(sprintf("%s, %s mode, rebuilt integrated table matches the baseline",
+                    td, if (lg) "legacy" else "production"), {
+                skip_on_cran()
+                skip_if_no_rebuild()
+                if (td == "legacy_chr22") skip_if_no_chr22()
+                skip_if_not_x86_64()
+                expect_matches_baseline(td, legacy=lg, rebuild=TRUE)
+            })
+        })
+    }
+}

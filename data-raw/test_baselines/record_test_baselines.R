@@ -25,8 +25,11 @@ for (test.data in test.sets) {
     for (legacy in c(TRUE, FALSE)) {
         mode <- if (legacy) "legacy" else "production"
         cat("Recording", test.data, mode, "mode with", n.cores, "workers\n")
+        # Rebuild the integrated table so the baseline reflects the current
+        # table-building code; the tests check that the prebuilt tables give
+        # the same result.
         x <- testpipe(test.data=test.data, legacy=legacy, n.cores=n.cores,
-            rebuild.integrated.table=!legacy)
+            rebuild.integrated.table=TRUE)
         x@package.version <- "baseline"
         path <- file.path(outdir, paste0(test.data, "_", mode, ".rds"))
         saveRDS(x, path, compress="xz")
