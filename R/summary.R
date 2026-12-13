@@ -678,12 +678,12 @@ summarize_call_mutations_and_mutburden <- function(object,
 
             global.p(amount=0, class='sticky',
                 message=paste0('starting update.static.filter.params, param.string=', param.string))
-            object <- update_static_filter_params(object,
+            object.copy <- update_static_filter_params(object.copy,
                 new.params=list(snv=this.params, indel=this.params), quiet=2)
 
             global.p(amount=0, class='sticky',
                 message=paste0('starting vary.target.fdr(', length(target.fdrs), '). param.string=', param.string))
-            ret <- vary_target_fdr(object, target.fdrs=target.fdrs, make.copy=FALSE, progress=FALSE)
+            ret <- vary_target_fdr(object.copy, target.fdrs=target.fdrs, make.copy=FALSE, progress=FALSE)
 
             global.p(amount=0, class='sticky', message=paste0('finished. param.string=', param.string))
             gg <- gc()

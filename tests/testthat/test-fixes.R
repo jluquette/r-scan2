@@ -105,3 +105,23 @@ test_that("a missing BSgenome package gives a clear error", {
     skip_if(requireNamespace("BSgenome.Mmusculus.UCSC.mm10", quietly=TRUE), "mm10 installed")
     expect_error(scan2:::genome_string_to_bsgenome_object("mm10"), "BSgenome.Mmusculus.UCSC.mm10")
 })
+
+test_that("summarizing mutation calls leaves the object unchanged when preserve.object=TRUE", {
+    skip_on_cran()
+    x <- run_testpipe("legacy_tiny", legacy=FALSE)
+    gatk.before <- data.table::copy(x@gatk)
+    params.before <- x@static.filter.params
+    # A small grid keeps this fast; the bug did not depend on the grid's size.
+    # max.bulk.alt=1 makes burden estimates invalid, which is warned about.
+    utils::capture.output(s <- withCallingHandlers(
+        scan2:::summarize_call_mutations_and_mutburden(x,
+            params.to.test=list(min.sc.dp=c(6, 10), max.bulk.alt=0:1),
+            target.fdrs=c(0.01, 0.1), preserve.object=TRUE, quiet=TRUE),
+        warning=function(w) if (expected_warning(w) ||
+            grepl("burdens will be estimated, but they are invalid", conditionMessage(w), fixed=TRUE))
+            invokeRestart("muffleWarning")))
+    expect_identical(x@gatk, gatk.before)
+    expect_identical(x@static.filter.params, params.before)
+    # one row per parameter set, target FDR and mutation type (snv, indel)
+    expect_equal(nrow(s$metrics), 4 * 2 * 2)
+})
