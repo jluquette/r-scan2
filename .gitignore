@@ -1,0 +1,3 @@
+
+# legacy_chr22 test baselines (~6 MB each) are not in git yet; see data-raw/test_baselines/README.md
+tests/testthat/baselines/legacy_chr22_*.rds
