@@ -1,0 +1,4 @@
+# Build output
+src/*.o
+src/*.so
+src/*.dll
