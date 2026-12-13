@@ -785,7 +785,8 @@ setMethod("compute.static.filters", "SCAN2", function(object, mode=c('new', 'leg
 
         if (mode == 'legacy') {
             object@gatk[muttype == mt, c('cigar.id.test', 'cigar.hs.test') := 
-                list(id.score > idq[muttype], hs.score > hsq[muttype])]
+                list(id.score > object@excess.cigar.scores[[mt]]$id.score.q,
+                     hs.score > object@excess.cigar.scores[[mt]]$hs.score.q)]
         }
 
     }
