@@ -1,4 +1,10 @@
-# some utility functions for comparing results
+# Utility functions for comparing results. Each prints a one-line report and
+# invisibly returns the result, so callers (test.output(), the testthat suite)
+# can check it: list(test, nfail, detail). nfail is NA when the inputs have
+# different lengths.
+test.result <- function(msg, nfail, detail='')
+    invisible(list(test=msg, nfail=nfail, detail=detail))
+
 check.length <- function(a, b, msg) {
     ret <- length(a) != length(b)
     if (ret)
@@ -9,7 +15,7 @@ check.length <- function(a, b, msg) {
 
 test.equal <- function(a, b, msg, verbose=FALSE) {
     if (check.length(a, b, msg))
-        return()
+        return(test.result(msg, NA_integer_, sprintf('different lengths (a=%d, b=%d)', length(a), length(b))))
     nfail <- sum(xor(is.na(a), is.na(b)) | a != b, na.rm=TRUE)
     if (nfail > 0)
         cat(sprintf("test: %-30sFAILED equality (%d sites)\n", msg, nfail))
@@ -17,23 +23,28 @@ test.equal <- function(a, b, msg, verbose=FALSE) {
         if (verbose) cat(sprintf("test: %-30sPASS\n", msg))
         else cat('.')
     }
+    test.result(msg, nfail)
 }
 
 
 test.tol <- function(a, b, msg, tolerance=1e-6, verbose=FALSE) {
     if (check.length(a, b, msg))
-        return()
+        return(test.result(msg, NA_integer_, sprintf('different lengths (a=%d, b=%d)', length(a), length(b))))
     nfail <- sum(xor(is.na(a), is.na(b)) | abs(a-b) > tolerance, na.rm=TRUE)
+    detail <- ''
     if (nfail > 0) {
         cat(sprintf('test: %-30sFAILED equality w/tolerance=%g (%d sites)\n', msg, tolerance, nfail))
         w <- which(xor(is.na(a), is.na(b)) | abs(a - b) > 
             tolerance)
         cat('indexes: '); print(w)
         cat('abs(diffs): '); print(abs(a-b)[w])
+        detail <- sprintf('tolerance=%g; indexes: %s; abs(diffs): %s', tolerance,
+            paste(head(w, 20), collapse=' '), paste(signif(head(abs(a-b)[w], 20), 3), collapse=' '))
     } else {
         if (verbose) cat(sprintf("test: %-30sPASS\n", msg))
         else cat('.')
     }
+    test.result(msg, nfail, detail)
 }
 
 
@@ -49,7 +60,7 @@ test.tol <- function(a, b, msg, tolerance=1e-6, verbose=FALSE) {
 #
 # report.mem - passed to perfcheck(). Each memory report runs gc() twice;
 #       on the test data this more than doubles the runtime.
-testpipe <- function(test.data=c('legacy_tiny', 'legacy_chr22', 'legacy_custom'), verbose=FALSE, custom=NULL, legacy=TRUE, n.cores=future::availableCores(), rebuild.integrated.table=TRUE, report.mem=FALSE)
+testpipe <- function(test.data=c('legacy_tiny', 'legacy_chr22', 'legacy_custom'), verbose=FALSE, custom=NULL, legacy=TRUE, n.cores=parallelly::availableCores(), rebuild.integrated.table=TRUE, report.mem=FALSE)
 {
     if (n.cores > 1) {
         future::plan(future::multicore, workers=n.cores)
@@ -153,6 +164,9 @@ test.output <- function(pipeline.output,
     old.files=attr(pipeline.output, 'testpipe.oldfiles'),
     verbose=TRUE)
 {
+    # Every check's result, invisibly returned as a data.frame with columns
+    # muttype, test, nfail and detail.
+    results <- list()
     for (mt in c('snv', 'indel')) {
         if (test.data != 'legacy_custom') {
             legacy.rda <-
@@ -207,42 +221,41 @@ test.output <- function(pipeline.output,
             rownames(l) <- NULL
         }
 
-        test.equal(l$chr, p$chr, "chr", verbose=verbose)
-        test.equal(l$pos, p$pos, "pos", verbose=verbose)
-        test.equal(l$refnt, p$refnt, "refnt", verbose=verbose)
-        test.equal(l$altnt, p$altnt, "altnt", verbose=verbose)
-        test.equal(l$dbsnp, p$dbsnp, "dbsnp", verbose=verbose)
-        test.equal(l$h25, p$h25, "h25", verbose=verbose)
-        test.equal(l$hunamp, p$bulk.gt, "bulk.gt", verbose=verbose)  # used to be called hunamp, now unambiguously labeled as bulk.gt
-        test.equal(l$dp, p$dp, "dp", verbose=verbose)
-        test.equal(l$af, p$af, "af", verbose=verbose)
-        test.equal(l$bulk.dp, p$bulk.dp, "bulk.dp", verbose=verbose)
-    
-        test.tol(abs(l$gp.mu), abs(p$gp.mu), "gp.mu", verbose=verbose)
-        test.tol(l$gp.sd, p$gp.sd, "gp.sd", verbose=verbose)
-        test.tol(pmin(l$ab,1-l$ab), pmin(p$ab,1-p$ab), "ab", verbose=verbose)
-        test.tol(l$abc.pv, p$abc.pv, "abc.pv", verbose=verbose)
-        test.tol(l$lysis.pv, p$lysis.pv, "lysis.pv", verbose=verbose)
-        test.tol(l$mda.pv, p$mda.pv, "mda.pv", verbose=verbose)
-        test.tol(l$nt, p$nt, "nt", verbose=verbose)
-        test.tol(l$na, p$na, "na", verbose=verbose)
+        results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$chr, p$chr, "chr", verbose=verbose))
+        results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$pos, p$pos, "pos", verbose=verbose))
+        results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$refnt, p$refnt, "refnt", verbose=verbose))
+        results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$altnt, p$altnt, "altnt", verbose=verbose))
+        results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$dbsnp, p$dbsnp, "dbsnp", verbose=verbose))
+        results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$h25, p$h25, "h25", verbose=verbose))
+        # used to be called hunamp, now unambiguously labeled as bulk.gt
+        results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$hunamp, p$bulk.gt, "bulk.gt", verbose=verbose))
+        results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$dp, p$dp, "dp", verbose=verbose))
+        results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$af, p$af, "af", verbose=verbose))
+        results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$bulk.dp, p$bulk.dp, "bulk.dp", verbose=verbose))
+        results[[length(results)+1]] <- c(list(muttype=mt), test.tol(abs(l$gp.mu), abs(p$gp.mu), "gp.mu", verbose=verbose))
+        results[[length(results)+1]] <- c(list(muttype=mt), test.tol(l$gp.sd, p$gp.sd, "gp.sd", verbose=verbose))
+        results[[length(results)+1]] <- c(list(muttype=mt), test.tol(pmin(l$ab,1-l$ab), pmin(p$ab,1-p$ab), "ab", verbose=verbose))
+        results[[length(results)+1]] <- c(list(muttype=mt), test.tol(l$abc.pv, p$abc.pv, "abc.pv", verbose=verbose))
+        results[[length(results)+1]] <- c(list(muttype=mt), test.tol(l$lysis.pv, p$lysis.pv, "lysis.pv", verbose=verbose))
+        results[[length(results)+1]] <- c(list(muttype=mt), test.tol(l$mda.pv, p$mda.pv, "mda.pv", verbose=verbose))
+        results[[length(results)+1]] <- c(list(muttype=mt), test.tol(l$nt, p$nt, "nt", verbose=verbose))
+        results[[length(results)+1]] <- c(list(muttype=mt), test.tol(l$na, p$na, "na", verbose=verbose))
         # the beta in the current SCAN2 table is not derived from the same min.
         # FDR method used in legacy. the old beta is computed internally when
         # calculating the final FDR estimates, but it is not saved in the table.
         #test.tol(l$lysis.beta, p$lysis.beta, "lysis.beta", verbose=verbose)
-        test.tol(l$lysis.fdr, p$lysis.fdr, "lysis.fdr", verbose=verbose)
+        results[[length(results)+1]] <- c(list(muttype=mt), test.tol(l$lysis.fdr, p$lysis.fdr, "lysis.fdr", verbose=verbose))
         #test.tol(l$mda.beta, p$mda.beta, "mda.beta", verbose=verbose)
-        test.tol(l$mda.fdr, p$mda.fdr, "mda.fdr", verbose=verbose)
-
+        results[[length(results)+1]] <- c(list(muttype=mt), test.tol(l$mda.fdr, p$mda.fdr, "mda.fdr", verbose=verbose))
         # test cross sample panel values
         if (mt == 'indel') {
-            test.equal(l$nalleles, p$nalleles, 'panel: nalleles', verbose=verbose)
-            test.equal(l$unique.donors, p$unique.donors, 'panel: unique.donors', verbose=verbose)
-            test.equal(l$unique.cells, p$unique.cells, 'panel: unique.cells', verbose=verbose)
-            test.equal(l$unique.bulks, p$unique.bulks, 'panel: unique.bulks', verbose=verbose)
-            test.equal(l$max.out, p$max.out, 'panel: max.out', verbose=verbose)
-            test.equal(l$sum.out, p$sum.out, 'panel: sum.out', verbose=verbose)
-            test.equal(l$sum.bulk, p$sum.bulk, 'panel: sum.bulk', verbose=verbose)
+            results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$nalleles, p$nalleles, 'panel: nalleles', verbose=verbose))
+            results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$unique.donors, p$unique.donors, 'panel: unique.donors', verbose=verbose))
+            results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$unique.cells, p$unique.cells, 'panel: unique.cells', verbose=verbose))
+            results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$unique.bulks, p$unique.bulks, 'panel: unique.bulks', verbose=verbose))
+            results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$max.out, p$max.out, 'panel: max.out', verbose=verbose))
+            results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$sum.out, p$sum.out, 'panel: sum.out', verbose=verbose))
+            results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$sum.bulk, p$sum.bulk, 'panel: sum.bulk', verbose=verbose))
         }
 
         # CIGARs are necessarily different because the legacy script (which used
@@ -252,29 +265,30 @@ test.output <- function(pipeline.output,
         # exact for these tests to work out.
         if (!is.null(old.files)) {
             if (old.files) {
-                test.tol(l$id.score.y, p$id.score.y, "id.score.y", verbose=verbose)
-                test.tol(l$id.score.x, p$id.score.x, "id.score.x", verbose=verbose)
-                test.tol(l$id.score, p$id.score, "id.score", verbose=verbose)
-                test.tol(l$hs.score.y, p$hs.score.y, "hs.score.y", verbose=verbose)
-                test.tol(l$hs.score.x, p$hs.score.x, "hs.score.x", verbose=verbose)
-                test.tol(l$hs.score, p$hs.score, "hs.score", verbose=verbose)
-                test.tol(l$cigar.id.test, p$cigar.id.test, "cigar.id.test", verbose=verbose)
-                test.tol(l$cigar.hs.test, p$cigar.hs.test, "cigar.hs.test", verbose=verbose)
-        
-                test.equal(l$M.cigars, p$M.cigars, "M.cigars", verbose=verbose)
-                test.equal(l$ID.cigars, p$ID.cigars, "ID.cigars", verbose=verbose)
-                test.equal(l$HS.cigars, p$HS.cigars, "HS.cigars", verbose=verbose)
-                test.equal(l$other.cigars, p$other.cigars, "other.cigars", verbose=verbose)
-                test.equal(l$dp.cigars, p$dp.cigars, "dp.cigars", verbose=verbose)
-                test.equal(l$M.cigars.bulk, p$M.cigars.bulk, "M.cigars.bulk", verbose=verbose)
-                test.equal(l$ID.cigars.bulk, p$ID.cigars.bulk, "ID.cigars.bulk", verbose=verbose)
-                test.equal(l$HS.cigars.bulk, p$HS.cigars.bulk, "HS.cigars.bulk", verbose=verbose)
-                test.equal(l$other.cigars.bulk, p$other.cigars.bulk, "other.cigars.bulk", verbose=verbose)
-                test.equal(l$dp.cigars.bulk, p$dp.cigars.bulk, "dp.cigars.bulk", verbose=verbose)
+                results[[length(results)+1]] <- c(list(muttype=mt), test.tol(l$id.score.y, p$id.score.y, "id.score.y", verbose=verbose))
+                results[[length(results)+1]] <- c(list(muttype=mt), test.tol(l$id.score.x, p$id.score.x, "id.score.x", verbose=verbose))
+                results[[length(results)+1]] <- c(list(muttype=mt), test.tol(l$id.score, p$id.score, "id.score", verbose=verbose))
+                results[[length(results)+1]] <- c(list(muttype=mt), test.tol(l$hs.score.y, p$hs.score.y, "hs.score.y", verbose=verbose))
+                results[[length(results)+1]] <- c(list(muttype=mt), test.tol(l$hs.score.x, p$hs.score.x, "hs.score.x", verbose=verbose))
+                results[[length(results)+1]] <- c(list(muttype=mt), test.tol(l$hs.score, p$hs.score, "hs.score", verbose=verbose))
+                results[[length(results)+1]] <- c(list(muttype=mt), test.tol(l$cigar.id.test, p$cigar.id.test, "cigar.id.test", verbose=verbose))
+                results[[length(results)+1]] <- c(list(muttype=mt), test.tol(l$cigar.hs.test, p$cigar.hs.test, "cigar.hs.test", verbose=verbose))
+                results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$M.cigars, p$M.cigars, "M.cigars", verbose=verbose))
+                results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$ID.cigars, p$ID.cigars, "ID.cigars", verbose=verbose))
+                results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$HS.cigars, p$HS.cigars, "HS.cigars", verbose=verbose))
+                results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$other.cigars, p$other.cigars, "other.cigars", verbose=verbose))
+                results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$dp.cigars, p$dp.cigars, "dp.cigars", verbose=verbose))
+                results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$M.cigars.bulk, p$M.cigars.bulk, "M.cigars.bulk", verbose=verbose))
+                results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$ID.cigars.bulk, p$ID.cigars.bulk, "ID.cigars.bulk", verbose=verbose))
+                results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$HS.cigars.bulk, p$HS.cigars.bulk, "HS.cigars.bulk", verbose=verbose))
+                results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$other.cigars.bulk, p$other.cigars.bulk, "other.cigars.bulk", verbose=verbose))
+                results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$dp.cigars.bulk, p$dp.cigars.bulk, "dp.cigars.bulk", verbose=verbose))
             }
         }
-        test.equal(l$lowmq.test, p$lowmq.test, "lowmq.test", verbose=verbose)
-        test.equal(l$dp.test, p$dp.test, "dp.test", verbose=verbose)
+        results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$lowmq.test, p$lowmq.test, "lowmq.test", verbose=verbose))
+        results[[length(results)+1]] <- c(list(muttype=mt), test.equal(l$dp.test, p$dp.test, "dp.test", verbose=verbose))
         cat('\n')
     }
+
+    invisible(do.call(rbind, lapply(results, as.data.frame, stringsAsFactors=FALSE)))
 }

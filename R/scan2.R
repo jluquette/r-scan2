@@ -462,13 +462,13 @@ setMethod("add.ab.fits", "SCAN2", function(object, path) {
 #   - alim, blim, clim, dlim - starting bounds for the (a,b,c,d) parameter
 #         space.
 setGeneric("compute.ab.fits", function(object, path, chroms, #=1:22,
-    n.cores=future::availableCores(),
+    n.cores=parallelly::availableCores(),
     logp.samples.per.step=20000, refine.n.steps=4, refine.top.n=50,
     n.tiles=250, hsnp.tilesize=100,
     alim=c(-7, 2), blim=c(2, 4), clim=c(-7, 2), dlim=c(2, 6))
     standardGeneric("compute.ab.fits"))
 setMethod("compute.ab.fits", "SCAN2", function(object, path, chroms, #=1:22,
-    n.cores=future::availableCores(),
+    n.cores=parallelly::availableCores(),
     logp.samples.per.step=20000, refine.n.steps=4, refine.top.n=50,
     n.tiles=250, hsnp.tilesize=100,
     alim=c(-7, 2), blim=c(2, 4), clim=c(-7, 2), dlim=c(2, 6)) 
