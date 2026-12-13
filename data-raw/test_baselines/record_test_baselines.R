@@ -3,7 +3,7 @@
 # Run from the package root, with the package installed, on x86-64 (the
 # legacy FDRs differ on arm64; see tests/testthat/helper-scan2.R):
 #
-#   Rscript data-raw/test_baselines/record_test_baselines.R [legacy_tiny|legacy_chr22|all]
+#   Rscript data-raw/test_baselines/record_test_baselines.R [legacy_tiny|legacy_chr22|hg38_tiny|all]
 #
 # Re-record only when a change to results is intended, and say why in the
 # commit message. Outputs must not depend on the number of workers (the
@@ -11,7 +11,7 @@
 
 args <- commandArgs(trailingOnly=TRUE)
 which <- if (length(args) == 0) "legacy_tiny" else args[1]
-test.sets <- if (which == "all") c("legacy_tiny", "legacy_chr22") else which
+test.sets <- if (which == "all") c("legacy_tiny", "legacy_chr22", "hg38_tiny") else which
 
 if (!identical(R.version$arch, "x86_64"))
     stop("record baselines on x86-64 only")

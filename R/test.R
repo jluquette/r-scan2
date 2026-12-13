@@ -58,9 +58,13 @@ test.tol <- function(a, b, msg, tolerance=1e-6, verbose=FALSE) {
 # workers, so a fixed tiling is needed for results to be identical at any
 # n.cores.
 #
+# hg38_tiny (chr22:30-32 Mb, hg38) has no original SCAN-SNV calls, so
+# test.output() cannot check it; it is tested against recorded baselines only
+# (tests/testthat/test-baselines.R).
+#
 # report.mem - passed to perfcheck(). Each memory report runs gc() twice;
 #       on the test data this more than doubles the runtime.
-testpipe <- function(test.data=c('legacy_tiny', 'legacy_chr22', 'legacy_custom'), verbose=FALSE, custom=NULL, legacy=TRUE, n.cores=parallelly::availableCores(), rebuild.integrated.table=TRUE, report.mem=FALSE)
+testpipe <- function(test.data=c('legacy_tiny', 'legacy_chr22', 'hg38_tiny', 'legacy_custom'), verbose=FALSE, custom=NULL, legacy=TRUE, n.cores=parallelly::availableCores(), rebuild.integrated.table=TRUE, report.mem=FALSE)
 {
     if (n.cores > 1) {
         future::plan(future::multicore, workers=n.cores)
@@ -74,7 +78,7 @@ testpipe <- function(test.data=c('legacy_tiny', 'legacy_chr22', 'legacy_custom')
     if (test.data != 'legacy_custom') {
         sc.sample <- 'h25'
         bulk.sample <- 'hunamp'
-        tilewidth <- 1e6        # the legacy datasets are small
+        tilewidth <- 1e6        # the test datasets are small
         fpath <- function(...) system.file('extdata', paste0(test.data, '_', ...), package='scan2')
     } else {
         sc.sample <- custom$sc.sample
@@ -165,6 +169,9 @@ test.output <- function(pipeline.output,
 {
     # Every check's result, invisibly returned as a data.frame with columns
     # muttype, test, nfail and detail.
+    if (test.data == 'hg38_tiny')
+        stop('hg38_tiny has no original SCAN-SNV calls to compare with; it is tested against recorded baselines')
+
     results <- list()
     for (mt in c('snv', 'indel')) {
         if (test.data != 'legacy_custom') {

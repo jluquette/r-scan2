@@ -1,0 +1,33 @@
+bulk_sample: hunamp
+sc_bams:
+    h25: dummy.bam
+analysis_regions:
+- chr22:30000001-31000000
+- chr22:31000001-32000000
+genome: hg38
+# Parameters are those of the parklab/SCAN2 call_mutations run that made
+# this test set (see data-raw/hg38_test_data/README.md), except mimic_legacy,
+# which testpipe() switches off for legacy=FALSE.
+indel_min_sc_alt: 2
+indel_min_sc_dp: 10
+indel_max_bulk_alt: 0
+indel_max_bulk_af: 1
+indel_max_bulk_binom_prob: 1
+indel_min_bulk_dp: 11
+indel_exclude_dbsnp: true
+indel_cigar_id_score_quantile_cutoff: 0.05
+indel_cigar_hs_score_quantile_cutoff: 0.05
+mimic_legacy: true
+sex: female
+snv_min_sc_alt: 2
+snv_min_sc_dp: 6
+snv_max_bulk_alt: 0
+snv_max_bulk_af: 1
+snv_max_bulk_binom_prob: 1
+snv_min_bulk_dp: 11
+snv_exclude_dbsnp: true
+snv_cigar_id_score_quantile_cutoff: 0.05
+snv_cigar_hs_score_quantile_cutoff: 0.05
+target_fdr: 0.01
+amplification:
+    h25: MDA

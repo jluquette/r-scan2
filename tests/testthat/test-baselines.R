@@ -64,7 +64,23 @@ test_that("legacy_chr22, production mode, matches its baseline", {
     expect_matches_baseline("legacy_chr22", legacy=FALSE)
 })
 
-for (test.data in c("legacy_tiny", "legacy_chr22")) {
+# hg38_tiny exercises the hg38 code paths (chr-prefixed contigs, the hg38
+# genome object). It comes from a parklab/SCAN2 run on the same cells
+# realigned to hg38 and has no original SCAN-SNV calls, so the baseline is
+# its only check.
+test_that("hg38_tiny, legacy mode, matches its baseline", {
+    skip_on_cran()
+    skip_if_not_x86_64()
+    expect_matches_baseline("hg38_tiny", legacy=TRUE)
+})
+
+test_that("hg38_tiny, production mode, matches its baseline", {
+    skip_on_cran()
+    skip_if_not_x86_64()
+    expect_matches_baseline("hg38_tiny", legacy=FALSE)
+})
+
+for (test.data in c("legacy_tiny", "legacy_chr22", "hg38_tiny")) {
     for (legacy in c(TRUE, FALSE)) {
         local({
             td <- test.data; lg <- legacy
