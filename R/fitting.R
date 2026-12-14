@@ -1,6 +1,3 @@
-# n.tiles - if NULL, then downsampling is not performed (uses full set of
-#           hSNP training sites).
-
 #' Fit the allele balance model on one chromosome
 #'
 #' Fits the parameters of the Gaussian process that models allele balance
@@ -110,9 +107,6 @@ abmodel_fit_one_chrom <- function(path, sc.sample, chrom, genome.seqinfo,
 }
 
 
-# As name suggests, a random sample is taken here. Must expose a seed so
-# results are reproducible.
-
 #' Downsample training SNPs to random tiles
 #'
 #' Splits the training SNPs, in order, into tiles of `hsnp.tilesize`
@@ -159,9 +153,6 @@ abmodel_downsample_hsnps <- function(hsnps, hsnp.tilesize=100, n.tiles=250, seed
 }
 
 
-# Default values for a/b/c/dlim correspond to the pre-refinment
-# parameter space usually searched.
-
 #' One refinement step of the allele balance model fit
 #'
 #' Scores random parameter sets drawn from the current ranges
@@ -202,6 +193,8 @@ abmodel_refine_parameter_space <-
     function(hsnps, n.chunks=1, n.logp.samples.per.chunk=20000, top.n=50, hsnp.tilesize=100,
     alim=c(-7, 2), blim=c(2, 4), clim=c(-7, 2), dlim=c(2, 6))
 {
+    # Default values for a/b/c/dlim correspond to the pre-refinment
+    # parameter space usually searched.
     cat(sprintf('    param space: a=(%0.3f,%0.3f), b=(%0.3f,%0.3f), c=(%0.3f,%0.3f), d=(%0.3f,%0.3f)\n',
         alim[1], alim[2], blim[1], blim[2], clim[1], clim[2], dlim[1], dlim[2]))
 
@@ -278,11 +271,10 @@ abmodel_shrink_parameter_space <- function(logp.samples, top.n=50) {
 }
 
 
-# Allocate all necessary vectors for the C fitting code.
-# Trying to avoid memory copying since these matrices can be large.
 #' @rdname abmodel_approx_logp
 #' @export
 abmodel_approx_ctx <- function(x, y, d, hsnp.chunksize=100) {
+    # Trying to avoid memory copying since these matrices can be large.
     n <- hsnp.chunksize
 
     # numeric() vectors are initialized to 0 by default.
@@ -297,15 +289,6 @@ abmodel_approx_ctx <- function(x, y, d, hsnp.chunksize=100) {
          K=numeric(n*n),
          A=numeric(n*n))
 }
-
-# ctx is the set of working memory space allocated above
-# IMPORTANT: the main return of this C function is the approximate
-# logp. However, the buffers U, V, B, sqrtW, K and A all contain
-# information about the LAST BLOCK of the Laplace approximation.
-# This means that calling this function with hsnp.chunksize=length(x)
-# (or y or d) returns, among other things, the mode of the Laplace
-# approx.
-# USE THIS WITH CAUTION!
 
 #' Approximate log-likelihood of the allele balance model
 #'
@@ -354,6 +337,14 @@ abmodel_approx_ctx <- function(x, y, d, hsnp.chunksize=100) {
 #' abmodel_approx_logp(a=fit$a, b=fit$b, c=fit$c, d=fit$d, ctx=ctx)
 abmodel_approx_logp <- function(a, b, c, d, ctx,
     max.it=50L, verbose=FALSE) {
+    # ctx is the set of working memory space allocated above
+    # IMPORTANT: the main return of this C function is the approximate
+    # logp. However, the buffers U, V, B, sqrtW, K and A all contain
+    # information about the LAST BLOCK of the Laplace approximation.
+    # This means that calling this function with hsnp.chunksize=length(x)
+    # (or y or d) returns, among other things, the mode of the Laplace
+    # approx.
+    # USE THIS WITH CAUTION!
     result <- .Call(C_laplace_approx_chunk_cpu,
         ctx$hsnp.chunksize, c(a, b, c, d),
         ctx$x, ctx$y, ctx$d, as.integer(length(ctx$x)),
@@ -363,10 +354,6 @@ abmodel_approx_logp <- function(a, b, c, d, ctx,
         PACKAGE="scan2")
     return(result)
 }
-
-# if seed=NULL, don't set it. this assumes that the caller is properly
-# setting the seed to be both: (1) different between parallelized chunks and
-# (2) reproducible
 
 #' Score random allele balance model parameters
 #'
@@ -443,11 +430,6 @@ abmodel_sample <- function(n=1000, alim=c(-7,2), blim=c(2,4), clim=c(-7,2), dlim
 #' plot(d, K_func(d, 0, fit$a, fit$b, fit$c, fit$d), type="l",
 #'     xlab="distance (bp)", ylab="covariance")
 K_func <- function(x, y, a, b, c, d) exp(a - (x - y)^2 / b^2) + exp(c - (x-y)^2 / d^2)
-
-# From Rasmussen & Williams 2006.  Calculates the conditional distn of
-# the latent GP given the observed points without inverting K.  Since
-# the latent GP is MVN, "computing the distribution" only requires
-# solving for the mean and covariance.
 
 #' Predict the allele balance at new positions
 #'
@@ -592,21 +574,18 @@ infer_gp_block <- function(ssnvs, fit, hsnps, ctx, flank=1e5, max.hsnps=150, ver
 }
 
 
-# Update: 3/24/2020: now allows inference at a single hSNP by leaving the
-# hSNP out of the fitting set.
-# "chunks" here are NOT the 250 hSNP blocks used in parameter fitting.
-# "ssnvs" are the candidate sSNVs. the data frame need only have a 'pos'
-#        column, but should only contain candidates from one chromosome
-# "hsnps" should be the phased hSNPs used for fitting, but again only
-#        from one chromosome corresponding to ssnvs.
-# spikein - if set to TRUE, then ssnvs is expected to be a subset of hsnps.
-#           for each spikein snp, AB is estimated by temporarily leaving
-#           the single hsnp out of the training set.
-#           WARNING: spikein is only meant to be used with chunk=1!
 #' @rdname infer_gp1
 #' @export
 infer_gp <- function(ssnvs, fit, hsnps, chunk=2500, flank=1e5, max.hsnps=150,
     verbose=FALSE, spikein=FALSE) {
+    # Update: 3/24/2020: now allows inference at a single hSNP by leaving the
+    # hSNP out of the fitting set.
+    # "chunks" here are NOT the 250 hSNP blocks used in parameter fitting.
+    #
+    # spikein - if set to TRUE, then ssnvs is expected to be a subset of hsnps.
+    #           for each spikein snp, AB is estimated by temporarily leaving
+    #           the single hsnp out of the training set.
+    #           WARNING: spikein is only meant to be used with chunk=1!
 
     if (verbose) cat(sprintf("mode=%s\n", ifelse(spikein, 'spikein', 'somatic')))
     if (spikein) {
@@ -647,19 +626,6 @@ infer_gp <- function(ssnvs, fit, hsnps, chunk=2500, flank=1e5, max.hsnps=150,
 }
 
 
-
-# special case of infer_gp with chunksize=1 and without any assumptions
-# about ssnvs and hsnps overlapping
-#
-# There are several reasons to use chunksize=1.
-# 1. Most importantly, when hSNPs are included in sSNVs (i.e., to use the
-#    leave-one-out strategy), they must be handled one at a time.  It would
-#    be incorrect to simultaneously score any somatic candidates with an
-#    hSNP left out (because of lost information) and it would also be
-#    incorrect to simultaneously score any other hSNPs.
-# 2. Compute efficiency. infer_gp_block requires matrix inversion, which is
-#    >O(n^2), so it is beneficial to make each matrix as small as possible
-#    without sacrificing accuracy.
 
 #' Estimate allele balance at candidate sites
 #'
@@ -717,6 +683,18 @@ infer_gp <- function(ssnvs, fit, hsnps, chunk=2500, flank=1e5, max.hsnps=150,
 infer_gp1 <- function(ssnvs, fit, hsnps, flank=1e5, max.hsnps=150,
     verbose=FALSE)
 {
+    # special case of infer_gp with chunksize=1 and without any assumptions
+    # about ssnvs and hsnps overlapping
+    #
+    # There are several reasons to use chunksize=1.
+    # 1. Most importantly, when hSNPs are included in sSNVs (i.e., to use the
+    #    leave-one-out strategy), they must be handled one at a time.  It would
+    #    be incorrect to simultaneously score any somatic candidates with an
+    #    hSNP left out (because of lost information) and it would also be
+    #    incorrect to simultaneously score any other hSNPs.
+    # 2. Compute efficiency. infer_gp_block requires matrix inversion, which is
+    #    >O(n^2), so it is beneficial to make each matrix as small as possible
+    #    without sacrificing accuracy.
     ssnv.is.hsnp <- ssnvs$pos %in% hsnps$pos
     if (verbose) {
         cat(sprintf("infer.gp: %d/%d loci scheduled for AB estimation are training hSNPs\n",

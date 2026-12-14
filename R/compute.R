@@ -1,12 +1,3 @@
-# For each mutation in `muts`, calculate the distance to the nearest
-# other event in `muts`. If `muts` contains multiple samples and `by.sample`=TRUE,
-# only consider distance to the nearest event in the same sample. Assumes
-# samples are designated by a column named "sample".
-#
-# XXX: Similar to find_nearest_germline, should choose one to keep and delete other.
-# This version is likely better (faster, less memory use) since it's totally
-# handled by data.table.
-
 #' Distance from each mutation to the nearest other mutation
 #'
 #' Adds a column `nearest` to a table of mutations: the distance in base
@@ -30,6 +21,9 @@
 #' compute_nearest(muts, by.sample=FALSE)
 #' muts
 compute_nearest <- function(muts, by.sample=TRUE) {
+    # XXX: Similar to find_nearest_germline, should choose one to keep and delete other.
+    # This version is likely better (faster, less memory use) since it's totally
+    # handled by data.table.
     if (by.sample) {
         muts[order(pos), nearest := pmin(c(Inf, diff(pos)), c(diff(pos), Inf)), by=.(sample, chr)]
     } else {
@@ -38,22 +32,21 @@ compute_nearest <- function(muts, by.sample=TRUE) {
 }
 
 
-# look for hSNPs in ever-larger windows around this chunk. exit as soon as any
-# training hSNPs are found. when using MDA or PTA single cell WGA, there is
-# essentially no useful AB information in hSNPs > 100kb away, but perhaps this
-# won't be the case in future amplification technologies.
-#
-# N.B. hg38 added some contigs that are far away from the 1000 genomes population
-# phasing panel. we used to only use flank=100kb, but in hg38 this sometimes leads
-# to 0 extended training hSNPs and ultimately a failure in infer_gp().
-# Genome-wide AB model estimation for spatial sensitivity covers the whole genome.
-# The short arms of acrocentric chromosomes (e.g., chr22) are so large (16MB) that
-# 10MB extensions are also sometimes necessary.
 #' @rdname get_training_sites_for_abmodel
 #' @export
 get_training_sites_for_abmodel_by_range <- function(region, integrated.table.path,
     single.cell.id, flanks.to.try=10^(5:8), quiet=FALSE)
 {
+    # when using MDA or PTA single cell WGA, there is
+    # essentially no useful AB information in hSNPs > 100kb away, but perhaps this
+    # won't be the case in future amplification technologies.
+    #
+    # N.B. hg38 added some contigs that are far away from the 1000 genomes population
+    # phasing panel. we used to only use flank=100kb, but in hg38 this sometimes leads
+    # to 0 extended training hSNPs and ultimately a failure in infer_gp().
+    # Genome-wide AB model estimation for spatial sensitivity covers the whole genome.
+    # The short arms of acrocentric chromosomes (e.g., chr22) are so large (16MB) that
+    # 10MB extensions are also sometimes necessary.
     for (flank in flanks.to.try) {
         if (!quiet) cat('Importing extended hSNP training data from', integrated.table.path,
                         'with flank size =', flank, '\n')
@@ -229,16 +222,6 @@ compute_ab_given_sites_and_training_data <- function(sites, training.hsnps, ab.f
 
 
 
-# Very simple approximation of how correlation is affected by binomial sampling.
-# Generate correlated normal pairs, which represent a pair of hSNP VAFs (p1, p2).
-# Then sample observed VAFs via {x1,x2}/depth where x1 ~ Bin(p1, depth), x2 ~ Bin(p2, depth)
-# Then calculate observed correlation of the observed VAF pairs.
-#
-# n.samples=1e4 is still a little noisy, especially for low depth.
-#
-# There are many reasons why this is not a particularly accurate model of our
-# data. Its results are only used in diagnostics.
-
 #' Correlation of read-count VAFs after binomial sampling
 #'
 #' A rough simulation of how sampling reads lowers the correlation between
@@ -277,17 +260,6 @@ binomial_effect_on_correlation <- function(cor, depth, n.samples=1e4) {
 }
 
 
-# get an approximate idea of correlation between training hSNPs
-# by only looking at adjacent hSNPs. dist is the distance between
-# them and (phased.af.x, phased.af.y) are the allele frequencies of hSNP i
-# and its upstream neighbor hSNP i+1.
-#
-# bin.breaks - hSNP pairs are grouped into bins based on the distance
-#       between the two hSNPs to compute the observed AF correlation.
-#       bin.breaks defines the distance break points for this binning. 
-#       CAUTION: this function can fail if bin.breaks creates very
-#       small bins (in which there are few or no hSNP pairs).
-
 #' Empirical correlation of allele balance between neighboring SNPs
 #'
 #' A model-free check of the allele balance model: the correlation between
@@ -320,6 +292,8 @@ binomial_effect_on_correlation <- function(cor, depth, n.samples=1e4) {
 #' cors <- approx_abmodel_covariance(x)
 #' print(cors)
 approx_abmodel_covariance <- function(object, bin.breaks=10^(0:5)) {
+    # CAUTION: this function can fail if bin.breaks creates very
+    # small bins (in which there are few or no hSNP pairs).
     # Create a much smaller data.table (~50 Mb for humans) so copying won't be problematic
     tiny.gatk <- object@gatk[training.site == TRUE & muttype == 'snv', .(chr, pos, phased.dp=phased.hap1 + phased.hap2, phased.af=phased.hap1/(phased.hap1 + phased.hap2))]
     setkey(tiny.gatk, chr)   # make chr==this.chr filters fast
@@ -327,6 +301,9 @@ approx_abmodel_covariance <- function(object, bin.breaks=10^(0:5)) {
     ret <- rbindlist(lapply(object@gatk[,chr[1],by=chr]$chr, function(this.chr) {
         # "Join" (just put side-by-side) tiny.gatk[1:n-1,] and tiny.gatk[2:n,]
         z <- tiny.gatk[chr == this.chr]
+        # dist is the distance between
+        # them and (phased.af.x, phased.af.y) are the allele frequencies of hSNP i
+        # and its upstream neighbor hSNP i+1.
         z <- cbind(z[-nrow(z), .(chr.x=chr, pos.x=pos, phased.dp.x=phased.dp, phased.af.x=phased.af)],
                    z[-1,       .(chr.y=chr, pos.y=pos, phased.dp.y=phased.dp, phased.af.y=phased.af)])
         z[, dist := pos.y - pos.x]
@@ -436,12 +413,6 @@ dreads <- function(ys, d, gp.mu, gp.sd, factor=1) { #, ghd=gaussHermiteData(128)
     )
 }
 
-# IMPORTANT: both of the artifact models are symmetric w.r.t. gp.mu
-# (i.e., -gp.mu and +gp.mu will give the same p-values).
-# However, the true mutation model assumes that gp.mu
-# has already been matched to the VAF (by #alt reads) of the somatic
-# candidate, so it is not symmetric.
-
 #' Read count distributions under the mutation and artifact models
 #'
 #' For a site with depth `dp`, returns the probability of each number of
@@ -475,6 +446,11 @@ dreads <- function(ys, d, gp.mu, gp.sd, factor=1) { #, ghd=gaussHermiteData(128)
 #' round(tb, 3)
 #' matplot(tb$dps, tb[, -1], type="l", lty=1, xlab="alt reads", ylab="probability")
 mut_model_tables <- function(dp, gp.mu, gp.sd) {
+    # IMPORTANT: both of the artifact models are symmetric w.r.t. gp.mu
+    # (i.e., -gp.mu and +gp.mu will give the same p-values).
+    # However, the true mutation model assumes that gp.mu
+    # has already been matched to the VAF (by #alt reads) of the somatic
+    # candidate, so it is not symmetric.
     dps=0:dp
     mut=dreads(dps, d=dp, gp.mu=gp.mu, gp.sd=gp.sd)
     pre1=dreads(dps, d=dp, gp.mu=gp.mu, gp.sd=gp.sd, factor=2)
@@ -485,39 +461,6 @@ mut_model_tables <- function(dp, gp.mu, gp.sd) {
     mda <- (mda1 + mda2)/2
     data.frame(dps=dps, mut=mut, pre=pre, mda=mda)
 }
-
-# The alpha cutoff:
-# For each candidate SNV, we can compute the probability of a
-# more extreme event (in terms of the number of alt reads)
-# under each artifact model. This roughly corresponds to alpha,
-# the type I error rate (false positive rate).
-#
-# How to determine an alpha cutoff for calling:
-# To determine a good calling threshold, we want to know how
-# various p-value cutoffs map to false discovery rates (FDRs).
-# For example, if our set of candidate SNVs is 99% artifacts,
-# then an alpha cutoff of 0.05 would produce an FDR of at
-# least 5:1 (~5% of all candidates would be called, 99% of
-# which are artifacts; and we don't know how many of the
-# remaining true mutations would be called, but it must be
-# less than 1% of all candidates). The same 0.05 cutoff would
-# perform very differently on a set of candidate mutations
-# that is only 1% artifact.
-#
-# Estimating the FDR:
-# The FDR estimate is:
-#    FDR = alpha N_A / (alpha N_A + beta N_T).
-# N_T and N_A are estimates for the relative rates of true
-# mutations and artifacts, respectively, and were calculated
-# by comparing VAF distributions between hSNPs and SNV
-# candidates. 'alpha' and 'beta' are computed here:
-# alpha is the probability of incorrectly calling
-# an artifact as a mutation and beta is the probability of
-# correctly calling a true mutation.
-#
-# N.B.:
-# Since these distributions are not unimodal, we define "more
-# significant" as any event with lower probability.
 
 #' Model p-values and power at each site
 #'
@@ -553,6 +496,26 @@ mut_model_tables <- function(dp, gp.mu, gp.sd) {
 #' compute_pvs_and_betas(altreads=c(5, 1, 3), dp=c(10, 20, 12),
 #'     gp.mu=c(0, 0.5, -1), gp.sd=c(0.5, 0.5, 1), verbose=FALSE)
 compute_pvs_and_betas <- function(altreads, dp, gp.mu, gp.sd, verbose=TRUE) {
+    # How to determine an alpha cutoff for calling:
+    # To determine a good calling threshold, we want to know how
+    # various p-value cutoffs map to false discovery rates (FDRs).
+    # For example, if our set of candidate SNVs is 99% artifacts,
+    # then an alpha cutoff of 0.05 would produce an FDR of at
+    # least 5:1 (~5% of all candidates would be called, 99% of
+    # which are artifacts; and we don't know how many of the
+    # remaining true mutations would be called, but it must be
+    # less than 1% of all candidates). The same 0.05 cutoff would
+    # perform very differently on a set of candidate mutations
+    # that is only 1% artifact.
+    #
+    # N_T and N_A are estimates for the relative rates of true
+    # mutations and artifacts, respectively, and were calculated
+    # by comparing VAF distributions between hSNPs and SNV
+    # candidates.
+    #
+    # N.B.:
+    # Since these distributions are not unimodal, we define "more
+    # significant" as any event with lower probability.
     progressr::with_progress({
         p <- progressr::progressor(along=1:(length(dp)/100))
         pab <- mapply(function(altreads, dp, gp.mu, gp.sd, idx) {
@@ -605,13 +568,6 @@ bin_afs <- function(afs, bins=20) {
     tx
 }
 
-# the "rough" interval is not a confidence interval. it is just a
-# heuristic that demonstrates the range of  reasonably consistent
-# somatic mutation burdens
-# WARNING! this is the *callable somatic burden*. if you want an
-# estimate of the total somatic burden genome-wide, there is
-# another function for that provides a better estimate!
-
 #' Bounds on the number of true mutations among candidates
 #'
 #' A heuristic estimate of how many of the somatic candidates in a depth
@@ -651,6 +607,9 @@ bin_afs <- function(afs, bins=20) {
 #' s <- c(30, 20, 10, 8, 4, 1, 0)       # candidates: mostly low VAF artifacts
 #' estimate_somatic_burden(list(g=g, s=s), max.s=sum(s), n.subpops=10)
 estimate_somatic_burden <- function(fc, min.s=1, max.s=5000, n.subpops=10, display=FALSE, rough.interval=0.99) {
+    # WARNING! this is the *callable somatic burden*. if you want an
+    # estimate of the total somatic burden genome-wide, there is
+    # another function for that provides a better estimate!
     sim <- function(n.muts, g, s, n.samples=1000, diagnose=FALSE) {
         n.pass <- .colSums(rmultinom(n=n.samples, size=n.muts, prob=g) <= s, m=length(g), n=n.samples)
         if (diagnose) {
@@ -681,9 +640,6 @@ estimate_somatic_burden <- function(fc, min.s=1, max.s=5000, n.subpops=10, displ
     max.burden <- max(c(0, srange[fraction.embedded >= (1 - rough.interval)/2]))
     c(min=min.burden, max=max.burden)
 }
-
-# {germ,som}.df need only have columns named dp and af
-# estimate the population component of FDR
 
 #' Expected true mutations and artifacts by VAF in one depth class
 #'
@@ -1010,9 +966,6 @@ estimate_fdr_priors_old <- function(candidates, prior.data)
 }
 
 
-# New implementation of above using tables rather than loops
-# Update: try not to pass the whole @gatk table to avoid memory duplication
-
 #' Look up FDR priors for sites
 #'
 #' Returns the expected numbers of true mutations (`nt`) and artifacts
@@ -1039,6 +992,8 @@ estimate_fdr_priors_old <- function(candidates, prior.data)
 #'     prior.data=x@fdr.prior.data$snv)
 estimate_fdr_priors <- function(dp, af, prior.data, use.ghet.loo=FALSE)
 {
+    # New implementation of above using tables rather than loops
+    # Update: try not to pass the whole @gatk table to avoid memory duplication
     # Assign each candidate mutation to a (VAF, DP) bin
     vafbin <- ceiling(af * prior.data$bins)
     vafbin[dp == 0 | vafbin == 0] <- 1
@@ -1055,8 +1010,6 @@ estimate_fdr_priors <- function(dp, af, prior.data, use.ghet.loo=FALSE)
 }
 
 
-
-# Finds the (alpha, beta, FDR) that minimizes FDR
 
 #' Lowest FDR at which a site would be called
 #'
@@ -1090,11 +1043,6 @@ min_fdr <- function(pv, alphas, betas, nt, na) {
     x$fdr[1]
 }
 
-
-# Slower than the current method because the model tables need to
-# be fully calculated to find the min. FDR.
-# Unlike the real legacy code, the alphas and betas corresponding to
-# the minimum FDR are not reported.
 
 #' FDR of each site, as in legacy SCAN2
 #'

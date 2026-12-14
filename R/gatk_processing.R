@@ -51,17 +51,6 @@ read_integrated_table_1sample <- function(path, sample.id, region=NULL, quiet=FA
 }
 
 
-# Some extra work to make sure we only read in the part of the
-# table relevant to one sample. Otherwise, memory can become
-# an issue for projects with 10s-100s of cells.
-#
-# meta.cols - columns that should be read in addition to columns
-#             specific to `sample.id`.
-#
-# region can be a GRanges object with a single interval to read only
-# a subset of the GATK table. The table is tabix indexed, so this can
-# be done quickly.
-
 #' Read the columns of one sample from a multi-sample table
 #'
 #' Reads a tabix-indexed table with one block of columns per sample, keeping
@@ -150,25 +139,10 @@ read_table_1sample <- function(path, sample.id, meta.cols, region=NULL, quiet=FA
 }
 
 
-# annotate `gatk.meta` with 'bulk.gt', 'bulk.dp', 'bulk.af', 'bref' and 'balt' taken from `gatk`,
-# which are the bulk genotype string assigned by HaplotypeCaller, bulk depth, bulk VAF, the number
-# of ref supporting bulk reads and mutation supporting bulk reads.
-#
-# also add the total sum of alt/ref reads across all single cells in the batch.
-#
-# sc.samples - list of all sample IDs supplied to SCAN2 as --sc-bam arguments
-#
-# legacy - SCANSNV's legacy behavior was to sum alt-supporting reads from ALL BAMs
-#          except the named bulk sample to determine somatic candidate sites.
-#          This can cause problems if the user supplies additional single cells
-#          not for primary analysis (like large sets of low-depth cells) or
-#          additional bulks that are not the primary bulk comparison (i.e., bulks
-#          from other tissues).
-#
-# only `gatk.meta` is modified (by reference).
 #' @rdname annotate_gatk
 #' @export
 annotate_gatk_counts <- function(gatk.meta, gatk, bulk.sample, sc.samples, legacy=FALSE, quiet=FALSE) {
+    # sc.samples - list of all sample IDs supplied to SCAN2 as --sc-bam arguments
     col.strings <- colnames(gatk)
     bulk.idx <- Inf
     if (!missing(bulk.sample))
@@ -219,12 +193,6 @@ annotate_gatk_counts <- function(gatk.meta, gatk, bulk.sample, sc.samples, legac
     gatk.meta
 }
 
-
-# `gatk` is a data.table, so all of these updates happen by reference.
-# no need to return the result.
-#
-# This can be slow with add.mutsig, particularly for indels. Best used
-# on chunked data.
 
 #' Annotate a raw GATK table for the integrated table
 #'
@@ -372,7 +340,6 @@ annotate_gatk <- function(gatk, genome.string, add.mutsig=TRUE) {
 }
 
 
-# 'gatk' is a data.table to be modified by reference
 #' @rdname annotate_gatk
 #' @export
 annotate_gatk_lowmq <- function(gatk, path, bulk, region, quiet=FALSE) {
@@ -383,22 +350,20 @@ annotate_gatk_lowmq <- function(gatk, path, bulk, region, quiet=FALSE) {
 }
 
 
-# 'gatk' is a data.table to be modified by reference
-#
-# 'phasing.path' points to a bgzipped, tabix indexed 5 column table with format:
-#       chr, pos, refnt, altnt, phased GT string
-# N.B., the first column name must be "chr"
-#
-# to allow the very simple table join to work well, we assume phasing was
-# restricted to biallelic sites for this individual. while not ideal, the
-# performance of such phasing has been good enough.
-#
-# To annotate phasing status (phased.hap1, phased.hap2) the estimated
-# phase needs to be joined to a single cell table with alt and ref read
-# counts. Based on phase, (alt,ref) maps to either (hap1,hap2) or (hap2,hap1).
 #' @rdname annotate_gatk
 #' @export
 annotate_gatk_phasing <- function(gatk, phasing.path, region, haploid.chroms, quiet=FALSE) {
+    # 'phasing.path' points to a bgzipped, tabix indexed 5 column table with format:
+    #       chr, pos, refnt, altnt, phased GT string
+    # N.B., the first column name must be "chr"
+    #
+    # to allow the very simple table join to work well, we assume phasing was
+    # restricted to biallelic sites for this individual. while not ideal, the
+    # performance of such phasing has been good enough.
+    #
+    # To annotate phasing status (phased.hap1, phased.hap2) the estimated
+    # phase needs to be joined to a single cell table with alt and ref read
+    # counts. Based on phase, (alt,ref) maps to either (hap1,hap2) or (hap2,hap1).
     phase.data <- read_tabix_data(path=phasing.path, region=region, quiet=quiet,
         colClasses=list(character='chr'))
 
@@ -425,13 +390,11 @@ annotate_gatk_phasing <- function(gatk, phasing.path, region, haploid.chroms, qu
 }
 
 
-# if 'panel.path' is NULL, then columns with dummy counts of 0 (so as to
-# not throw off filters) will be joined. this is easily discernable from
-# real data since unique.donors can never be <1 for any non-ref site in
-# this sample (the donor would include this one).
 #' @rdname annotate_gatk
 #' @export
 annotate_gatk_panel <- function(gatk, panel.path, region=NULL, quiet=FALSE) {
+    # if 'panel.path' is NULL, then columns with dummy counts of 0 (so as to
+    # not throw off filters) will be joined.
     if (!is.null(panel.path)) {
         panel <- read_tabix_data(path=panel.path, region=region, quiet=quiet,
             colClasses=list(character='chr'))  # force chromosome to be interpreted as a string
@@ -457,17 +420,6 @@ annotate_gatk_panel <- function(gatk, panel.path, region=NULL, quiet=FALSE) {
 }
 
 
-# Adds a columns `somatic.candidate` to `gatk` by reference. Loci with
-# somatic.candidate=TRUE pass some of the basic requirements to be considered
-# a mutation locus, meaning the site may be a candidate in at least one single
-# cell.
-#
-# if max.bulk.af or max.bulk.binom.prob are 1, then the filter would not remove
-# any sites (except perhaps NA/NaNs).  When that is the case, do not change
-# behavior w.r.t. requiring bulk.gt=0/0.
-#
-# Any filter not dependent on specific single cell info (e.g., min.bulk.dp)
-# should be applied here.
 #' @rdname annotate_gatk
 #' @export
 annotate_gatk_candidate_loci <- function(gatk, snv.min.bulk.dp, snv.max.bulk.alt, snv.max.bulk.af, snv.max.bulk.binom.prob, indel.min.bulk.dp, indel.max.bulk.alt, indel.max.bulk.af, indel.max.bulk.binom.prob, mode=c('new', 'legacy'))
@@ -518,22 +470,6 @@ annotate_gatk_candidate_loci <- function(gatk, snv.min.bulk.dp, snv.max.bulk.alt
 }
 
 
-# Again, modifying 'gatk' by reference.
-# Returns list of resampling auxiliary data with one entry for SNVs and one for indels
-# and modifies `gatk` by reference.
-# FIXME: germline indels, not germline SNVs, were used by legacy SCAN2 calling when
-# downsampling. This is right and wrong in various scenarios:
-#    - For sensitivity estimation, this is WRONG because only hSNPs are used to
-#      in AB model inference. Thus, to best reflect sensitivity due to proximity
-#      to AB model training sites (somatic sites closer to training sites have more
-#      accurate AB estimates and therefore probably higher sensitivity), only hSNPs
-#      should be used.
-#    - For CIGAR op filtering, this is CORRECT because somatic indel CIGAR profiles
-#      should be compared to germline indel CIGAR profiles. Of course, applying certain
-#      CIGAR op filters (indel ops) is actually incorrect either way.
-# In any case, this likely has a relatively insignificant effect so we are leaving it as
-# it was in legacy calling for now.
-
 #' Choose the resampled germline training sites
 #'
 #' Selects, for SNVs and indels separately, a subset of germline training
@@ -575,6 +511,18 @@ annotate_gatk_candidate_loci <- function(gatk, snv.min.bulk.dp, snv.max.bulk.alt
 #'     head(details$snv$selection)
 #' }
 gatk_resample_training_sites <- function(gatk, M=20, seed=0) {
+    # FIXME: germline indels, not germline SNVs, were used by legacy SCAN2 calling when
+    # downsampling. This is right and wrong in various scenarios:
+    #    - For sensitivity estimation, this is WRONG because only hSNPs are used to
+    #      in AB model inference. Thus, to best reflect sensitivity due to proximity
+    #      to AB model training sites (somatic sites closer to training sites have more
+    #      accurate AB estimates and therefore probably higher sensitivity), only hSNPs
+    #      should be used.
+    #    - For CIGAR op filtering, this is CORRECT because somatic indel CIGAR profiles
+    #      should be compared to germline indel CIGAR profiles. Of course, applying certain
+    #      CIGAR op filters (indel ops) is actually incorrect either way.
+    # In any case, this likely has a relatively insignificant effect so we are leaving it as
+    # it was in legacy calling for now.
     ret <- list()
 
     for (mt in c('snv', 'indel')) {
@@ -603,9 +551,6 @@ gatk_resample_training_sites <- function(gatk, M=20, seed=0) {
     return(ret)
 }
 
-
-# Write, bgzip and tabix index the integrated table
-# 'out.tab' is TEMPORARY. The final file is out.tab.gz.
 
 #' Write the integrated table
 #'

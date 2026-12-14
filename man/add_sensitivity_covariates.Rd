@@ -28,11 +28,12 @@ tabix-indexed tables of allele balance model and depth covariates for
 the same tiles, in the same order. Both start with columns \code{chr},
 \code{start}, \code{end}.}
 
-\item{neighborhood.tiles}{Number of tiles on each side of a tile counted
-in its neighbourhood, so the window is \code{1 + 2*neighborhood.tiles}
-tiles. The default of 10 suits 1 kb tiles: for PTA, covariance
-analysis suggests most local allele balance information is within
-10 kb.}
+\item{neighborhood.tiles}{Half the size of each tile's neighbourhood.
+The window is \code{2*neighborhood.tiles} tiles: the
+\code{neighborhood.tiles - 1} tiles before the tile, the tile itself and the
+\code{neighborhood.tiles} tiles after it. The default of 10 suits 1 kb
+tiles: for PTA, covariance analysis suggests most local allele
+balance information is within 10 kb.}
 }
 \value{
 \code{object} with \verb{@spatial.sensitivity} set to a list: \code{data}, the
@@ -59,9 +60,9 @@ For SNVs and indels, counts per tile are added, prefixed by the mutation
 type: training sites (\verb{n.training*}), training sites that pass
 (\verb{n.training.passed*}), somatic calls (\verb{n.calls*}), each split by
 whether the site is on the more or less amplified allele (\code{maj},
-\code{min}), and counts over a neighbourhood of \code{neighborhood.tiles} tiles on
-each side (\verb{*neighborhood}). The
-neighbourhood count measures how much nearby data the allele balance
+\code{min}), and counts over a neighbourhood of \code{2*neighborhood.tiles} tiles
+around each tile (\verb{*neighborhood}; see \code{\link[=count_germline_sites_for_sens]{count_germline_sites_for_sens()}}).
+The neighbourhood count measures how much nearby data the allele balance
 model has, beyond what \code{gp.sd} captures.
 }
 \note{
