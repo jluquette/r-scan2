@@ -343,13 +343,13 @@ setMethod("compute_excess_cigar_scores", "SCAN2", function(object, null.path=NUL
             hs.scores <- tab$hs.score
             # Extra sanity check to ensure read-in data is parallel to the gatk table
             if (nrow(tab) != nrow(test) || any(tab$chr != test$chr))
-                stop('excess cigar score file', path, 'does not exactly match internal table chromosomes')
+                stop('excess cigar score file ', precomputed.path, ' does not exactly match internal table chromosomes')
             if (nrow(tab) != nrow(test) || any(tab$pos != test$pos))
-                stop('excess cigar score file', path, 'does not exactly match internal table positions')
+                stop('excess cigar score file ', precomputed.path, ' does not exactly match internal table positions')
             if (nrow(tab) != nrow(test) || any(tab$refnt != test$refnt))
-                stop('excess cigar score file', path, 'does not exactly match internal table refnt')
+                stop('excess cigar score file ', precomputed.path, ' does not exactly match internal table refnt')
             if (nrow(tab) != nrow(test) || any(tab$altnt != test$altnt))
-                stop('excess cigar score file', path, 'does not exactly match internal table altnt')
+                stop('excess cigar score file ', precomputed.path, ' does not exactly match internal table altnt')
         }
         object@gatk[muttype == mt, c('id.score', 'hs.score') := list(id.scores, hs.scores)]
 

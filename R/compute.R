@@ -611,7 +611,8 @@ estimate_somatic_burden <- function(fc, min.s=1, max.s=5000, n.subpops=10, displ
     # estimate of the total somatic burden genome-wide, there is
     # another function for that provides a better estimate!
     sim <- function(n.muts, g, s, n.samples=1000, diagnose=FALSE) {
-        n.pass <- .colSums(rmultinom(n=n.samples, size=n.muts, prob=g) <= s, m=length(g), n=n.samples)
+        samples <- rmultinom(n=n.samples, size=n.muts, prob=g)
+        n.pass <- .colSums(samples <= s, m=length(g), n=n.samples)
         if (diagnose) {
             boxplot(t(samples))
             lines(s, lwd=2, col=2)

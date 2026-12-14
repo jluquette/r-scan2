@@ -3,6 +3,8 @@
 #'   (`<ref.genome>.fai`) must exist; it lists the contigs.
 #' @export
 helper_vcf_header <- function(object, ref.genome) {
+    if (is.null(ref.genome))
+        stop("no reference FASTA: the configuration has no 'ref' entry. Pass one with config=list(ref='/path/to/genome.fa')")
     # read the FASTA index for the reference
     fai <- read.table(paste0(ref.genome, '.fai'), sep='\t', stringsAsFactors=FALSE)
 

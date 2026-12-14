@@ -740,7 +740,9 @@ digest_depth_profile <- function(object, matrix.path, clamp.dp=500,
 #'
 #' Each chunk is processed with [compute_callable_region()], which keeps
 #' positions with single cell depth of at least `min.sc.dp` and bulk depth of
-#' at least `min.bulk.dp` and merges them into ranges. The input is at base
+#' at least `min.bulk.dp` and merges them into ranges. Both minimums are the
+#' object's static filter parameters for `muttype` (config keys
+#' `snv_min_sc_dp`, `snv_min_bulk_dp` and the `indel_` equivalents). The input is at base
 #' pair resolution and covers nearly the whole genome, so chunks smaller
 #' than the usual 10 Mb are recommended.
 #'
@@ -769,6 +771,8 @@ make_callable_regions <- function(object, matrix.path, muttype=c('snv', 'indel')
     quiet=TRUE, report.mem=TRUE)
 {
     muttype <- match.arg(muttype)
+    min.sc.dp <- object@static.filter.params[[muttype]]$min.sc.dp
+    min.bulk.dp <- object@static.filter.params[[muttype]]$min.bulk.dp
 
     cat('Getting callable regions using', length(grs.for.parallelization), 'chunks.\n')
 
@@ -791,7 +795,7 @@ make_callable_regions <- function(object, matrix.path, muttype=c('snv', 'indel')
     }, enable=TRUE)
 
     gr <- do.call(c, xs)
-    list(regions=gr, sc.sample=sc.sample, bulk.sample=bulk.sample, min.sc.dp=min.sc.dp, min.bulk.dp=min.bulk.dp)
+    list(regions=gr, sc.sample=object@single.cell, bulk.sample=object@bulk, min.sc.dp=min.sc.dp, min.bulk.dp=min.bulk.dp)
 }
 
 

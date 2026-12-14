@@ -41,7 +41,9 @@ file for permutations.
 \details{
 Each chunk is processed with \code{\link[=compute_callable_region]{compute_callable_region()}}, which keeps
 positions with single cell depth of at least \code{min.sc.dp} and bulk depth of
-at least \code{min.bulk.dp} and merges them into ranges. The input is at base
+at least \code{min.bulk.dp} and merges them into ranges. Both minimums are the
+object's static filter parameters for \code{muttype} (config keys
+\code{snv_min_sc_dp}, \code{snv_min_bulk_dp} and the \code{indel_} equivalents). The input is at base
 pair resolution and covers nearly the whole genome, so chunks smaller
 than the usual 10 Mb are recommended.
 }
