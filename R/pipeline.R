@@ -4,7 +4,36 @@
 # report.mem - don't run gc(). each gc() takes 1-2s; on normal whole
 #     genome workloads this is unnoticable, but when running small test
 #     pipelines this can make up 99%+ of the runtime.
+
+#' Time an expression and report memory use
+#'
+#' Evaluates `expr` and returns a one-line report of its CPU and elapsed
+#' time and, optionally, R's memory use. The pipeline functions use it to
+#' log each step of each chunk.
+#'
+#' CPU time is user plus system time, including child processes. With
+#' `report.mem=TRUE`, [gc()] is run before timing and afterwards (`full=TRUE,
+#' reset=TRUE`) to read the memory in use and the peak since the last reset.
+#' Each [gc()] takes 1-2 s: unnoticeable on whole genomes but most of the
+#' runtime on small test data.
+#'
+#' @param msg Label for the step.
+#' @param expr Expression to evaluate, in the caller's environment, so
+#'   assignments inside it are visible afterwards.
+#' @param print.header If `TRUE`, return only the column header line;
+#'   `msg` and `expr` are ignored and nothing is evaluated.
+#' @param report.mem If `TRUE`, report memory use in Mb; otherwise `NA`.
+#' @return A character string: step label, memory used (Mb), peak memory
+#'   (Mb), CPU time (s) and elapsed time (s). With `print.header=TRUE`, the
+#'   header line.
+#' @family pipeline entry points
+#' @template ai-note
+#' @keywords internal
 #' @export
+#' @examples
+#' perfcheck(print.header=TRUE)
+#' perfcheck("sum", s <- sum(as.numeric(1:1e6)), report.mem=FALSE)
+#' s
 perfcheck <- function(msg, expr, print.header=FALSE, report.mem=TRUE) {
     if (print.header) {
         return(sprintf('%45s | %7s %10s %7s %7s',  # add +1 for decimal, +1 for 1 place after decimal
@@ -39,7 +68,37 @@ perfcheck <- function(msg, expr, print.header=FALSE, report.mem=TRUE) {
 # it: plan(multisession) workers are separate R processes, and LLVM's OpenMP
 # runtime reinitializes after fork() in plan(multicore) workers. Call this at
 # the start of every future_lapply() worker function as well.
+
+#' Restrict matrix operations to one thread
+#'
+#' Sets the BLAS and OpenMP thread counts to 1 until the calling function
+#' exits. SCAN2 parallelizes over genome chunks, so multithreaded matrix
+#' operations inside a chunk only compete for cores; one thread also keeps
+#' floating point results independent of the number of cores.
+#'
+#' `RhpcBLASctl::blas_set_num_threads(1)` alone does not work for OpenMP
+#' builds of OpenBLAS (e.g. conda-forge's `openblas=*=openmp*`), so the
+#' OpenMP thread count is also set to 1. The OpenMP setting is restored when
+#' the calling function exits (via [on.exit()] in `envir`), so other OpenMP
+#' users such as data.table are not left single-threaded. The setting
+#' applies to the current process only: future workers do not inherit it,
+#' so call it at the start of every worker function too.
+#'
+#' @param envir Environment of the function whose exit restores the OpenMP
+#'   thread count; by default the caller.
+#' @param quiet If `FALSE`, print a message.
+#' @return Invisibly, the OpenMP thread count before the call.
+#' @family pipeline entry points
+#' @template ai-note
+#' @keywords internal
 #' @export
+#' @examples
+#' f <- function() {
+#'     single_thread_blas(quiet=TRUE)
+#'     RhpcBLASctl::omp_get_max_threads()   # 1 inside f()
+#' }
+#' f()
+#' RhpcBLASctl::omp_get_max_threads()       # restored
 single_thread_blas <- function(envir=parent.frame(), quiet=FALSE) {
     if (!quiet)
         cat('Setting BLAS and OpenMP thread counts to 1. This prevents multithreaded matrix multiplication in chunks where it is undesired.\n')
@@ -62,6 +121,7 @@ single_thread_blas <- function(envir=parent.frame(), quiet=FALSE) {
 #       if any component of what.to.compute is left out, then it will be neither
 #       computed OR read in from file - there will be no columns associated with
 #       that component in the final table.
+#' @rdname run_pipeline
 #' @export
 run_chunked_pipeline <- function(object, int.tab, abfits,
     sccigars, bulkcigars, trainingcigars,
@@ -156,7 +216,84 @@ run_chunked_pipeline <- function(object, int.tab, abfits,
 }
 
 
+#' Run the SCAN2 analysis of one single cell
+#'
+#' Runs every step of the SCAN2 analysis of a single cell on the integrated
+#' table and the precomputed inputs, and returns the analyzed
+#' [SCAN2][SCAN2-class] object with mutation calls, burden and sensitivity.
+#' This is the main step of the SCAN2 pipeline (`call_mutations.R`);
+#' [testpipe()] runs it on test data.
+#'
+#' `run_chunked_pipeline()` does the per-region steps, in parallel over the
+#' chunks of `grs.for.parallelization` with [future.apply::future_lapply()]:
+#' for each chunk it makes a SCAN2 object for the region, reads the
+#' integrated table ([read_integrated_table()]), and, depending on
+#' `what.to.compute`, computes AB estimates and mutation models
+#' ([add_ab_fits()], [compute_ab_estimates()], [compute_models()]) and
+#' excess CIGAR scores ([add_cigar_data()], [compute_excess_cigar_scores()]);
+#' the chunks are then joined with [concat()]. If a precomputed path is
+#' given, that part is read from file instead of computed. A component left
+#' out of `what.to.compute` is neither computed nor read, so its columns are
+#' missing.
+#'
+#' `run_pipeline()` runs `run_chunked_pipeline()` with both components, then
+#' on the whole object: [compute_static_filters()],
+#' [compute_fdr_prior_data()], [compute_fdr()], [call_mutations()] at the
+#' config's `target_fdr`, [add_depth_profile()], [add_binned_counts()],
+#' [compute_mutburden()], [add_sensitivity_covariates()] and
+#' [compute_sensitivity_models()]. If the config sets `mimic_legacy`, the
+#' steps use legacy mode and the random number generator is set back to
+#' Mersenne-Twister after the parallel step, to reproduce very old SCAN2
+#' results. Each step's time and memory are printed with [perfcheck()].
+#'
+#' @param object A [SCAN2][SCAN2-class] object for one single cell, from
+#'   [make_scan()].
+#' @param int.tab Path to the tabix-indexed integrated table, from
+#'   [make_integrated_table()] and [write_integrated_table()].
+#' @param abfits Path to the AB model parameter fits (`.rda`) of the cell.
+#' @param sccigars,bulkcigars Paths to the CIGAR operation count tables of
+#'   the single cell and the bulk at candidate sites.
+#' @param trainingcigars Path to the CIGAR counts at germline training sites,
+#'   the null distribution for excess CIGAR scores.
+#' @param dptab Path to the depth profile (`.rda`) from
+#'   [digest_depth_profile()].
+#' @param sc.binned.counts,bulk.binned.counts,gc.content.bins Paths to the
+#'   binned read counts of the cell and the bulk and the GC content of the
+#'   bins (see [read_binned_counts()]).
+#' @param ab.ests.and.models.path Optional path to a tabix-indexed file of
+#'   precomputed AB estimates and mutation models, read instead of computed.
+#' @param excess.cigar.scores.path Optional path to a tabix-indexed file of
+#'   precomputed excess CIGAR scores.
+#' @param abmodel.covs,depth.covs Paths to the AB model and depth covariate
+#'   tables of the sensitivity windows (see [add_sensitivity_covariates()]).
+#'   Required despite the `NULL` defaults.
+#' @param what.to.compute Which per-chunk parts to compute or read:
+#'   `"ab.ests.and.models"` and/or `"excess.cigar"`.
+#' @param grs.for.parallelization [GenomicRanges::GRanges] of chunks for
+#'   parallel processing.
+#' @param report.mem Passed to [perfcheck()].
+#' @param verbose If `TRUE`, print the messages of each step.
+#' @return The analyzed [SCAN2][SCAN2-class] object. `run_chunked_pipeline()`
+#'   returns the object after the per-chunk steps only.
+#' @family pipeline entry points
+#' @template ai-note
 #' @export
+#' @examples
+#' \dontrun{
+#' # Takes about 40 s; testpipe() runs the same on any shipped test set
+#' f <- function(name) system.file("extdata", paste0("legacy_tiny_", name), package="scan2")
+#' x <- make_scan(single.cell="h25", config.path=f("config.yaml"))
+#' x <- run_pipeline(x, int.tab=f("integrated_table.tab.gz"), abfits=f("fits.rda"),
+#'     sccigars=f("sc_combined_4_files_cigars.tab.gz"),
+#'     bulkcigars=f("bulk_combined_4_files_cigars.tab.gz"),
+#'     trainingcigars=f("cigardata.tab.gz"), dptab=f("sc_dptab.rda"),
+#'     sc.binned.counts=f("sc_binned_counts.tab.gz"),
+#'     bulk.binned.counts=f("bulk_binned_counts.tab.gz"),
+#'     gc.content.bins=f("gc_content_bins.tab.gz"),
+#'     abmodel.covs=f("abmodel_covariates.tab.gz"),
+#'     depth.covs=f("depth_covariates.tab.gz"),
+#'     grs.for.parallelization=analysis_set_tiling_for_parallelization(x, n.cores=1))
+#' }
 run_pipeline <- function(object, int.tab, abfits, sccigars, bulkcigars, trainingcigars, dptab,
     sc.binned.counts, bulk.binned.counts, gc.content.bins,
     ab.ests.and.models.path=NULL,
@@ -254,7 +391,63 @@ run_pipeline <- function(object, int.tab, abfits, sccigars, bulkcigars, training
 # Full GATK annotation pipeline. Creates an annotated integrated table, which
 # contains many site-specific annotations and the full matrix of alt and ref
 # read counts for all single cells and bulks.
+
+#' Build the integrated table of all cells of an individual
+#'
+#' Combines the GATK genotyping tables of all single cells and the bulk with
+#' phasing, low mapping quality counts and the cross-sample panel into one
+#' annotated table of every site, and marks somatic candidates and germline
+#' training sites. This is the SCAN2 pipeline's table integration step
+#' (`integrate_tables.R`); the table is shared by the analyses of all cells.
+#'
+#' The work is done in parallel over the chunks of `grs.for.parallelization`.
+#' For each chunk the high mapping quality GATK table is read and annotated
+#' with per-sample counts, mutation type and signature channel, low mapping
+#' quality alt reads in bulk, phasing, the cross-sample panel and somatic
+#' candidate status (using the static filter parameters in `dummy.object`).
+#' After joining the chunks, germline training sites are resampled (see
+#' `gatk_resample_training_sites()`). Needs the BSgenome package of the
+#' genome, which is loaded first because loading it for the first time
+#' inside a forked worker crashes on macOS.
+#'
+#' With `mimic_legacy` set in the config, legacy annotation is used and the
+#' random number generator is reset to Mersenne-Twister. Legacy resampling
+#' was done one chromosome at a time, so the resampled training sites, and
+#' scores that depend on them like CIGAR scores, only match the old pipeline
+#' for a single-chromosome run.
+#'
+#' @param dummy.object A [SCAN2][SCAN2-class] object with the configuration
+#'   loaded but no single cell, from `make_scan(config.path=...)`. The
+#'   integrated table covers all cells, so a cell-specific object makes no
+#'   sense; but the sex must be right, since 1|1 phased genotypes on haploid
+#'   sex chromosomes are informative for training sites.
+#' @param mmq60.tab,mmq1.tab Paths to the tabix-indexed GATK tables of all
+#'   samples at minimum mapping quality 60 and 1.
+#' @param phased.vcf Path to the tabix-indexed phasing table of germline
+#'   SNPs.
+#' @param panel Optional path to the tabix-indexed cross-sample panel.
+#' @param grs.for.parallelization [GenomicRanges::GRanges] of chunks for
+#'   parallel processing.
+#' @param quiet If `FALSE`, print messages from file reading.
+#' @param report.mem Passed to [perfcheck()].
+#' @return A list: `gatk`, the integrated [data.table::data.table] (write it
+#'   with [write_integrated_table()]), and `resampling.details`. An error if
+#'   there are no somatic candidates, e.g. because the bulk is too closely
+#'   related to the single cells.
+#' @family pipeline entry points
+#' @template ai-note
 #' @export
+#' @examples
+#' \dontrun{
+#' # Needs the BSgenome.Hsapiens.1000genomes.hs37d5 package
+#' f <- function(name) system.file("extdata", paste0("legacy_tiny_", name), package="scan2")
+#' dummy <- make_scan(config.path=f("config.yaml"))
+#' it <- make_integrated_table(dummy, mmq60.tab=f("mmq60.tab.gz"), mmq1.tab=f("mmq1.tab.gz"),
+#'     phased.vcf=f("phase_info.tab.gz"), panel=f("cross_sample_panel.tab.gz"),
+#'     grs.for.parallelization=analysis_set_tiling_for_parallelization(dummy, n.cores=1))
+#' out <- tempfile()
+#' write_integrated_table(inttab=it$gatk, out.tab=out, out.tab.gz=paste0(out, ".gz"))
+#' }
 make_integrated_table <- function(dummy.object, mmq60.tab, mmq1.tab, phased.vcf, panel=NULL,
     grs.for.parallelization=analysis_set_tiling_for_parallelization(dummy.object),
     quiet=TRUE, report.mem=FALSE)
@@ -376,7 +569,45 @@ make_integrated_table <- function(dummy.object, mmq60.tab, mmq1.tab, phased.vcf,
 # quite alot of RAM if read in its entirety.
 #
 # `dummy.object` - this is only used to get grs.for.parallelization.
+
+#' Join bulk-called sites to a VCF of pre-phased SNPs
+#'
+#' Keeps the SNPs of a pre-phased VCF that were also called in the bulk.
+#' This is an alternative to population phasing with SHAPEIT or Eagle when
+#' phase is known in advance, e.g. strain-specific SNPs of crossbred mice
+#' (as in Luquette et al. 2022) or phase from long reads. Used by the SCAN2
+#' pipeline step `join_phased_hsnps.R`.
+#'
+#' Sites are matched on chromosome, position, ID, reference and alternate
+#' allele. The work is done in chunks so that a large VCF such as dbSNP (tens
+#' of GB) is never read whole; chunks with no bulk sites skip reading the
+#' phased VCF.
+#'
+#' @param dummy.object A [SCAN2][SCAN2-class] object with the configuration
+#'   loaded; only used for the default chunks.
+#' @param bulk.called.vcf Path to the tabix-indexed VCF of all sites called
+#'   in bulk.
+#' @param hsnps.vcf Path to the tabix-indexed VCF of phased SNPs, with a
+#'   single phased genotype column.
+#' @param grs.for.parallelization [GenomicRanges::GRanges] of chunks for
+#'   parallel processing.
+#' @param quiet If `FALSE`, print messages from file reading.
+#' @param report.mem Passed to [perfcheck()].
+#' @return A [data.table::data.table] of the phased SNPs called in bulk,
+#'   with VCF columns `chr`, `pos`, `dbsnp`, `refnt`, `altnt`, `qual`,
+#'   `filter`, `info`, `format` (`qual`, `filter` and `info` set to `"."`,
+#'   `format` to `"GT"`) and `phasedgt`.
+#' @family pipeline entry points
+#' @template ai-note
+#' @keywords internal
 #' @export
+#' @examples
+#' \dontrun{
+#' # Needs the bulk VCF and a phased SNP VCF, not shipped with scan2
+#' dummy <- make_scan(config.path="config.yaml")
+#' phased <- join_phased_hsnps(dummy, bulk.called.vcf="bulk_called.vcf.gz",
+#'     hsnps.vcf="phased_hsnps.vcf.gz")
+#' }
 join_phased_hsnps <- function(dummy.object, bulk.called.vcf, hsnps.vcf,
     grs.for.parallelization=analysis_set_tiling_for_parallelization(dummy.object),
     quiet=TRUE, report.mem=FALSE)
@@ -434,7 +665,44 @@ join_phased_hsnps <- function(dummy.object, bulk.called.vcf, hsnps.vcf,
 
 
 
+#' Joint depth distribution of a single cell and the bulk
+#'
+#' Tabulates how many genome positions have each combination of single cell
+#' and bulk sequencing depth. SCAN2 uses this depth profile to estimate the
+#' fraction of the genome where calling is possible. Used by the SCAN2
+#' pipeline step `digest_depth.R`; [add_depth_profile()] reads the saved
+#' result.
+#'
+#' The per-position depths of both samples are read from the joint depth
+#' matrix of all samples, chunk by chunk, with depths above `clamp.dp` set
+#' to `clamp.dp` (see `digest_depth_2sample()`). Autosomes are summed into
+#' one table; each sex chromosome gets its own table, so that, e.g., the
+#' near-zero chrY depth of a female does not distort the autosomal profile.
+#'
+#' @param object A [SCAN2][SCAN2-class] object for one single cell.
+#' @param matrix.path Path to the tabix-indexed joint depth matrix of all
+#'   samples.
+#' @param clamp.dp Depths above this are counted as `clamp.dp`.
+#' @param grs.for.parallelization [GenomicRanges::GRanges] of chunks for
+#'   parallel processing.
+#' @param quiet If `FALSE`, print messages from file reading.
+#' @param report.mem Passed to [perfcheck()].
+#' @return A list: `dptab`, a `(clamp.dp+1) x (clamp.dp+1)` table of
+#'   autosomal position counts by single cell depth (rows) and bulk depth
+#'   (columns), all zero if no autosomes are analyzed; `dptabs.sex`, a list
+#'   of such tables named by sex chromosome (empty if none are analyzed);
+#'   and `clamp.dp`.
+#' @family pipeline entry points
+#' @template ai-note
+#' @keywords internal
 #' @export
+#' @examples
+#' \dontrun{
+#' # Needs the joint depth matrix made by the pipeline
+#' x <- make_scan(single.cell="h25", config.path="config.yaml")
+#' dp <- digest_depth_profile(x, matrix.path="joint_depth_matrix.tab.gz")
+#' with(dp, save(dptab, dptabs.sex, clamp.dp, file="depth_profile.rda"))
+#' }
 digest_depth_profile <- function(object, matrix.path, clamp.dp=500,
     grs.for.parallelization=analysis_set_tiling_for_parallelization(object),
     quiet=TRUE, report.mem=TRUE)
@@ -508,7 +776,40 @@ digest_depth_profile <- function(object, matrix.path, clamp.dp=500,
 
 # Recommended to use smaller tiles than the usual 10 MB. The files processed
 # here are basepair resolution and cover essentially the entire genome.
+
+#' Callable regions of a single cell
+#'
+#' Finds the regions where both the single cell and the bulk have enough
+#' depth for calling, from the joint depth matrix. Used by the SCAN2
+#' pipeline step `make_callable_regions_bed.R`, which writes them as a BED
+#' file for permutations.
+#'
+#' Each chunk is processed with [compute_callable_region()], which keeps
+#' positions with single cell depth of at least `min.sc.dp` and bulk depth of
+#' at least `min.bulk.dp` and merges them into ranges. The input is at base
+#' pair resolution and covers nearly the whole genome, so chunks smaller
+#' than the usual 10 Mb are recommended.
+#'
+#' @param object A [SCAN2][SCAN2-class] object for one single cell.
+#' @param matrix.path Path to the tabix-indexed joint depth matrix of all
+#'   samples.
+#' @param muttype `"snv"` or `"indel"`.
+#' @param grs.for.parallelization [GenomicRanges::GRanges] of chunks for
+#'   parallel processing.
+#' @param quiet If `FALSE`, print messages from file reading.
+#' @param report.mem Passed to [perfcheck()].
+#' @return A list: `regions` (a [GenomicRanges::GRanges] of callable
+#'   regions), `sc.sample`, `bulk.sample`, `min.sc.dp` and `min.bulk.dp`.
+#' @family pipeline entry points
+#' @template ai-note
+#' @keywords internal
 #' @export
+#' @examples
+#' \dontrun{
+#' # Needs the joint depth matrix made by the pipeline
+#' x <- make_scan(single.cell="h25", config.path="config.yaml")
+#' cr <- make_callable_regions(x, matrix.path="joint_depth_matrix.tab.gz", muttype="snv")
+#' }
 make_callable_regions <- function(object, matrix.path, muttype=c('snv', 'indel'),
     grs.for.parallelization=analysis_set_tiling_for_parallelization(object),
     quiet=TRUE, report.mem=TRUE)
@@ -548,7 +849,52 @@ make_callable_regions <- function(object, matrix.path, muttype=c('snv', 'indel')
 #         will spend more time waiting on the overhead of calls to bedtools shuffle.
 # indel.K - reduces the number of random indels generated per iteration. With k=1/50,
 #           about 10 of the rarest indel types are produced per iteration.
+
+#' Make permutations of a cell's mutations in parallel
+#'
+#' Generates `n.permutations` random sets of mutations matching the spectrum
+#' of a cell's calls, within its callable regions, split over `n.chunks`
+#' parallel jobs. Used by the SCAN2 pipeline step `make_permutations.R`.
+#'
+#' The permutations are divided about equally among the chunks; each chunk
+#' runs [make_perms()] with [future.apply::future_lapply()] and
+#' `future.seed`, which gives every chunk its own random stream, and the
+#' results are joined with [concat_perms()]. The seed base is made from the
+#' SHA-1 hash of `sc.sample`, so different cells get different random sites.
+#' The defaults of `snv.N` and `indel.K` are tuned for 100 chunks and 10,000
+#' permutations; lower them if the ratio of permutations to chunks is
+#' smaller. A lower `snv.N` spends more time on `bedtools shuffle` overhead.
+#' Needs bedtools and the genome's BSgenome package (and
+#' SigProfilerMatrixGenerator for indels).
+#'
+#' @param sc.sample Name of the single cell.
+#' @param muts A data.frame of the cell's mutations of one type (see
+#'   [make_perms()]).
+#' @param callable.bed Path to a BED file of the cell's callable regions.
+#' @param genome.string Genome string.
+#' @param genome.file Path to a bedtools genome file.
+#' @param muttype `"snv"` or `"indel"`.
+#' @param n.permutations Total number of permutation sets.
+#' @param snv.N Random SNV sites per round (`n.sample` of [make_perms()]).
+#' @param indel.K Indel generation scale (`k` of [make_perms()]); with
+#'   1/50, about 10 of the rarest indel types are made per round.
+#' @param n.chunks Number of parallel jobs.
+#' @param quiet If `FALSE`, print progress of each chunk.
+#' @param report.mem Passed to [perfcheck()].
+#' @return Invisibly, the combined [make_perms()] result: a list with
+#'   `total.solved`, `seed.base`, `seeds.used`, `muts` and `perms`.
+#' @family pipeline entry points
+#' @template ai-note
+#' @keywords internal
 #' @export
+#' @examples
+#' \dontrun{
+#' # Needs bedtools, a BSgenome package and a callable regions BED file
+#' snvs <- passing(example_scan2(), muttype="snv")
+#' permdata <- make_permuted_mutations("h25", muts=snvs,
+#'     callable.bed="callable_regions.bed", genome.string="hs37d5",
+#'     genome.file="hs37d5.genome", muttype="snv", n.permutations=1000)
+#' }
 make_permuted_mutations <- function(sc.sample, muts, callable.bed, genome.string, genome.file, muttype=c('snv', 'indel'),
     n.permutations=10000, snv.N=1e5, indel.K=1/50, n.chunks=100, quiet=TRUE, report.mem=TRUE)
 {
@@ -632,7 +978,68 @@ make_permuted_mutations <- function(sc.sample, muts, callable.bed, genome.string
 # true.sig - same format as artifact.sigs, but for the spectrum of true mutations.  Should
 #     normally not be specified by the user--these are calculated from the high confidence
 #     mutation calls in the objects and add.muts.
+
+#' Mutation signature-based rescue for a batch of cells
+#'
+#' Rescues likely true mutations that failed calling only as possible
+#' pre-amplification artifacts, using the difference between the true
+#' mutation signature and the artifact signature, for many cells at once.
+#' The cells share one true signature built from all their high quality
+#' calls. This is the SCAN2 pipeline's rescue step (`mutsig_rescue.R`).
+#'
+#' The steps are:
+#'
+#' 1. Load each object and keep its rescue candidates ([reduce_table()]).
+#' 2. Build the true SBS96 and ID83 spectra from the cells' high quality
+#'    calls ([get_high_quality_mutations()]) plus `add.muts`, unless
+#'    `true.sig` is given. Mutation types with no calls are skipped.
+#' 3. Load each object again, run [mutsig_rescue_one()] for each mutation
+#'    type, and save it to its output file.
+#'
+#' Finally the signature homogeneity test p-values of all cells are
+#' corrected for multiple testing, separately for SNVs and indels. Cells are
+#' processed in parallel with [future.apply::future_lapply()]; this needs
+#' about 6 GB of RAM per core.
+#'
+#' @param object.paths Character vector of paths to SCAN2 object `.rda`
+#'   files. Its names must be the output paths, which must not exist yet.
+#' @param add.muts Optional [data.table::data.table] of additional somatic
+#'   mutations, with columns `muttype` and `mutsig`, for building the true
+#'   signature: e.g. from other single cell projects or other technologies
+#'   (NanoSeq, META-CS), if they share the same mutational processes. From
+#'   other SCAN2 runs, use only VAF-based (`pass`) calls, not rescued ones.
+#'   Use with care: technical biases or artifacts of other experiments can
+#'   skew the signature.
+#' @param rescue.target.fdr FDR cutoff for rescued mutations, applied to
+#'   the signature-adjusted FDR.
+#' @param artifact.sigs List with elements `snv` and `indel`: the *names* of
+#'   variables holding the artifact signatures, found with [base::get()]. The
+#'   defaults are signatures derived from 52 human neurons in Luquette et
+#'   al. 2022, shipped as data sets.
+#' @param true.sig Optional list with elements `snv` and `indel` of true
+#'   signatures (as from `as_spectrum(sbs96(...))`); normally computed from
+#'   the calls.
+#' @param quiet Not used.
+#' @param report.mem Passed to [perfcheck()].
+#' @return A list: `muts`, a [data.table::data.table] of all VAF-based and
+#'   rescued calls of the cells (with `sample` and `bulk.sample` columns and
+#'   the cell's genotype column renamed `scgt`), and
+#'   `sig.homogeneity.tests`, a table of the signature homogeneity test of
+#'   each cell and mutation type with Bonferroni, Holm and Benjamini-Hochberg
+#'   adjusted values. The rescued objects are written to the output files as
+#'   a variable named `results`. An error if `object.paths` has no names, an
+#'   output file exists or `add.muts` lacks columns.
+#' @family pipeline entry points
+#' @template ai-note
 #' @export
+#' @examples
+#' \dontrun{
+#' # Needs saved SCAN2 objects of real cells; about 6 GB of RAM per core
+#' in.rdas <- c("cell1/scan2_object.rda", "cell2/scan2_object.rda")
+#' out.rdas <- c("cell1/rescued_object.rda", "cell2/rescued_object.rda")
+#' res <- mutsig_rescue(setNames(in.rdas, out.rdas), rescue.target.fdr=0.01)
+#' res$sig.homogeneity.tests
+#' }
 mutsig_rescue <- function(object.paths, add.muts=NULL, rescue.target.fdr=0.01,
     artifact.sigs=list(snv=utils::data(snv.artifact.signature.v3),
                        indel=utils::data(indel.artifact.signature.v1)),
@@ -786,7 +1193,40 @@ mutsig_rescue <- function(object.paths, add.muts=NULL, rescue.target.fdr=0.01,
 
 # NOT concat_perms - this function combines permutations across samples, not
 # across parallelized chunks of permutation-generation.
+
+#' Combine permutations across cells
+#'
+#' Loads the permutation files of several cells and merges them by
+#' permutation number: permutation `i` of the result holds permutation `i`
+#' of every cell, as one sorted [GenomicRanges::GRanges]. The result is the
+#' null set for testing enrichment of a group of cells' mutations. Used by
+#' the SCAN2 pipeline step `combine_permutations.R`.
+#'
+#' To join chunks of one cell's permutations, use [concat_perms()] instead.
+#' All files must contain the same number of permutations. Memory use can
+#' be large (about 5 GB for the 52 neurons of the PTA paper) because the data
+#' are copied to each worker.
+#'
+#' @param perm.files Paths to `.rda` files, each holding one cell's
+#'   [make_permuted_mutations()] result.
+#' @param genome.string Genome string, for the Seqinfo of the result.
+#' @param report.mem Passed to [perfcheck()].
+#' @return A list: `seed.info`, a data.frame of the sample, file and seeds
+#'   used for each file, and `zperml`, a [GenomicRanges::GRangesList] with
+#'   one element per permutation, each with metadata columns `mutsig` and
+#'   `perm.id`. An error if the files hold different numbers of
+#'   permutations.
+#' @family pipeline entry points
+#' @template ai-note
+#' @keywords internal
 #' @export
+#' @examples
+#' \dontrun{
+#' # Needs permutation files made by the pipeline
+#' p <- combine_permutations(c("cell1_perms.rda", "cell2_perms.rda"),
+#'     genome.string="hs37d5")
+#' p$zperml
+#' }
 combine_permutations <- function(perm.files, genome.string, report.mem=TRUE) {
     genome.seqinfo <- genome_string_to_seqinfo_object(genome.string)
 

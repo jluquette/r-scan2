@@ -4,7 +4,47 @@
 # mostly useful for indel classification, but also good for doing TSB on SNVs
 #
 # `df` must be a data.table
+
+#' Classify mutations with SigProfilerMatrixGenerator
+#'
+#' Writes mutations to a temporary VCF, runs SigProfilerMatrixGenerator on
+#' it and returns the most detailed channel it assigns to each mutation.
+#' Mostly used to classify indels (see [classify_indels()]), but also useful
+#' for transcriptional strand classes of SNVs.
+#'
+#' SigProfilerMatrixGenerator always produces its finest classification,
+#' e.g. SBS6144 for SNVs and ID415 for indels, and is run through its R
+#' interface (via reticulate). It needs Python with SigProfilerMatrixGenerator
+#' and its reference genome installed. Duplicated mutations are removed
+#' before writing the VCF, because SigProfilerMatrixGenerator fails on them;
+#' each input row still gets its class. Chromosome names may have a `chr`
+#' prefix. Results are matched back to `df` by position (SNVs) or by
+#' position and alleles (indels).
+#'
+#' @param df A [data.table::data.table] of mutations with columns `chr`,
+#'   `pos`, `refnt` and `altnt`, sorted by position.
+#' @param genome.string SigProfilerMatrixGenerator genome name, e.g.
+#'   `"GRCh37"`, `"GRCh38"` or `"mm10"` (not the scan2 genome string).
+#' @param spectype `"SNV"` or `"ID"` (indels).
+#' @param sample.name Sample name written to the VCF.
+#' @param save.plot If `TRUE`, have SigProfilerMatrixGenerator plot the
+#'   spectra and copy the plots to the working directory.
+#' @param auto.delete If `TRUE`, delete the temporary directory afterwards.
+#' @param verbose If `TRUE`, show SigProfilerMatrixGenerator's output.
+#' @return A character vector of classes, one per row of `df` (`NA` for
+#'   mutations SigProfilerMatrixGenerator did not classify). If `df` has no
+#'   rows, `df` itself. An error if `df` is not a data.table, for an unknown
+#'   `spectype`, or if the results cannot be matched to `df`.
+#' @family mutation signatures and signature-based rescue
+#' @template ai-note
 #' @export
+#' @examples
+#' \dontrun{
+#' # Needs Python SigProfilerMatrixGenerator and its GRCh37 reference
+#' muts <- data.table::data.table(chr="22", pos=c(30000100L, 30001200L),
+#'     refnt=c("C", "A"), altnt=c("T", "G"))
+#' classify_muts(muts, genome.string="GRCh37", spectype="SNV")
+#' }
 classify_muts <- function(df, genome.string, spectype='SNV',
     sample.name='dummy', save.plot=FALSE, auto.delete=TRUE, verbose=FALSE)
 {
@@ -120,7 +160,35 @@ genome.to.spmgr.format <- c(
 # N.B.: don't provide a default genome.string; it's dangerous.
 #
 # `df` must be a data.table
+
+#' Classify indels into ID83 channels
+#'
+#' Assigns each indel its ID83 channel (indel type, length and repeat or
+#' microhomology context) with SigProfilerMatrixGenerator. scan2 uses it to
+#' annotate indels in the integrated table and in permutations.
+#'
+#' Runs [classify_muts()] with `spectype="ID"`, which gives ID415 classes:
+#' ID83 plus one of 5 transcriptional strand states, e.g. `U:1:Del:T:1`.
+#' The strand prefix is removed. There is deliberately no default genome.
+#' Needs Python with SigProfilerMatrixGenerator and its reference genome.
+#'
+#' @inheritParams classify_muts
+#' @param df A [data.table::data.table] of indels with columns `chr`, `pos`,
+#'   `refnt` and `altnt` (VCF-style, including the anchor base), sorted by
+#'   position.
+#' @param genome.string Genome string: `"hs37d5"`, `"hg38"` or `"mm10"`.
+#' @return An ordered factor of ID83 channels (see [id83()]), one per row
+#'   of `df`.
+#' @family mutation signatures and signature-based rescue
+#' @template ai-note
 #' @export
+#' @examples
+#' \dontrun{
+#' # Needs Python SigProfilerMatrixGenerator and its GRCh37 reference
+#' indels <- data.table::data.table(chr="22", pos=c(30000100L, 30001200L),
+#'     refnt=c("CA", "A"), altnt=c("C", "AT"))
+#' classify_indels(indels, genome.string="hs37d5")
+#' }
 classify_indels <- function(df, genome.string, sample.name='dummy', save.plot=FALSE, auto.delete=TRUE, verbose=FALSE) {
     # SigProfilerMatrixGenerator returns ID415 by default, which is ID83 plus one of
     # 5 transcription strand states: B, N, Q, T, U. The format of the string is, e.g.,

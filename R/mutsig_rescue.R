@@ -2,7 +2,24 @@
 # signature.  Nothing special here, this function just makes it easier
 # to have a consistent definition for high quality mutations across the
 # package code.
+
+#' High quality mutations for building the true mutation signature
+#'
+#' Returns the VAF-based passing calls of one mutation type. Signature
+#' rescue builds the spectrum of true mutations from these, so this function
+#' keeps that definition the same everywhere in scan2.
+#'
+#' @param gatk A [data.table::data.table] of sites with columns `muttype`
+#'   and `pass`, such as `data(x)` for a [SCAN2][SCAN2-class] object `x`.
+#' @param muttype `"snv"` or `"indel"`.
+#' @return The rows of `gatk` with `muttype` equal to `muttype` and
+#'   `pass == TRUE` (possibly none).
+#' @family mutation signatures and signature-based rescue
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' nrow(get_high_quality_mutations(data(x), muttype="snv"))  # none in the tiny example
 get_high_quality_mutations <- function(gatk, muttype=c('snv', 'indel')) {
     mt <- match.arg(muttype)
     gatk[muttype == mt & pass == TRUE]
@@ -12,7 +29,30 @@ get_high_quality_mutations <- function(gatk, muttype=c('snv', 'indel')) {
 # SCAN2 mutation signature rescue is only applied to sites that would
 # pass normally if target.fdr=0.5 (i.e., 50% false discovery rate, which
 # is very high; recommended target.fdr is 0.01 (1%)).
+
+#' Candidate sites for mutation signature rescue
+#'
+#' Reduces a site table to the small set of sites that signature rescue
+#' considers, and labels each with the reasons it was not called.
+#'
+#' Rescue only applies to sites that pass the static filters and would pass
+#' at a target FDR of 50% (`lysis.fdr` and `mda.fdr` both at most 0.5); the
+#' recommended target FDR is 1%. The filter reasons are computed by
+#' [compute_filter_reasons()] at `target.fdr`.
+#'
+#' @param gatk A [data.table::data.table] of sites, such as `data(x)` for a
+#'   [SCAN2][SCAN2-class] object `x`, with the static filter, FDR and test
+#'   columns.
+#' @param target.fdr Target FDR used to compute the filter reasons.
+#' @return A new [data.table::data.table] of the selected rows of `gatk`,
+#'   with an added column `filter.reasons`.
+#' @family mutation signatures and signature-based rescue
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' r <- reduce_table(data(x), target.fdr=0.01)
+#' table(r$filter.reasons)
 reduce_table <- function(gatk, target.fdr) {
     # Filtering with these criteria produces a very small table, so the
     # copy created here is no big deal.
@@ -31,7 +71,65 @@ reduce_table <- function(gatk, target.fdr) {
 # simple.filters - 100-fold faster than full filters. Notably, simple.filters=TRUE
 #   selects just one arbitrary filter when many might apply; simple.filters=FALSED
 #   produces a ';'-separated list of all applicable filters.
+
+#' Reasons each site was or was not called
+#'
+#' Gives each site a label of why it was called or filtered, such as `PASS`,
+#' `RESCUE`, `dbsnp` or `pre.amplification.artifact`. These are the FILTER
+#' values written to VCF files, and the basis for choosing signature rescue
+#' candidates.
+#'
+#' With `simple.filters=FALSE`, every failing test is listed, separated by
+#' `;`. A test whose value is `NA` (e.g. many tests when depth is 0, or the
+#' cross-sample filter for sites not in the panel) counts as failed. This is
+#' slow: about 10 minutes and a lot of memory for a complete table.
+#'
+#' With `simple.filters=TRUE`, about 100 times faster, only the first
+#' applicable label is given, in the order `PASS`, `RESCUE`,
+#' `cross.sample.filter`, `hard.filters` (any static filter),
+#' `pre.amplification.artifact`, `amplification.artifact`, `abc`, else `.`.
+#'
+#' The labels are:
+#'
+#' | Label | Meaning |
+#' |---|---|
+#' | `PASS` | VAF-based passing call (no signature information used) |
+#' | `RESCUE` | Passing call found by signature-based rescue; may be biased toward particular signatures |
+#' | `abc` | Fails the allele balance consistency test |
+#' | `pre.amplification.artifact` | Consistent with an artifact in DNA before amplification (VAF of about AF/2); `lysis.fdr` above the target |
+#' | `amplification.artifact` | Consistent with an artifact in the first round of amplification (about AF/4); `mda.fdr` above the target |
+#' | `hard.filters` | Some static filter failed (`simple.filters=TRUE` only) |
+#' | `cigar.id` | Excess CIGAR insertion/deletion operations compared to bulk |
+#' | `cigar.hs` | Excess CIGAR soft/hard clipping compared to bulk |
+#' | `bulk.lowmq` | Low mapping quality supporting reads in bulk |
+#' | `min.dp` | Too little depth in the single cell |
+#' | `min.sc.alt` | Too few supporting reads in the single cell |
+#' | `max.bulk.alt` | Too many supporting reads in bulk |
+#' | `max.bulk.af` | VAF too high in bulk |
+#' | `max.bulk.binom.prob` | Probability of a bulk heterozygote too high |
+#' | `cross.sample.filter` | Recurrent in the cross-sample panel (only indels are filtered) |
+#' | `dbsnp` | In dbSNP: likely a germline variant missed in bulk |
+#'
+#' @param gatk A [data.table::data.table] of sites with the test, FDR and
+#'   `pass` columns, such as `data(x)` for a [SCAN2][SCAN2-class] object `x`.
+#'   The `RESCUE` label is used only if a `rescue` column exists.
+#' @param target.fdr Target FDR to compare `lysis.fdr` and `mda.fdr` with.
+#' @param simple.filters If `TRUE`, give one label per site (fast); if
+#'   `FALSE`, all applicable labels.
+#' @param return.filter.descriptions If `TRUE`, return the named vector of
+#'   label descriptions instead; the other arguments are ignored.
+#' @return A character vector with one entry per row of `gatk`. With
+#'   `simple.filters=FALSE`, a passing site's string starts with `PASS` and
+#'   a site failing nothing is `""`. With `return.filter.descriptions=TRUE`,
+#'   a named character vector of descriptions.
+#' @family mutation signatures and signature-based rescue
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' compute_filter_reasons(data(x)[1:5], target.fdr=0.01)
+#' compute_filter_reasons(data(x)[1:5], target.fdr=0.01, simple.filters=TRUE)
+#' names(compute_filter_reasons(return.filter.descriptions=TRUE))
 compute_filter_reasons <- function(gatk, target.fdr, simple.filters=FALSE, return.filter.descriptions=FALSE) {
     filter.descriptions <- c(
         PASS='VAF-based passing call (i.e., no mutation signature information was used)',
@@ -103,7 +201,60 @@ compute_filter_reasons <- function(gatk, target.fdr, simple.filters=FALSE, retur
 }
 
 
+#' Rescue mutations in one cell by mutation signature
+#'
+#' Rescues candidate mutations of one type in a [SCAN2][SCAN2-class] object
+#' whose only reason for failing was a likely pre-amplification artifact,
+#' when their mutation channel is much more typical of true mutations than of
+#' artifacts. [mutsig_rescue()] runs it on many cells with a shared true
+#' signature.
+#'
+#' The candidates are the sites from [reduce_table()] whose filter reason is
+#' exactly `pre.amplification.artifact`. Their spectrum is fit as a mix of
+#' `true.sig` and `artifact.sig` by [get_sig_score()], which gives each
+#' channel a log10 ratio of artifact to true probability. For each
+#' candidate, `rweight = 10^-ratio` of its channel, and the FDR is
+#' recomputed as
+#' `rescue.fdr = lysis.pv / (lysis.pv + lysis.beta * rweight * nt/na)`.
+#' Candidates not already passing with `rescue.fdr <= rescue.target.fdr`
+#' are rescued.
+#'
+#' The columns `rescue.candidate`, `rweight`, `rescue.fdr` and `rescue` of
+#' `object@gatk` are updated by reference: since the table can be 2.5-3 GB,
+#' it is not copied. Finally the signature homogeneity test
+#' ([sig_homogeneity_test()]) of the cell's passing calls against
+#' `true.sig` is run.
+#'
+#' @param object A [SCAN2][SCAN2-class] object with called mutations. Its
+#'   `gatk` table is modified by reference. `summary.SCAN2` objects are not
+#'   supported.
+#' @param artifact.sig Artifact signature: a probability vector over the
+#'   SBS96 (SNV) or ID83 (indel) channels, named like the levels of
+#'   [sbs96()] or [id83()], e.g. the `snv.artifact.signature.v3` data set.
+#' @param true.sig Signature of true mutations, in the same format, e.g.
+#'   `as_spectrum(sbs96(mutsigs))` of high quality calls.
+#' @param target.fdr Target FDR used to find candidates; by default the one
+#'   used for calling.
+#' @param rescue.target.fdr FDR cutoff applied to `rescue.fdr`.
+#' @param muttype `"snv"` or `"indel"`.
+#' @return A list: `rescue.target.fdr`, `sig.homogeneity.test` (p-value),
+#'   `postp` (per-channel log10 artifact/true ratio), `test.spectrum` (the
+#'   candidates' spectrum), `true.sig`, `artifact.sig`, `nmuts` (number of
+#'   candidates), `weight.true`, `weight.artifact` and `relative.error` of
+#'   the fit. [mutsig_rescue()] stores it in `object@mutsig.rescue[[muttype]]`.
+#' @family mutation signatures and signature-based rescue
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' utils::data(snv.artifact.signature.v3, package="scan2")
+#' # A flat true signature, for illustration only
+#' flat <- as_spectrum(sbs96(levels(sbs96(character(0)))))
+#' y <- data.table::copy(x)   # rescue modifies the table by reference
+#' r <- mutsig_rescue_one(y, artifact.sig=snv.artifact.signature.v3,
+#'     true.sig=flat, muttype="snv")
+#' r$nmuts
+#' table(y@gatk$rescue)
 mutsig_rescue_one <- function(object, artifact.sig, true.sig,
     target.fdr=object@call.mutations$target.fdr,
     rescue.target.fdr=0.01, muttype=c('snv', 'indel'))
@@ -186,7 +337,42 @@ mutsig_rescue_one <- function(object, artifact.sig, true.sig,
 # mutsigs - mutation signature channel values for each mutation under
 #    consideration for rescue.  DO NOT call as_spectrum() before calling
 #    get_sig_score().
+
+#' Score mutation channels as true or artifact by signature fitting
+#'
+#' Fits a set of mutations as a non-negative mix of a true mutation
+#' signature and an artifact signature, then scores each channel by how much
+#' more likely it is to come from the artifact. Used by
+#' [mutsig_rescue_one()].
+#'
+#' The spectrum of `mutsigs` is fit with [pracma::lsqnonneg()]. `eps` is
+#' added to both weights so that their ratio always exists; because the
+#' spectrum is normalized to sum to 1, the weights are on a comparable scale,
+#' but `eps` can matter when a weight is small. The score of channel `c` is
+#' `log10(artifact.sig[c] * w.artifact) - log10(true.sig[c] * w.true)`:
+#' above 0, the channel is more likely artifact; below 0, more likely true.
+#'
+#' @param mutsigs Factor of mutation channels, one per mutation, as from
+#'   [sbs96()] or [id83()]. Do not convert it with [as_spectrum()] first.
+#' @param true.sig,artifact.sig Signatures: probability vectors over the
+#'   same channels.
+#' @param eps Value added to each fitted weight.
+#' @return A list: `postp` (the score of every channel, a named table),
+#'   `weight.true` and `weight.artifact` (fitted weights plus `eps`) and
+#'   `rel.error` (relative residual of the fit; `NaN` if `mutsigs` is
+#'   empty).
+#' @family mutation signatures and signature-based rescue
+#' @template ai-note
 #' @export
+#' @examples
+#' utils::data(snv.artifact.signature.v3, package="scan2")
+#' art <- snv.artifact.signature.v3
+#' flat <- as_spectrum(sbs96(levels(sbs96(character(0)))))
+#' set.seed(1)
+#' muts <- sbs96(sample(names(art), 50, replace=TRUE, prob=art))
+#' sc <- get_sig_score(mutsigs=muts, true.sig=flat, artifact.sig=art)
+#' sc$weight.artifact
+#' head(sort(sc$postp))
 get_sig_score <- function(mutsigs, true.sig, artifact.sig, eps=0.001) {
     # pracma::lsqnonneg needs a vector; a 'table' doesn't cut it
     test.spectrum <- as.numeric(as_spectrum(mutsigs))
@@ -212,7 +398,40 @@ get_sig_score <- function(mutsigs, true.sig, artifact.sig, eps=0.001) {
 }
 
 
+#' Test whether a cell's mutation spectrum fits the true signature
+#'
+#' Tests whether a cell's mutations could plausibly be a sample from the
+#' true mutation signature. A low p-value suggests the cell's spectrum
+#' differs from the others', e.g. because of a different mutational process
+#' or artifacts. [mutsig_rescue()] runs it on every cell.
+#'
+#' `sig_homogeneity_test()` counts the cell's high quality calls (see
+#' [get_high_quality_mutations()]) per channel and calls
+#' `sig_homogeneity_test_vs_sig()`. That is a Monte Carlo exact multinomial
+#' test: it draws `n.samples` spectra with the same number of mutations from
+#' `true.sig` and returns the fraction that are less probable than the
+#' observed one.
+#'
+#' @param object A [SCAN2][SCAN2-class] object.
+#' @param true.sig Signature of true mutations: a probability vector over
+#'   the SBS96 or ID83 channels.
+#' @param muttype `"snv"` or `"indel"`.
+#' @param true.muts Table of mutation counts per channel, in the channel
+#'   order of `true.sig` (e.g. `table(sbs96(mutsigs))`).
+#' @param n.samples Number of random spectra.
+#' @param seed Random seed, for reproducibility.
+#' @return The p-value, between 0 and 1. With no mutations it is 0.
+#' @family mutation signatures and signature-based rescue
+#' @template ai-note
 #' @export
+#' @examples
+#' utils::data(snv.artifact.signature.v3, package="scan2")
+#' art <- snv.artifact.signature.v3
+#' set.seed(2)
+#' obs <- table(sbs96(sample(names(art), 40, replace=TRUE, prob=art)))
+#' sig_homogeneity_test_vs_sig(obs, art, n.samples=1000)   # drawn from art: large
+#' flat <- as_spectrum(sbs96(levels(sbs96(character(0)))))
+#' sig_homogeneity_test_vs_sig(obs, flat, n.samples=1000)  # does not fit: small
 sig_homogeneity_test <- function(object, true.sig, muttype=c('snv', 'indel')) {
     muttype <- match.arg(muttype)
     true.muts <- get_high_quality_mutations(data(object), muttype=muttype)
@@ -225,6 +444,7 @@ sig_homogeneity_test <- function(object, true.sig, muttype=c('snv', 'indel')) {
 }
 
 
+#' @rdname sig_homogeneity_test
 #' @export
 sig_homogeneity_test_vs_sig <- function(true.muts, true.sig, n.samples=1e5, seed=10) {
     withr::local_seed(seed)   # for reproducibility

@@ -38,5 +38,9 @@ x
 }
 \seealso{
 \code{\link[=testpipe]{testpipe()}}, which builds the same object and checks it.
+
+Other testing:
+\code{\link[=test_output]{test_output()}},
+\code{\link[=testpipe]{testpipe()}}
 }
 \concept{testing}

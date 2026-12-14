@@ -1,3 +1,7 @@
+#' @describeIn show_gatk Print a whole [SCAN2][SCAN2-class] object: a header
+#'   (versions, genome, cell and bulk IDs, sex, region) followed by each
+#'   `show_*()` section in pipeline order. Called when an object is
+#'   auto-printed.
 setMethod("show", "SCAN2", function(object) {
     cat("#", is(object)[[1]], "\n")
     cat("# r-scan2 package version:", object@package.version, "\n")
