@@ -20,9 +20,10 @@ total length of the reference minus chrX, chrY and chrM, times two. It is
 the default \code{gbp.per.genome} of \code{\link[=compute_mutburden]{compute_mutburden()}}.
 }
 \details{
-The sizes are fixed constants from the UCSC genome size statistics. The
-total includes every contig in the reference (93 for hs37d5, 455 for hg38,
-66 for mm10), so unplaced and unlocalized contigs count as autosomal.\tabular{ll}{
+The sizes are fixed constants from the UCSC genome size statistics: hg19
+(93 contigs, used for hs37d5), hg38 (455 contigs, including alternate
+haplotypes) and mm10 (66 contigs). Every contig other than X, Y and M
+counts as autosomal, including unplaced and unlocalized ones.\tabular{ll}{
    Genome \tab Gbp \cr
    hs37d5 \tab 5.845001134 \cr
    hg38 \tab 5.992002452 \cr
