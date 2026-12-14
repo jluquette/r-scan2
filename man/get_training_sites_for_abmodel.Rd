@@ -17,7 +17,6 @@ get_training_sites_for_abmodel(
   object,
   region,
   integrated.table.path = object@integrated.table.path,
-  seqinfo = genome_string_to_seqinfo_object(object@genome.string),
   quiet = FALSE
 )
 }

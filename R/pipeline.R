@@ -244,7 +244,6 @@ run_chunked_pipeline <- function(object, int.tab, abfits,
 #'   precomputed excess CIGAR scores.
 #' @param abmodel.covs,depth.covs Paths to the AB model and depth covariate
 #'   tables of the sensitivity windows (see [add_sensitivity_covariates()]).
-#'   Required despite the `NULL` defaults.
 #' @param what.to.compute Which per-chunk parts to compute or read:
 #'   `"ab.ests.and.models"` and/or `"excess.cigar"`.
 #' @param grs.for.parallelization [GenomicRanges::GRanges] of chunks for
@@ -276,8 +275,8 @@ run_pipeline <- function(object, int.tab, abfits, sccigars, bulkcigars, training
     sc.binned.counts, bulk.binned.counts, gc.content.bins,
     ab.ests.and.models.path=NULL,
     excess.cigar.scores.path=NULL,
-    abmodel.covs=NULL,
-    depth.covs=NULL,
+    abmodel.covs,
+    depth.covs,
     grs.for.parallelization=analysis_set_tiling_for_parallelization(object),
     report.mem=TRUE, verbose=TRUE)
 {
@@ -893,7 +892,7 @@ make_permuted_mutations <- function(sc.sample, muts, callable.bed, genome.string
         }, future.seed=0)  # this is REQUIRED for make_perms()
     }, enable=TRUE)
 
-    perms <- concat_perms(xs)
+    concat_perms(xs)
 }
 
 
@@ -937,7 +936,6 @@ make_permuted_mutations <- function(sc.sample, muts, callable.bed, genome.string
 #' @param true.sig Optional list with elements `snv` and `indel` of true
 #'   signatures (as from `as_spectrum(sbs96(...))`); normally computed from
 #'   the calls.
-#' @param quiet Not used.
 #' @param report.mem Passed to [perfcheck()].
 #' @return A list: `muts`, a [data.table::data.table] of all VAF-based and
 #'   rescued calls of the cells (with `sample` and `bulk.sample` columns and
@@ -961,7 +959,7 @@ make_permuted_mutations <- function(sc.sample, muts, callable.bed, genome.string
 mutsig_rescue <- function(object.paths, add.muts=NULL, rescue.target.fdr=0.01,
     artifact.sigs=list(snv=utils::data(snv.artifact.signature.v3),
                        indel=utils::data(indel.artifact.signature.v1)),
-    true.sig=NULL, quiet=FALSE, report.mem=TRUE)
+    true.sig=NULL, report.mem=TRUE)
 {
     # object.paths - character vector of paths to SCAN2 object files (.rda). IMPORTANT:
     #     object.paths must be a NAMED VECTOR for which the element names point to the
@@ -997,7 +995,7 @@ mutsig_rescue <- function(object.paths, add.muts=NULL, rescue.target.fdr=0.01,
             single_thread_blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
             pc <- perfcheck(paste('prepare.object',i), {
                 x <- get(load(object.paths[i]))
-                ret <- reduce_table(data(x), target.fdr=x@call.mutations$target.fdr)
+                ret <- reduce_table(dat(x), target.fdr=x@call.mutations$target.fdr)
             }, report.mem=report.mem)
             p(class='sticky', amount=1, pc)
 

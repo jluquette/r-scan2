@@ -17,7 +17,7 @@ meaningless.
 \description{
 The size of the genome that mutation burdens are extrapolated to: the
 total length of the reference minus chrX, chrY and chrM, times two. It is
-the default \code{gbp.per.genome} of \code{\link[=compute_mutburden]{compute_mutburden()}}.
+the default \code{dna.content.gbp} of \code{\link[=compute_mutburden]{compute_mutburden()}}.
 }
 \details{
 The sizes are fixed constants from the UCSC genome size statistics: hg19

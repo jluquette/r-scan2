@@ -12,16 +12,14 @@
 #'
 #' Other signatures can be given to [mutsig_rescue()] in the same format, as
 #' made by `as_spectrum(sbs96(x))` or `as_spectrum(id83(x))` (see
-#' [as_spectrum()]).
-#' Load them with `utils::data()`: scan2's own [data()] generic, for SCAN2
-#' objects, hides `utils::data()` once scan2 is attached.
+#' [as_spectrum()]). Load them with [utils::data()].
 #' @source Luquette et al. 2022.
 #' @family mutation signatures and signature-based rescue
 #' @template ai-note
 #' @examples
-#' utils::data(snv.artifact.signature.v3)
+#' data(snv.artifact.signature.v3)
 #' head(sort(snv.artifact.signature.v3, decreasing=TRUE))
-#' utils::data(indel.artifact.signature.v1)
+#' data(indel.artifact.signature.v1)
 #' sum(indel.artifact.signature.v1)
 #' @name artifact_signatures
 #' @aliases snv.artifact.signature.v3 indel.artifact.signature.v1

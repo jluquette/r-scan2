@@ -564,8 +564,7 @@ gatk_resample_training_sites <- function(gatk, M=20, seed=0) {
 #' @param inttab The integrated table, a [data.table::data.table] whose
 #'   first two columns are chromosome and position.
 #' @param out.tab Path for the uncompressed table.
-#' @param out.tab.gz Path for the compressed table. Note that the default is
-#'   the fixed name `"out.tab.gz"` in the working directory, not `out.tab`
+#' @param out.tab.gz Path for the compressed table; by default `out.tab`
 #'   with `.gz` added.
 #' @param overwrite If `FALSE`, stop if either output file exists.
 #' @return The path of the tabix index (`out.tab.gz` with `.tbi` added), as
@@ -582,7 +581,7 @@ gatk_resample_training_sites <- function(gatk, M=20, seed=0) {
 #'     write_integrated_table(inttab, out.tab=out, out.tab.gz=paste0(out, ".gz"))
 #' }
 write_integrated_table <- function(inttab, out.tab,
-    out.tab.gz=paste0('out.tab', '.gz'), overwrite=FALSE)
+    out.tab.gz=paste0(out.tab, '.gz'), overwrite=FALSE)
 {
     if (file.exists(out.tab) && !overwrite)
         stop(paste('output file', out.tab, 'already exists, please delete it first'))

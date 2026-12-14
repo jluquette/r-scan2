@@ -53,7 +53,7 @@ author.
 }
 \examples{
 s <- example_scan2(summary=TRUE)
-d <- data(s)
+d <- dat(s)
 fc <- fcontrol(germ.df=d[training.site == TRUE & muttype == "snv"],
     som.df=d[somatic.candidate == TRUE & muttype == "snv"], bins=10)
 plot_fcontrol(fc)

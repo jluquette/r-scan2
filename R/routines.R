@@ -102,7 +102,6 @@ muttype.map <- c(
 #' @param genome A [BSgenome::BSgenome] object whose chromosome names match
 #'   `chr` (see [genome_string_to_bsgenome_object()]). The default needs
 #'   the BSgenome.Hsapiens.1000genomes.hs37d5 package.
-#' @param verbose Not used.
 #' @return An ordered factor with the 96 SBS96 channels as levels (see
 #'   [sbs96()]), one element per SNV.
 #' @family mutation signatures and signature-based rescue
@@ -115,8 +114,7 @@ muttype.map <- c(
 #'         refnt=c("G", "A"), altnt=c("T", "G"), genome=g)
 #' }
 get_3mer <- function(df, chr, pos, refnt, altnt,
-    genome=BSgenome.Hsapiens.1000genomes.hs37d5::BSgenome.Hsapiens.1000genomes.hs37d5,
-    verbose=FALSE)
+    genome=BSgenome.Hsapiens.1000genomes.hs37d5::BSgenome.Hsapiens.1000genomes.hs37d5)
 {
     if (!missing(df)) {
         chr <- df$chr

@@ -8,8 +8,6 @@ compute_spatial_sensitivity_abmodel(
   single.cell.id,
   ab.fits,
   integrated.table.path,
-  genome.string,
-  sens.tilewidth = 1000,
   grs.for.sens,
   grs.for.parallelization = analysis_set_tiling_for_parallelization_helper(regions =
     GenomicRanges::reduce(grs.for.sens), total.tiles = 10),
@@ -24,11 +22,6 @@ compute_spatial_sensitivity_abmodel(
 \code{\link[=add_ab_fits]{add_ab_fits()}}).}
 
 \item{integrated.table.path}{Path to the tabix-indexed integrated table.}
-
-\item{genome.string}{Genome string. Not used.}
-
-\item{sens.tilewidth}{Window width. Not used; the windows come from
-\code{grs.for.sens}.}
 
 \item{grs.for.sens}{\link[GenomicRanges:GRanges]{GenomicRanges::GRanges} of windows at which to
 estimate AB, generated outside this function. Must match the windows of

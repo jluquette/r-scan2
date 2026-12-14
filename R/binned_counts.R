@@ -72,7 +72,7 @@ process_binned_counts <- function(object, n.bins=100) {
 
     bc <- gc_correct(bc)
     bc <- segment_cbs(bc, genome.string=object@genome.string, method='garvin')
-    bc <- mimic_ginkgo(bc)
+    mimic_ginkgo(bc)
 }
 
 

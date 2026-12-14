@@ -16,12 +16,12 @@ analyzable_basepairs(x, include.sex.chroms = FALSE)
 
 \S4method{analyzable_basepairs}{list}(x, include.sex.chroms = FALSE)
 
-helper_analyzable_basepairs(x, dptab, sfps)
+helper_analyzable_basepairs(dptab, sfps)
 }
 \arguments{
-\item{x}{For \code{analyzable_basepairs()}: a \link[=SCAN2-class]{SCAN2} object, a
+\item{x}{A \link[=SCAN2-class]{SCAN2} object, a
 \link[=summary.SCAN2-class]{summary.SCAN2} object, or a non-empty list of
-either. For \code{helper_analyzable_basepairs()}: unused.}
+either.}
 
 \item{include.sex.chroms}{If \code{TRUE}, include the sex chromosomes. By
 default only autosomes are counted.}
@@ -80,7 +80,7 @@ Other scan2 object data access:
 \code{\link[=binned_counts]{binned_counts()}},
 \code{\link[=callstats]{callstats()}},
 \code{\link[=config]{config()}},
-\code{\link[=data]{data()}},
+\code{\link[=dat]{dat()}},
 \code{\link[=dp_distn]{dp_distn()}},
 \code{\link[=dptab]{dptab()}},
 \code{\link[=gc_bias]{gc_bias()}},

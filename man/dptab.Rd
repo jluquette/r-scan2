@@ -4,6 +4,7 @@
 \alias{dptab}
 \alias{dptab,SCAN2-method}
 \alias{dptab,summary.SCAN2-method}
+\alias{dptab,list-method}
 \title{Joint depth table of the single cell and bulk}
 \usage{
 dptab(x, include.sex.chroms = FALSE)
@@ -11,10 +12,12 @@ dptab(x, include.sex.chroms = FALSE)
 \S4method{dptab}{SCAN2}(x, include.sex.chroms = FALSE)
 
 \S4method{dptab}{summary.SCAN2}(x, include.sex.chroms = FALSE)
+
+\S4method{dptab}{list}(x, include.sex.chroms = FALSE)
 }
 \arguments{
 \item{x}{A \link[=SCAN2-class]{SCAN2} or \link[=summary.SCAN2-class]{summary.SCAN2}
-object with a depth profile.}
+object with a depth profile, or a non-empty list of either.}
 
 \item{include.sex.chroms}{If \code{TRUE}, add the counts for the sex
 chromosomes to the autosomal table.}
@@ -22,7 +25,8 @@ chromosomes to the autosomal table.}
 \value{
 A numeric matrix (a \code{table} for \code{SCAN2} objects) of position
 counts. When \code{include.sex.chroms=TRUE} but the object has no sex
-chromosome tables, an empty numeric vector.
+chromosome tables, an empty numeric vector. For a list, a list of these
+named by cell.
 }
 \description{
 Returns the number of genome positions at each combination of single cell
@@ -39,7 +43,8 @@ depth \code{j-1}. Depths above the maximum set when the profile was made
 By default only the autosomal table is returned. The sex chromosome tables
 are stored separately and are added when \code{include.sex.chroms=TRUE}.
 Summary objects store the tables compressed; they are decompressed on
-access. There is no list method.
+access. For a list, the tables are returned in a named list, one per
+cell, because their sizes can differ.
 }
 \note{
 This help page was drafted with AI assistance (Claude, by Anthropic)
@@ -62,7 +67,7 @@ Other scan2 object data access:
 \code{\link[=binned_counts]{binned_counts()}},
 \code{\link[=callstats]{callstats()}},
 \code{\link[=config]{config()}},
-\code{\link[=data]{data()}},
+\code{\link[=dat]{dat()}},
 \code{\link[=dp_distn]{dp_distn()}},
 \code{\link[=gc_bias]{gc_bias()}},
 \code{\link[=mapd]{mapd()}},

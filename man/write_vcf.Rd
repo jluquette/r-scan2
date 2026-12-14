@@ -16,7 +16,7 @@ helper_build_info_string(gatk)
 write_vcf(
   object,
   file,
-  gatktab = data(object),
+  gatktab = dat(object),
   simple.filters = FALSE,
   overwrite = FALSE,
   config = object@config
@@ -25,7 +25,7 @@ write_vcf(
 \S4method{write_vcf}{SCAN2}(
   object,
   file,
-  gatktab = data(object),
+  gatktab = dat(object),
   simple.filters = FALSE,
   overwrite = FALSE,
   config = object@config
@@ -34,7 +34,7 @@ write_vcf(
 \S4method{write_vcf}{summary.SCAN2}(
   object,
   file,
-  gatktab = data(object),
+  gatktab = dat(object),
   simple.filters = FALSE,
   overwrite = FALSE,
   config = object@config
@@ -62,7 +62,7 @@ helper_write_vcf(
 \item{file}{Output path. \code{NULL} returns the VCF rows as a data.table
 instead; \code{"/dev/stdout"} writes to standard output.}
 
-\item{gatktab}{Site table to write; by default \code{data(object)}.}
+\item{gatktab}{Site table to write; by default \code{dat(object)}.}
 
 \item{simple.filters}{If \code{TRUE}, report the hard filters as one
 \code{hard.filters} reason in the FILTER column.}
@@ -95,7 +95,7 @@ calls or to load them into other variant tools.
 }
 \details{
 Every row of \code{gatktab} is written, not only the calls: by default all
-sites in \code{\link[=data]{data()}}, sorted in the reference's contig order. Calls (VAF
+sites in \code{\link[=dat]{dat()}}, sorted in the reference's contig order. Calls (VAF
 based or signature rescued) get genotype \code{0/1} in the single cell, all
 other sites \code{./.}. The FILTER column is \code{PASS}, \code{RESCUE} or the list of
 failed filters from \code{\link[=compute_filter_reasons]{compute_filter_reasons()}}, at the target FDR used
@@ -130,7 +130,7 @@ author.
 }
 \examples{
 s <- example_scan2(summary=TRUE)
-helper_build_info_string(data(s)[1:3])
+helper_build_info_string(dat(s)[1:3])
 if (requireNamespace("BSgenome.Hsapiens.1000genomes.hs37d5", quietly=TRUE)) {
     v <- write_vcf(s, file=NULL)
     v[1:3, .(chr, pos, filter, info)]

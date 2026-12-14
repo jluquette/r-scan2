@@ -6,7 +6,6 @@
 \usage{
 testpipe(
   test.data = c("legacy_tiny", "legacy_chr22", "hg38_tiny", "legacy_custom"),
-  verbose = FALSE,
   custom = NULL,
   legacy = TRUE,
   n.cores = parallelly::availableCores(),
@@ -16,8 +15,6 @@ testpipe(
 }
 \arguments{
 \item{test.data}{Which test set to run, see Details.}
-
-\item{verbose}{Not used.}
 
 \item{custom}{For \code{test.data="legacy_custom"}: a list with \code{sc.sample},
 the single cell to analyze, and \code{path}, the directory holding the input

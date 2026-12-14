@@ -8,7 +8,7 @@ get_high_quality_mutations(gatk, muttype = c("snv", "indel"))
 }
 \arguments{
 \item{gatk}{A \link[data.table:data.table]{data.table::data.table} of sites with columns \code{muttype}
-and \code{pass}, such as \code{data(x)} for a \link[=SCAN2-class]{SCAN2} object \code{x}.}
+and \code{pass}, such as \code{dat(x)} for a \link[=SCAN2-class]{SCAN2} object \code{x}.}
 
 \item{muttype}{\code{"snv"} or \code{"indel"}.}
 }
@@ -28,7 +28,7 @@ author.
 }
 \examples{
 x <- example_scan2()
-nrow(get_high_quality_mutations(data(x), muttype="snv"))  # none in the tiny example
+nrow(get_high_quality_mutations(dat(x), muttype="snv"))  # none in the tiny example
 }
 \seealso{
 Other mutation signatures and signature-based rescue:

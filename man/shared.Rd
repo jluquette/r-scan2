@@ -53,7 +53,7 @@ has enough alt reads in both, a simple scheme based on Ganz et al.
 to call the mutation, but it only finds 2-way sharing.
 }
 
-The classifier decompresses \code{\link[=data]{data()}} with \code{type="shared"} for every
+The classifier decompresses \code{\link[=dat]{dat()}} with \code{type="shared"} for every
 object at once: about 20 MB per summary object and about 500 MB per full
 \code{SCAN2} object, plus about 1 GB while comparing a pair. Prefer summary
 objects, and use fewer than about 25 full objects.
@@ -77,7 +77,7 @@ Other scan2 object data access:
 \code{\link[=binned_counts]{binned_counts()}},
 \code{\link[=callstats]{callstats()}},
 \code{\link[=config]{config()}},
-\code{\link[=data]{data()}},
+\code{\link[=dat]{dat()}},
 \code{\link[=dp_distn]{dp_distn()}},
 \code{\link[=dptab]{dptab()}},
 \code{\link[=gc_bias]{gc_bias()}},

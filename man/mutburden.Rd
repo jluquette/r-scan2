@@ -78,7 +78,7 @@ Other scan2 object data access:
 \code{\link[=binned_counts]{binned_counts()}},
 \code{\link[=callstats]{callstats()}},
 \code{\link[=config]{config()}},
-\code{\link[=data]{data()}},
+\code{\link[=dat]{dat()}},
 \code{\link[=dp_distn]{dp_distn()}},
 \code{\link[=dptab]{dptab()}},
 \code{\link[=gc_bias]{gc_bias()}},

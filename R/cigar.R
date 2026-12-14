@@ -228,7 +228,6 @@ setMethod("add_cigar_data", "SCAN2", function(object, sc.cigars.path, bulk.cigar
 #'   [data.table::fread()]; `NULL` to take them from `object`.
 #' @param legacy If `TRUE`, use only resampled training sites; otherwise
 #'   all training sites.
-#' @param quiet Not used.
 #' @return A [data.table::data.table] of null sites. From `object`, the
 #'   matching rows of its `gatk` table with rates added by
 #'   [compute_cigar_scores()]; from `path`, the file's contents.
@@ -242,7 +241,7 @@ setMethod("add_cigar_data", "SCAN2", function(object, sc.cigars.path, bulk.cigar
 #' nrow(cigar_get_null_sites(x, legacy=FALSE))
 #' path <- system.file("extdata", "legacy_tiny_cigardata.tab.gz", package="scan2")
 #' head(cigar_get_null_sites(path=path))
-cigar_get_null_sites <- function(object, path=NULL, legacy=TRUE, quiet=FALSE) {
+cigar_get_null_sites <- function(object, path=NULL, legacy=TRUE) {
     if (is.null(path)) {
         check_slots(object, c('gatk', 'cigar.data'))
         if (legacy) {
@@ -311,7 +310,7 @@ setGeneric("compute_excess_cigar_scores", function(object, null.path=NULL, preco
 #' @rdname compute_excess_cigar_scores
 setMethod("compute_excess_cigar_scores", "SCAN2", function(object, null.path=NULL, precomputed.path=NULL, legacy=TRUE, quiet=FALSE) {
     check_slots(object, c('gatk', 'static.filter.params', 'cigar.data'))
-    null.sites <- cigar_get_null_sites(object, null.path, legacy, quiet)
+    null.sites <- cigar_get_null_sites(object, path=null.path, legacy=legacy)
     if (!quiet) {
         if (legacy) {
             cat(sprintf('LEGACY: computing CIGAR op rates only at resampled training sites (n=%d)..\n',

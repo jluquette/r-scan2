@@ -66,7 +66,7 @@ helper_build_info_string <- function(gatk) {
 #' calls or to load them into other variant tools.
 #'
 #' Every row of `gatktab` is written, not only the calls: by default all
-#' sites in [data()], sorted in the reference's contig order. Calls (VAF
+#' sites in [dat()], sorted in the reference's contig order. Calls (VAF
 #' based or signature rescued) get genotype `0/1` in the single cell, all
 #' other sites `./.`. The FILTER column is `PASS`, `RESCUE` or the list of
 #' failed filters from [compute_filter_reasons()], at the target FDR used
@@ -98,7 +98,7 @@ helper_build_info_string <- function(gatk) {
 #'   [summary.SCAN2][summary.SCAN2-class] object with mutations called.
 #' @param file Output path. `NULL` returns the VCF rows as a data.table
 #'   instead; `"/dev/stdout"` writes to standard output.
-#' @param gatktab Site table to write; by default `data(object)`.
+#' @param gatktab Site table to write; by default `dat(object)`.
 #' @param simple.filters If `TRUE`, report the hard filters as one
 #'   `hard.filters` reason in the FILTER column.
 #' @param overwrite If `FALSE`, stop when `file` already exists.
@@ -116,7 +116,7 @@ helper_build_info_string <- function(gatk) {
 #' @export
 #' @examples
 #' s <- example_scan2(summary=TRUE)
-#' helper_build_info_string(data(s)[1:3])
+#' helper_build_info_string(dat(s)[1:3])
 #' if (requireNamespace("BSgenome.Hsapiens.1000genomes.hs37d5", quietly=TRUE)) {
 #'     v <- write_vcf(s, file=NULL)
 #'     v[1:3, .(chr, pos, filter, info)]
@@ -126,10 +126,10 @@ helper_build_info_string <- function(gatk) {
 #' x <- example_scan2()
 #' write_vcf(x, file="h25.vcf", config=list(ref="/path/to/hs37d5.fa"))
 #' }
-setGeneric("write_vcf", function(object, file, gatktab=data(object), simple.filters=FALSE, overwrite=FALSE, config=object@config)
+setGeneric("write_vcf", function(object, file, gatktab=dat(object), simple.filters=FALSE, overwrite=FALSE, config=object@config)
     standardGeneric("write_vcf"))
 #' @rdname write_vcf
-setMethod("write_vcf", "SCAN2", function(object, file, gatktab=data(object), simple.filters=FALSE, overwrite=FALSE, config=object@config)
+setMethod("write_vcf", "SCAN2", function(object, file, gatktab=dat(object), simple.filters=FALSE, overwrite=FALSE, config=object@config)
 {
     helper_write_vcf(gatktab=gatktab, file=file,
         header=helper_vcf_header(object, ref.genome=config$ref),
@@ -141,7 +141,7 @@ setMethod("write_vcf", "SCAN2", function(object, file, gatktab=data(object), sim
 })
 
 #' @rdname write_vcf
-setMethod("write_vcf", "summary.SCAN2", function(object, file, gatktab=data(object), simple.filters=FALSE, overwrite=FALSE, config=object@config)
+setMethod("write_vcf", "summary.SCAN2", function(object, file, gatktab=dat(object), simple.filters=FALSE, overwrite=FALSE, config=object@config)
 {
     helper_write_vcf(gatktab=gatktab, file=file,
         header=helper_vcf_header(object, ref.genome=config$ref),
