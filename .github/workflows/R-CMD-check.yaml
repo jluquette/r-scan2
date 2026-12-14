@@ -45,12 +45,23 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           # qs (Suggests; reads pre-2.0 summaries) is archived on CRAN.
-          extra-packages: any::rcmdcheck, qs=?ignore
+          extra-packages: any::rcmdcheck, any::roxygen2, qs=?ignore
           # No vignettes, so no pandoc. Deciding that would resolve all
           # Suggests, including qs, without the ignore above (fails on macOS).
           install-pandoc: false
           needs: check
           dependencies: '"hard"'
+
+      # man/*.Rd and NAMESPACE are generated from the roxygen comments in R/
+      # and committed so that installs without roxygen get them. Fail if they
+      # are out of date: run devtools::document() and commit the result.
+      - name: Check that man/ and NAMESPACE match the roxygen comments
+        if: runner.os == 'Linux'
+        run: |
+          Rscript -e 'roxygen2::roxygenise()'
+          # roxygen compiles src/ to load the package; don't let check see that.
+          rm -f src/*.o src/*.so
+          git diff --exit-code -- man NAMESPACE
 
       # Undocumented functions are WARNINGs until the documentation phase,
       # so only ERRORs fail the build for now.

@@ -32,8 +32,74 @@ setMethod("show", "SCAN2", function(object) {
     show_spatial_sensitivity(object)
 })
 
+#' Print one section of a SCAN2 object
+#'
+#' Each `show_*()` function prints one section of the text that is shown when
+#' a [SCAN2][SCAN2-class] object is printed: the status of one pipeline step
+#' and its key numbers. Call one to look at just that part. Each section
+#' prints "(no data)", "(not computed)" or similar when its step has not been
+#' run.
+#'
+#' Sections, in the order printed by `show()`:
+#' * `show_gatk()`: number of raw sites in the GATK table.
+#' * `show_abmodel()`: the three allele balance model sections below.
+#' * `show_abmodel_training_sites()`: number of training hSNPs by phase, the
+#'   observed VAF correlation between neighboring hSNPs at distances up to
+#'   10 bp, 100 bp, 1 kb, 10 kb and 100 kb (autosomes only), and the number of
+#'   resampled hSNPs and hIndels.
+#' * `show_abmodel_params()`: model parameters `a`, `b`, `c`, `d` averaged
+#'   over chromosomes.
+#' * `show_abmodel_ab_distn()`: mean and quartiles of the allele balance
+#'   estimate and its uncertainty on autosomes, and, at training hSNPs, the
+#'   mean estimate and its correlation with VAF.
+#' * `show_mut_models()`: whether mutation models are computed.
+#' * `show_cigar_data()`: number of single cell and bulk sites with CIGAR
+#'   data.
+#' * `show_static_filters()`: SNVs and indels retained, removed or `NA` by
+#'   static filters.
+#' * `show_fdr_prior()`: candidates, germline hets and maximum burden used
+#'   for the FDR prior.
+#' * `show_depth_profile()`: mean depth of the single cell and bulk, and the
+#'   percentage of the genome below the minimum depths for calling.
+#' * `show_call_mutations()`: target FDR, number of calls and of resampled
+#'   training sites called, and whether indel calls were suppressed.
+#' * `show_mutburden()`: burden lines for SNVs and indels on autosomes and
+#'   on each sex chromosome, using the middle 50% of the depth distribution.
+#'   Each line is printed by `show_one_mutburden()` and marked INVALID when
+#'   the burden cannot be used.
+#' * `show_mutsig_rescue()`: rescue target FDR, calls rescued among
+#'   candidates, relative error and signature weights.
+#' * `show_spatial_sensitivity()`: tile settings and germline and predicted
+#'   somatic sensitivity for either, the major and the minor allele.
+#'
+#' The section functions only have methods for `SCAN2` objects. Printing a
+#' [summary.SCAN2][summary.SCAN2-class] object uses its own `show()` method.
+#'
+#' @param object A [SCAN2][SCAN2-class] object.
+#' @param mt For `show_one_mutburden()`: mutation type, `"snv"` or
+#'   `"indel"`.
+#' @param chrtype For `show_one_mutburden()`: label of the chromosome set,
+#'   `"autosomal"` or a sex chromosome name; only its first 5 characters are
+#'   printed.
+#' @param mb For `show_one_mutburden()`: one row of a burden table from
+#'   [compute_mutburden()] (the middle 50% row), with columns `ncalls`,
+#'   `callable.sens`, `callable.bp`, `rate.per.gb`, `reason` and
+#'   `unsupported.filters`.
+#' @return `NULL`, invisibly. Called for the printed output.
+#' @family printing
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' show_gatk(x)
+#' show_abmodel(x)
+#' show_depth_profile(x)
+#' show_call_mutations(x)
+#' show_mutburden(x)
+#' show_one_mutburden(x, mt="snv", chrtype="autosomal",
+#'     mb=x@mutburden$snv$autosomal[2, ])
 setGeneric("show_gatk", function(object) standardGeneric("show_gatk"))
+#' @rdname show_gatk
 setMethod("show_gatk", "SCAN2", function(object) {
     cat("#   GATK:")
     if (is.null(object@gatk)) {
@@ -44,8 +110,10 @@ setMethod("show_gatk", "SCAN2", function(object) {
 })
 
 
+#' @rdname show_gatk
 #' @export
 setGeneric("show_abmodel_training_sites", function(object) standardGeneric("show_abmodel_training_sites"))
+#' @rdname show_gatk
 setMethod("show_abmodel_training_sites", "SCAN2", function(object) {
     cat("#   AB model training hSNPs:")
     if (!('training.site' %in% colnames(object@gatk))) {
@@ -75,8 +143,10 @@ setMethod("show_abmodel_training_sites", "SCAN2", function(object) {
 })
     
 
+#' @rdname show_gatk
 #' @export
 setGeneric("show_abmodel_params", function(object) standardGeneric("show_abmodel_params"))
+#' @rdname show_gatk
 setMethod("show_abmodel_params", "SCAN2", function(object) {
     cat("#   AB model parameters:")
     if (is.null(ab_fits(object))) {
@@ -91,8 +161,10 @@ setMethod("show_abmodel_params", "SCAN2", function(object) {
 })
 
 
+#' @rdname show_gatk
 #' @export
 setGeneric("show_abmodel_ab_distn", function(object) standardGeneric("show_abmodel_ab_distn"))
+#' @rdname show_gatk
 setMethod("show_abmodel_ab_distn", "SCAN2", function(object) {
     cat("#   Allele balance:")
     if (is.null(object@ab.estimates)) {
@@ -117,8 +189,10 @@ setMethod("show_abmodel_ab_distn", "SCAN2", function(object) {
 })
 
 
+#' @rdname show_gatk
 #' @export
 setGeneric("show_abmodel", function(object) standardGeneric("show_abmodel"))
+#' @rdname show_gatk
 setMethod("show_abmodel", "SCAN2", function(object) {
     show_abmodel_training_sites(object)
     show_abmodel_params(object)
@@ -126,8 +200,10 @@ setMethod("show_abmodel", "SCAN2", function(object) {
 })
 
     
+#' @rdname show_gatk
 #' @export
 setGeneric("show_mut_models", function(object) standardGeneric("show_mut_models"))
+#' @rdname show_gatk
 setMethod("show_mut_models", "SCAN2", function(object) {
     cat("#   Mutation models:")
     if (is.null(object@mut.models)) {
@@ -138,8 +214,10 @@ setMethod("show_mut_models", "SCAN2", function(object) {
 })
 
 
+#' @rdname show_gatk
 #' @export
 setGeneric("show_cigar_data", function(object) standardGeneric("show_cigar_data"))
+#' @rdname show_gatk
 setMethod("show_cigar_data", "SCAN2", function(object) {
     cat("#   CIGAR data:")
     if (is.null(object@cigar.data)) {
@@ -151,8 +229,10 @@ setMethod("show_cigar_data", "SCAN2", function(object) {
 })
 
 
+#' @rdname show_gatk
 #' @export
 setGeneric("show_static_filters", function(object) standardGeneric("show_static_filters"))
+#' @rdname show_gatk
 setMethod("show_static_filters", "SCAN2", function(object) {
     cat("#   Static filters: ")
     if (!('static.filter' %in% colnames(object@gatk))) {
@@ -171,8 +251,10 @@ setMethod("show_static_filters", "SCAN2", function(object) {
 })
 
 
+#' @rdname show_gatk
 #' @export
 setGeneric("show_fdr_prior", function(object) standardGeneric("show_fdr_prior"))
+#' @rdname show_gatk
 setMethod("show_fdr_prior", "SCAN2", function(object) {
     cat("#   FDR prior data: ")
     if (is.null(object@fdr.prior.data)) {
@@ -192,8 +274,10 @@ setMethod("show_fdr_prior", "SCAN2", function(object) {
 })
 
 
+#' @rdname show_gatk
 #' @export
 setGeneric("show_depth_profile", function(object) standardGeneric("show_depth_profile"))
+#' @rdname show_gatk
 setMethod("show_depth_profile", "SCAN2", function(object) {
     cat("#   Depth profile: ")
     if (is.null(object@depth.profile)) {
@@ -217,8 +301,10 @@ setMethod("show_depth_profile", "SCAN2", function(object) {
 })
 
 
+#' @rdname show_gatk
 #' @export
 setGeneric("show_call_mutations", function(object) standardGeneric("show_call_mutations"))
+#' @rdname show_gatk
 setMethod("show_call_mutations", "SCAN2", function(object) {
     cat("#   Somatic mutation calls: ")
     if (is.null(object@call.mutations)) {
@@ -241,6 +327,7 @@ setMethod("show_call_mutations", "SCAN2", function(object) {
 })
 
 
+#' @rdname show_gatk
 #' @export
 show_one_mutburden <- function(object, mt, chrtype, mb) {
     cat(sprintf("#       %6s %5s: %6d calls,   %0.1f%% sens,   %0.3f callable Gbp,   %0.1f muts/haploid Gbp,   %0.1f muts per genome%s%s%s\n",
@@ -253,8 +340,10 @@ show_one_mutburden <- function(object, mt, chrtype, mb) {
     ))
 }
 
+#' @rdname show_gatk
 #' @export
 setGeneric("show_mutburden", function(object) standardGeneric("show_mutburden"))
+#' @rdname show_gatk
 setMethod("show_mutburden", "SCAN2", function(object) {
     cat("#   Somatic mutation burden: ")
     if (is.null(object@mutburden)) {
@@ -277,8 +366,10 @@ setMethod("show_mutburden", "SCAN2", function(object) {
 })
 
 
+#' @rdname show_gatk
 #' @export
 setGeneric("show_mutsig_rescue", function(object) standardGeneric("show_mutsig_rescue"))
+#' @rdname show_gatk
 setMethod("show_mutsig_rescue", "SCAN2", function(object) {
     cat("#   Mutation rescue by signature: ")
     if (is.null(object@mutsig.rescue)) {
@@ -298,8 +389,10 @@ setMethod("show_mutsig_rescue", "SCAN2", function(object) {
 
 
 
+#' @rdname show_gatk
 #' @export
 setGeneric("show_spatial_sensitivity", function(object) standardGeneric("show_spatial_sensitivity"))
+#' @rdname show_gatk
 setMethod("show_spatial_sensitivity", "SCAN2", function(object) {
     cat("#   Spatial sensitivity: ")
     ss <- object@spatial.sensitivity
