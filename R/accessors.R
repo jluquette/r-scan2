@@ -16,7 +16,7 @@ check_scan2_list <- function(x) {
 #' Each function has a method for [SCAN2][SCAN2-class] objects, for
 #' [summary.SCAN2][summary.SCAN2-class] objects and for a list of either. The
 #' list methods apply the function to every element and simplify the result
-#' with [sapply()]. A list that is empty or mixes `SCAN2` and
+#' with [base::sapply()]. A list that is empty or mixes `SCAN2` and
 #' `summary.SCAN2` objects is an error.
 #'
 #' The values are set from the configuration when the object is made by

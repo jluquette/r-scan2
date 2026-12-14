@@ -79,7 +79,7 @@ sex. Use them to label results or to split a list of cells into groups.
 Each function has a method for \link[=SCAN2-class]{SCAN2} objects, for
 \link[=summary.SCAN2-class]{summary.SCAN2} objects and for a list of either. The
 list methods apply the function to every element and simplify the result
-with \code{\link[=sapply]{sapply()}}. A list that is empty or mixes \code{SCAN2} and
+with \code{\link[base:sapply]{base::sapply()}}. A list that is empty or mixes \code{SCAN2} and
 \code{summary.SCAN2} objects is an error.
 
 The values are set from the configuration when the object is made by
