@@ -1,8 +1,3 @@
-# Retrieve the "high quality" mutations used to build the true mutation
-# signature.  Nothing special here, this function just makes it easier
-# to have a consistent definition for high quality mutations across the
-# package code.
-
 #' High quality mutations for building the true mutation signature
 #'
 #' Returns the VAF-based passing calls of one mutation type. Signature
@@ -25,10 +20,6 @@ get_high_quality_mutations <- function(gatk, muttype=c('snv', 'indel')) {
     gatk[muttype == mt & pass == TRUE]
 }
 
-
-# SCAN2 mutation signature rescue is only applied to sites that would
-# pass normally if target.fdr=0.5 (i.e., 50% false discovery rate, which
-# is very high; recommended target.fdr is 0.01 (1%)).
 
 #' Candidate sites for mutation signature rescue
 #'
@@ -61,16 +52,6 @@ reduce_table <- function(gatk, target.fdr) {
     ret
 }
 
-
-# Modifies 'gatk' by reference.
-#
-# N.B. there are currently no reasons to separate SNVs and indels here
-# because the various test columns already incoporate differences in
-# calling parameters.
-#
-# simple.filters - 100-fold faster than full filters. Notably, simple.filters=TRUE
-#   selects just one arbitrary filter when many might apply; simple.filters=FALSED
-#   produces a ';'-separated list of all applicable filters.
 
 #' Reasons each site was or was not called
 #'
@@ -131,6 +112,9 @@ reduce_table <- function(gatk, target.fdr) {
 #' compute_filter_reasons(data(x)[1:5], target.fdr=0.01, simple.filters=TRUE)
 #' names(compute_filter_reasons(return.filter.descriptions=TRUE))
 compute_filter_reasons <- function(gatk, target.fdr, simple.filters=FALSE, return.filter.descriptions=FALSE) {
+    # N.B. there are currently no reasons to separate SNVs and indels here
+    # because the various test columns already incoporate differences in
+    # calling parameters.
     filter.descriptions <- c(
         PASS='VAF-based passing call (i.e., no mutation signature information was used)',
         RESCUE='A passing mutation call, but detected using mutation signature-based rescue. These mutation calls may be biased for particular signatures and should be handled appropriately.',
@@ -328,15 +312,6 @@ mutsig_rescue_one <- function(object, artifact.sig, true.sig,
         relative.error=sigscores$rel.error)
 }
 
-
-# Produces a weight vector of the same length as the provided signatures
-# (which must all be of the same length). High values (>0) indicate high
-# likelihood of originating from the artifact signature; low values (<0)
-# indicate high likelihood of originating from the true signature.
-#
-# mutsigs - mutation signature channel values for each mutation under
-#    consideration for rescue.  DO NOT call as_spectrum() before calling
-#    get_sig_score().
 
 #' Score mutation channels as true or artifact by signature fitting
 #'

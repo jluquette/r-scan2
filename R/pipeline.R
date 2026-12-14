@@ -1,10 +1,3 @@
-# Run `expr` and then print a few statistics about memory and runtime
-# print.header - if TRUE, msg and expr are ignored.  It does NOT mean
-#     print msg/expr and ADD a header!
-# report.mem - don't run gc(). each gc() takes 1-2s; on normal whole
-#     genome workloads this is unnoticable, but when running small test
-#     pipelines this can make up 99%+ of the runtime.
-
 #' Time an expression and report memory use
 #'
 #' Evaluates `expr` and returns a one-line report of its CPU and elapsed
@@ -54,21 +47,6 @@ perfcheck <- function(msg, expr, print.header=FALSE, report.mem=TRUE) {
         t['elapsed'])
 }
 
-# Restrict BLAS to a single thread until the calling function exits. This
-# prevents multithreaded matrix operations inside parallelized chunks and
-# keeps floating point results independent of the machine's core count.
-#
-# blas_set_num_threads() alone has no effect on OpenMP builds of OpenBLAS
-# (e.g., conda-forge's openblas=*=openmp*), which take their thread count from
-# OpenMP. omp_set_num_threads() covers those builds. The OpenMP setting is
-# restored when the caller exits so that other OpenMP users in the session
-# (e.g., data.table) are not left single-threaded.
-#
-# N.B. only affects the current process, and future workers do not inherit
-# it: plan(multisession) workers are separate R processes, and LLVM's OpenMP
-# runtime reinitializes after fork() in plan(multicore) workers. Call this at
-# the start of every future_lapply() worker function as well.
-
 #' Restrict matrix operations to one thread
 #'
 #' Sets the BLAS and OpenMP thread counts to 1 until the calling function
@@ -100,6 +78,10 @@ perfcheck <- function(msg, expr, print.header=FALSE, report.mem=TRUE) {
 #' f()
 #' RhpcBLASctl::omp_get_max_threads()       # restored
 single_thread_blas <- function(envir=parent.frame(), quiet=FALSE) {
+    # N.B. only affects the current process, and future workers do not inherit
+    # it: plan(multisession) workers are separate R processes, and LLVM's OpenMP
+    # runtime reinitializes after fork() in plan(multicore) workers. Call this at
+    # the start of every future_lapply() worker function as well.
     if (!quiet)
         cat('Setting BLAS and OpenMP thread counts to 1. This prevents multithreaded matrix multiplication in chunks where it is undesired.\n')
     old.omp.threads <- RhpcBLASctl::omp_get_max_threads()
@@ -111,16 +93,6 @@ single_thread_blas <- function(envir=parent.frame(), quiet=FALSE) {
     invisible(old.omp.threads)
 }
 
-# ab.ests.and.models - a bgzipped, tabix-indexed file of precomputed AB
-#       estimates and mutation vs. artifact models.
-# excess.cigar.path - a bgzipped, tabix-indexed file of precomputed excess
-#       CIGAR scores.
-# what.to.compute - somewhat of a misnomer: the list of things to either compute
-#       or add to the object. If either of the *.path arguments are supplied,
-#       the values are not "computed" here but rather read from file. IMPORTANT:
-#       if any component of what.to.compute is left out, then it will be neither
-#       computed OR read in from file - there will be no columns associated with
-#       that component in the final table.
 #' @rdname run_pipeline
 #' @export
 run_chunked_pipeline <- function(object, int.tab, abfits,
@@ -131,6 +103,12 @@ run_chunked_pipeline <- function(object, int.tab, abfits,
     grs.for.parallelization=analysis_set_tiling_for_parallelization(object),
     report.mem=TRUE, verbose=TRUE)
 {
+    # what.to.compute - somewhat of a misnomer: the list of things to either compute
+    #       or add to the object. If either of the *.path arguments are supplied,
+    #       the values are not "computed" here but rather read from file. IMPORTANT:
+    #       if any component of what.to.compute is left out, then it will be neither
+    #       computed OR read in from file - there will be no columns associated with
+    #       that component in the final table.
     what.to.compute <- match.arg(what.to.compute, several.ok=TRUE)
 
     cat('Starting chunked SCAN2 pipeline on', length(grs.for.parallelization), 'chunks\n')
@@ -379,19 +357,6 @@ run_pipeline <- function(object, int.tab, abfits, sccigars, bulkcigars, training
 
 
 
-# `dummy.object` - A SCAN2 object with a configuration file already loaded
-#       and parsed.  Note that it doesn't make sense to have a real object
-#       here because the integrated table represents all cells from an
-#       individual while a SCAN2 object is meant to represent only one
-#       single cell.
-#       The dummy.object, however, MUST have the correct sex so that
-#       training sites can be selected (this only affects haploid sex
-#       chromosomes, where 1|1 phased genotypes are informative)
-#
-# Full GATK annotation pipeline. Creates an annotated integrated table, which
-# contains many site-specific annotations and the full matrix of alt and ref
-# read counts for all single cells and bulks.
-
 #' Build the integrated table of all cells of an individual
 #'
 #' Combines the GATK genotyping tables of all single cells and the bulk with
@@ -452,6 +417,14 @@ make_integrated_table <- function(dummy.object, mmq60.tab, mmq1.tab, phased.vcf,
     grs.for.parallelization=analysis_set_tiling_for_parallelization(dummy.object),
     quiet=TRUE, report.mem=FALSE)
 {
+    # `dummy.object` - A SCAN2 object with a configuration file already loaded
+    #       and parsed.  Note that it doesn't make sense to have a real object
+    #       here because the integrated table represents all cells from an
+    #       individual while a SCAN2 object is meant to represent only one
+    #       single cell.
+    #       The dummy.object, however, MUST have the correct sex so that
+    #       training sites can be selected (this only affects haploid sex
+    #       chromosomes, where 1|1 phased genotypes are informative)
     cat('Starting integrated table pipeline on', length(grs.for.parallelization), 'chunks.\n')
 
     mimic_legacy <- dummy.object@config$mimic_legacy
@@ -546,30 +519,6 @@ make_integrated_table <- function(dummy.object, mmq60.tab, mmq1.tab, phased.vcf,
 
 
 
-# This is simply a left join between two VCF files: one with all sites detected
-# in bulk (bulk.called.vcf) and a pre-supplied VCF with SNPs with known phase
-# already specified.  It'd be nice not to do this in R.
-#
-# This is an alternative to performing population phasing with SHAPEIT or Eagle.
-# Instead, the user can supply a dbSNP-like VCF with variants already phased by
-# some external approach.  Some useful applications of this are:
-#       1. Cross-bred mouse strains.  In the Luquette et al. Nat Genet 2022 paper,
-#          crossbred murine cells (musculus/spretus) were used.  Because of this,
-#          all heterozygous SNPs specific to spretus should be on the same haplotype
-#          (i.e., phased). The same logic applies to musculus specific SNPs.
-#          Therefore, essentially perfect phasing can be achieved a priori.
-#       2. Phasing by other datatypes.  There are several types of data that can
-#          phase variants (even at long range).  For example, long reads from
-#          PacBio can provide direct linkage over 10s of kilobases; different
-#          library prep for short read sequencing (long fragments); in some cell
-#          lines, single copy whole-chromosome losses have been induced and thus
-#          perfect phasing can be achieved for those chromosomes; etc.
-#       
-# The reason for chunking this pipeline is dbSNP can be 10s of GB, which requires
-# quite alot of RAM if read in its entirety.
-#
-# `dummy.object` - this is only used to get grs.for.parallelization.
-
 #' Join bulk-called sites to a VCF of pre-phased SNPs
 #'
 #' Keeps the SNPs of a pre-phased VCF that were also called in the bulk.
@@ -612,6 +561,14 @@ join_phased_hsnps <- function(dummy.object, bulk.called.vcf, hsnps.vcf,
     grs.for.parallelization=analysis_set_tiling_for_parallelization(dummy.object),
     quiet=TRUE, report.mem=FALSE)
 {
+    # It'd be nice not to do this in R.
+    #
+    #       2. Phasing by other datatypes.  There are several types of data that can
+    #          phase variants (even at long range).  For example, long reads from
+    #          PacBio can provide direct linkage over 10s of kilobases; different
+    #          library prep for short read sequencing (long fragments); in some cell
+    #          lines, single copy whole-chromosome losses have been induced and thus
+    #          perfect phasing can be achieved for those chromosomes; etc.
     cat('Starting phased hSNP joining on', length(grs.for.parallelization), 'chunks.\n')
 
     progressr::with_progress({
@@ -774,9 +731,6 @@ digest_depth_profile <- function(object, matrix.path, clamp.dp=500,
 
 
 
-# Recommended to use smaller tiles than the usual 10 MB. The files processed
-# here are basepair resolution and cover essentially the entire genome.
-
 #' Callable regions of a single cell
 #'
 #' Finds the regions where both the single cell and the bulk have enough
@@ -840,15 +794,6 @@ make_callable_regions <- function(object, matrix.path, muttype=c('snv', 'indel')
     list(regions=gr, sc.sample=sc.sample, bulk.sample=bulk.sample, min.sc.dp=min.sc.dp, min.bulk.dp=min.bulk.dp)
 }
 
-
-# The values for the 2 following parameters are decently well tuned for the
-# default n.chunks(=100) and n.permutations(=10,000).  if the ratio of
-# n.permutations/n.chunks is decreased, then so should these tuning
-# parameters.
-# snv.N - number of random SNVs to make before each downsampling. Lower values
-#         will spend more time waiting on the overhead of calls to bedtools shuffle.
-# indel.K - reduces the number of random indels generated per iteration. With k=1/50,
-#           about 10 of the rarest indel types are produced per iteration.
 
 #' Make permutations of a cell's mutations in parallel
 #'
@@ -948,37 +893,6 @@ make_permuted_mutations <- function(sc.sample, muts, callable.bed, genome.string
 }
 
 
-# Multicore mutation signature rescue.
-#
-# object.paths - character vector of paths to SCAN2 object files (.rda). IMPORTANT:
-#     object.paths must be a NAMED VECTOR for which the element names point to the
-#     desired OUTPUT .RDA FILES and the elements themselves are the inputs.
-#
-# add.muts - a data.table of additional somatic mutations for creating the true somatic
-#     mutation signature.  This allows the possibility of including muts from other PTA single
-#     cell projects, or even different technologies (e.g., NanoSeq, META-CS), so long as the
-#     added mutations are expected to share the same mutational process as the mutations
-#     analyzed here.  When combining other SCAN2 runs: only "pass" mutations (i.e., VAF-based)
-#     should be used; NOT SCAN2 signature-rescued mutations.
-#
-#     Use add.muts with care - even if the same mutational processes are active in other
-#     experiments, differing technological biases or artifact processes may skew the
-#     signatures.
-#
-#     the mutation table must contain "muttype" and "mutsig" columns.
-#     Ignored if NULL.
-# rescue.target.fdr - similar to the main pipeline's target.fdr. The cutoff used to rescue
-#     mutations after their {lysis,mda}.fdr values have been adjusted due by mutation
-#     signature rescue.
-# artifact.sigs - names of signatures derived from 52
-#     human neurons in Luquette et al. 2022.  Users can supply other artifact signatures
-#     by providing them in the proper format (as_spectrum({sbs96,id83}(x))) in a list
-#     with 'snv' and 'indel' entries.  The list elements must be the _names_ of variables
-#     containing the signatures such that they can be accessed by get().
-# true.sig - same format as artifact.sigs, but for the spectrum of true mutations.  Should
-#     normally not be specified by the user--these are calculated from the high confidence
-#     mutation calls in the objects and add.muts.
-
 #' Mutation signature-based rescue for a batch of cells
 #'
 #' Rescues likely true mutations that failed calling only as possible
@@ -1045,6 +959,9 @@ mutsig_rescue <- function(object.paths, add.muts=NULL, rescue.target.fdr=0.01,
                        indel=utils::data(indel.artifact.signature.v1)),
     true.sig=NULL, quiet=FALSE, report.mem=TRUE)
 {
+    # object.paths - character vector of paths to SCAN2 object files (.rda). IMPORTANT:
+    #     object.paths must be a NAMED VECTOR for which the element names point to the
+    #     desired OUTPUT .RDA FILES and the elements themselves are the inputs.
     # Ensure that the user did set names for outputs
     if (is.null(names(object.paths)))
         stop('output RDAs must be specified in the `names()` of `object.paths`')
@@ -1190,9 +1107,6 @@ mutsig_rescue <- function(object.paths, add.muts=NULL, rescue.target.fdr=0.01,
 }
 
 
-
-# NOT concat_perms - this function combines permutations across samples, not
-# across parallelized chunks of permutation-generation.
 
 #' Combine permutations across cells
 #'

@@ -36,12 +36,6 @@ read_binned_counts <- function(bin.path, gc.path) {
 }
 
 
-# Runs a very simple CNV-caller-like pipeline: GC-bias correction,
-# segmentation with CBS and copy number assignment using a Ginkgo-like
-# sum of squares minimization.
-#
-# If n.bins > 1, also collapse bins 
-
 #' Copy number profile of a single cell
 #'
 #' Runs a simple copy number pipeline on the single cell's binned read
@@ -81,8 +75,6 @@ process_binned_counts <- function(object, n.bins=100) {
     bc <- mimic_ginkgo(bc)
 }
 
-
-# Group bins into non-overlapping sets of `n.bins` each and sum them.
 
 #' Merge adjacent bins of a binned count table
 #'
@@ -126,18 +118,6 @@ collapse_binned_counts <- function(binned.counts, n.bins) {
 }
 
 
-# binned.counts - data.table with counts of the numbers of reads
-#   starting in each bin.  bins should be defined such that each
-#   bin has an equal number of mappable bases and reads should be
-#   filtered to match that definition of mappability (e.g., if
-#   "mappable base" means "mappable with mapping quality 60", then reads
-#   should be filtered to mapq>=60 as well.
-# nuc.info - data.table with information about nucleotide content
-#   in each bin.  Currently only G+C content is used.
-# 
-# N.B. GC correction is often performed on log-ratios, so we also
-# use a log transform before calculating the residuals.
-
 #' Correct binned read counts for GC bias
 #'
 #' Normalizes each bin's read count to the median bin and removes the trend
@@ -168,6 +148,8 @@ collapse_binned_counts <- function(binned.counts, n.bins) {
 gc_correct <- function(binned.counts) {
     # add a pseudocount to allow log() transforms
     binned.counts[, ratio := (count+1) / median(count+1)]
+    # N.B. GC correction is often performed on log-ratios, so we also
+    # use a log transform before calculating the residuals.
     # f=0.05 greatly decreases the default level of smoothing. taken from
     # Baslan et al.
     l <- lowess(binned.counts[['GC']], log2(binned.counts$ratio), f=0.05)
@@ -176,38 +158,6 @@ gc_correct <- function(binned.counts) {
     binned.counts
 }
 
-
-# MAPD is the median absolute pairwise difference, an indicator of amplification
-# uniformity proposed by Affymetrix for aCGH data:
-#
-#   https://assets.thermofisher.com/TFS-Assets/LSG/brochures/mapd_snp6_whitepaper.pdf
-#
-#       MAPD = median(|log2(ratio_i) - log2(ratio_{i+1})|)
-#
-#   Low values = small differences in read depth between neighboring bins = good amplification
-#   High values = big differences in read depth between neighboring bins = poor amplification
-#
-# where i denotes bin index i. There are many methods for computing and correcting
-# the number of reads per bin and, eventually, the ratio relative to whatever
-# a "normal" ratio is for a given single cell. We do not make any assumptions about
-# that here.
-#
-# However, it is very important to point out that the log() transforms above imply
-# that multiplying all bins by a constant c does not change MAPD.  I.e.,
-#       log(c * r_i) - log(c * r_{i+1})
-#           = log(c) + log(r_i) - log(c) - log(r_{i+1})
-#           = log(r_i) - log(r_{i+1})
-# This is particularly relevant since the final copy number ratios (`cn.ratio`)
-# produced by the Baslan et al copy number profiling that is mimicked here (for
-# diagnostic purposes, not CNV calling) are given by
-#       lowratio / cn1,
-# where lowratio is the mean normalized, GC-corrected read count per bin and
-# cn1 is the required change in lowratio to declare a single-copy change.  In
-# this code, `lowratio` is identical to `ratio.gcnorm` estimated by gc_correct().
-# `cn1` is estimated in segment_cbs, but requires a fair amount of additional
-# computation.  However, as argued above, `cn1` has no effect on MAPD, so we
-# need not calculate cn1 for MAPD, which allows easy calculation of MAPD at many
-# different bin sizes.
 
 #' Median absolute pairwise difference (MAPD) of binned read depth
 #'
@@ -252,14 +202,32 @@ gc_correct <- function(binned.counts) {
 #' x <- example_scan2()
 #' compute_mapds(data.table::copy(x@binned.counts$sc), nbins.max=16)
 compute_mapd <- function(ratios) {
+    #   https://assets.thermofisher.com/TFS-Assets/LSG/brochures/mapd_snp6_whitepaper.pdf
+    #
+    #       MAPD = median(|log2(ratio_i) - log2(ratio_{i+1})|)
+    #
+    # where i denotes bin index i. There are many methods for computing and correcting
+    # the number of reads per bin and, eventually, the ratio relative to whatever
+    # a "normal" ratio is for a given single cell. We do not make any assumptions about
+    # that here.
+    #
+    # However, it is very important to point out that the log() transforms above imply
+    # that multiplying all bins by a constant c does not change MAPD.  I.e.,
+    #       log(c * r_i) - log(c * r_{i+1})
+    #           = log(c) + log(r_i) - log(c) - log(r_{i+1})
+    #           = log(r_i) - log(r_{i+1})
+    # This is particularly relevant since the final copy number ratios (`cn.ratio`)
+    # produced by the Baslan et al copy number profiling that is mimicked here (for
+    # diagnostic purposes, not CNV calling) are given by
+    #       lowratio / cn1,
+    # where lowratio is the mean normalized, GC-corrected read count per bin and
+    # cn1 is the required change in lowratio to declare a single-copy change.  In
+    # this code, `lowratio` is identical to `ratio.gcnorm` estimated by gc_correct().
     median(abs(diff(log2(ratios))))
 }
 
 
 #nbins=c(1, 10, 50, 100, 500, 1000)) {
-# Rather than let the user specify bins, make binsizes a sequence of powers
-# so that each binning step can be fed into the next step to greatly reduce
-# runtime.
 #' @rdname compute_mapd
 #' @export
 compute_mapds <- function(binned.counts, starting.width=1000, nbins.cum=2, nbins.max=1024) {
@@ -281,20 +249,6 @@ compute_mapds <- function(binned.counts, starting.width=1000, nbins.cum=2, nbins
     ret.df
 }
 
-
-# Implement the circular binary segmentation copy number calling approach
-# used by both Baslan et al (2012) (an update of Navin et al 2011) and Ginkgo
-# (Garvin et al 2015).  We do not recommend this segmentation for calling copy
-# number mutations; rather, we employ it as a diagnostic tool to assess
-# amplification quality.
-#
-# alpha, nperm, undo.SD, min.width are parameters to CBS. We provide presets
-# corresponding to published pipelines:
-#   baslan - Baslan et al 2012 Nat Protoc
-#   baslan_mod - Modification of Baslan et al (by our lab) used in MAPD calculation
-#            scripts. However, read the note on compute_mapd() as to why segmentation
-#            does not affect MAPD values.
-#   garvin - Garvin et al 2015 Nat Meth (Ginkgo)
 
 #' Segment binned read depth with circular binary segmentation
 #'
@@ -334,6 +288,9 @@ compute_mapds <- function(binned.counts, starting.width=1000, nbins.cum=2, nbins
 #' bc <- segment_cbs(bc, genome.string="hs37d5", method="garvin")
 #' length(unique(bc$seg.id))
 segment_cbs <- function(binned.counts, genome.string, method=c('baslan', 'baslan_mod', 'garvin')) {
+    #   baslan_mod - Modification of Baslan et al (by our lab) used in MAPD calculation
+    #            scripts. However, read the note on compute_mapd() as to why segmentation
+    #            does not affect MAPD values.
     method <- match.arg(method)
     if (method == 'baslan') {
         seed <- 25
@@ -389,8 +346,6 @@ segment_cbs <- function(binned.counts, genome.string, method=c('baslan', 'baslan
     binned.counts
 }
 
-
-# mimic how ginkgo would run on a single cell with no reference.
 
 #' Integer copy numbers as Ginkgo assigns them
 #'

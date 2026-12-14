@@ -1,15 +1,3 @@
-# Some extra work to make sure we only read in the part of the
-# table relevant to one sample. Otherwise, memory can become
-# an issue for projects with 10s-100s of cells.
-#
-# region can be a GRanges object with a single interval to read only
-# a subset of the GATK table. The table is tabix indexed, so this can
-# be done quickly.
-#
-# keep.coords - whether to keep the chrom/pos columns. these files are
-#    basepair resolution, so doubling the memory required for reading
-#    can have a large impact on RAM needed.
-
 #' Read depths of one single cell and its bulk from a joint depth matrix
 #'
 #' The SCAN2 pipeline records the sequencing depth of every sample at every
@@ -130,13 +118,6 @@ read_depth_2sample <- function(path, sc.sample, bulk.sample, keep.coords=TRUE, r
 }
 
 
-# Some extra work to make sure we only read in the part of the
-# table relevant to one sample. Otherwise, memory can become
-# an issue for projects with 10s-100s of cells.
-#
-# region can be a GRanges object with a single interval to read only
-# a subset of the GATK table. The table is tabix indexed, so this can
-# be done quickly.
 #' @rdname read_depth_2sample
 #' @export
 digest_depth_2sample <- function(path, sc.sample, bulk.sample, clamp.dp=500, region=NULL, quiet=FALSE) {
@@ -162,8 +143,6 @@ digest_depth_2sample <- function(path, sc.sample, bulk.sample, clamp.dp=500, reg
 }
 
 
-# Returns a GRanges object of all ranges passing the minimum depth cutoffs
-# given in min.sc.dp and min.bulk.dp.
 #' @rdname read_depth_2sample
 #' @export
 compute_callable_region <- function(path, sc.sample, bulk.sample, min.sc.dp, min.bulk.dp, region=NULL, quiet=FALSE)

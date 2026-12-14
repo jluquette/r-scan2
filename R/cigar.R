@@ -1,18 +1,4 @@
 # Functions for dealing with the CIGAR I/D and H/S filters.
-#
-# In general, these filters are designed to test whether the single cell
-# has an excessive number of indel (I/D) or clipping (H/S) CIGAR operations
-# compared to the matched bulk.
-#
-# N.B. mismatches, as would be caused by a somatic SNV, generate an M CIGAR
-# op, so the bulk and single cell should not have different CIGAR profiles.
-# However, a somatic indel *does* generate an I or D OP that would not be
-# seen in the bulk. So this filter is not well-designed for indels; yet it
-# is still applied.
-#
-# Currently, several CIGAR scoring operations cannot be applied to chunked
-# objects, so we are stuck using relatively slow calculations and small
-# training sets.
 
 
 #' Empirical CIGAR scores of sites against a null set
@@ -57,6 +43,15 @@
 #'     dp.cigars=30, dp.cigars.bulk=40)
 #' cigar_emp_score(null, test, which="id", quiet=TRUE)   # the 2nd site is unusual
 cigar_emp_score <- function (training, test, which = c("id", "hs"), legacy=FALSE, quiet=FALSE) {
+    # N.B. mismatches, as would be caused by a somatic SNV, generate an M CIGAR
+    # op, so the bulk and single cell should not have different CIGAR profiles.
+    # However, a somatic indel *does* generate an I or D OP that would not be
+    # seen in the bulk. So this filter is not well-designed for indels; yet it
+    # is still applied.
+    #
+    # Currently, several CIGAR scoring operations cannot be applied to chunked
+    # objects, so we are stuck using relatively slow calculations and small
+    # training sets.
     xt <- training[[paste0(which, ".score.x")]]
     yt <- training[[paste0(which, ".score.y")]]
     x <- test[[paste0(which, ".score.x")]]
@@ -214,9 +209,6 @@ setMethod("add_cigar_data", "SCAN2", function(object, sc.cigars.path, bulk.cigar
     object
 })
 
-
-# It would be nice to use all training sites for this; however, computing excess
-# cigar scores is O(n^2), n=number of null sites.
 
 #' Null sites for the CIGAR filters
 #'

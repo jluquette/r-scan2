@@ -1,10 +1,3 @@
-# use sigprofilermatrixgenerator to classify mutations
-# note that sigprofilermatrixgenerator always generates the most granular classification
-# (e.g., SBS6144 for SNVs and ID415 for indels)
-# mostly useful for indel classification, but also good for doing TSB on SNVs
-#
-# `df` must be a data.table
-
 #' Classify mutations with SigProfilerMatrixGenerator
 #'
 #' Writes mutations to a temporary VCF, runs SigProfilerMatrixGenerator on
@@ -48,6 +41,8 @@
 classify_muts <- function(df, genome.string, spectype='SNV',
     sample.name='dummy', save.plot=FALSE, auto.delete=TRUE, verbose=FALSE)
 {
+    # note that sigprofilermatrixgenerator always generates the most granular classification
+    # (e.g., SBS6144 for SNVs and ID415 for indels)
     if (!data.table::is.data.table(df))
         stop('argument `df` must be a data.table')
 
@@ -155,12 +150,6 @@ genome.to.spmgr.format <- c(
     hg38='GRCh38',
     mm10='mm10')
 
-# new version: just returns the vector of indel classes
-# FORCES ID83 FOR NOW
-# N.B.: don't provide a default genome.string; it's dangerous.
-#
-# `df` must be a data.table
-
 #' Classify indels into ID83 channels
 #'
 #' Assigns each indel its ID83 channel (indel type, length and repeat or
@@ -190,6 +179,8 @@ genome.to.spmgr.format <- c(
 #' classify_indels(indels, genome.string="hs37d5")
 #' }
 classify_indels <- function(df, genome.string, sample.name='dummy', save.plot=FALSE, auto.delete=TRUE, verbose=FALSE) {
+    # FORCES ID83 FOR NOW
+    # N.B.: don't provide a default genome.string; it's dangerous.
     # SigProfilerMatrixGenerator returns ID415 by default, which is ID83 plus one of
     # 5 transcription strand states: B, N, Q, T, U. The format of the string is, e.g.,
     #    U:1:Del:T:1

@@ -58,25 +58,6 @@ get_gbp_by_genome <- function(object) {
 }
 
 
-# N.B.: GenomeInfoDb::Seqinfo(genome="*") is a special way to call the Seqinfo()
-# constructor that queries NCBI or UCSC for the seqinfo data. Querying an
-# external server leads to some problems:
-#       1. call fail due to lack of internet connectivity on compute nodes or
-#       2. a call fail if too many jobs are run in parallel (NCBI or UCSC may
-#          reject too many concurrent connections).
-#
-# An unsolved issue is that
-# the NCBI and UCSC servers do not coordinate with Bioconductor
-# BSgenome package maintainers when updating their objects. This can
-# lead to mismatches between the internet-fetched Seqinfo() and the
-# data in the BSgenome package.
-#
-# This isn't easy to solve: we now distribute our own copies of Seqinfo
-# objects with the scan2 package, so an external server is no longer
-# queried. However, new installations of SCAN2 will likely use newer
-# bioconductor packages, leading to mismatches between our distributed
-# Seqinfo objects and the BSgenome packages.
-
 #' Sequence information for a supported genome
 #'
 #' Returns the chromosome names, lengths and circularity for a genome, from a
@@ -102,6 +83,12 @@ get_gbp_by_genome <- function(object) {
 #' sqi <- genome_string_to_seqinfo_object("hs37d5")
 #' sqi[c("1", "22", "X")]
 genome_string_to_seqinfo_object <- function(genome=c('hs37d5', 'hg38', 'mm10'), update=FALSE) {
+    # N.B.: GenomeInfoDb::Seqinfo(genome="*") is a special way to call the Seqinfo()
+    # constructor that queries NCBI or UCSC for the seqinfo data. Querying an
+    # external server leads to some problems:
+    #       1. call fail due to lack of internet connectivity on compute nodes or
+    #       2. a call fail if too many jobs are run in parallel (NCBI or UCSC may
+    #          reject too many concurrent connections).
     genome <- match.arg(genome)
 
     update_or_return <- function(file.tag) {
@@ -129,11 +116,6 @@ genome_string_to_seqinfo_object <- function(genome=c('hs37d5', 'hg38', 'mm10'), 
     }
 }
 
-
-# Avoid this function when possible.  Attaching the BSgenome packages consumes a
-# large amount of memory and, due to using the futures package (which forks the
-# main R process) for our parallelization, that memory usage is multiplied by
-# the number of parallel cores used.
 
 #' BSgenome object for a supported genome
 #'
@@ -279,9 +261,6 @@ get_sex_chroms <- function(object) {
 ######################################################################################
 # Genome tiling functions
 #
-# These tiling functions work reasonably well for analysis sets that are mostly
-# contiguous, even when those sets are small, such as those used in demo runs.
-# They likely do not work well for highly non-contiguous sets like exomes.
 ######################################################################################
 
 #' Tile a whole genome into fixed-width windows
@@ -310,10 +289,6 @@ genome_string_to_tiling <- function(genome=c('hs37d5', 'hg38', 'mm10'), tilewidt
     grs
 }
 
-
-# Tile the analysis set with `tilewidth` windows.  The "analysis set" is `object@analysis.regions`
-# If you have a config.yaml file but no object, just build a dummy SCAN2 object with
-#   make_scan(config=config.yaml)
 
 #' Tile the analyzed regions into fixed-width windows
 #'
@@ -371,29 +346,6 @@ analysis_set_tiling_helper <- function(regions, tilewidth=10e6, quiet=FALSE) {
 }
 
 
-# Wrapper for analysis_set_tiling() meant to select a tilewidth that will
-# make decent (i.e., hopefully close to equal) use of the supplied cores.
-#
-# Split work into `total.tiles` = n.cores * tiles.per.core, except when this
-# would create tiles too far below `min.tile.width`.  Badness of the tile set
-# should take into account:
-#   1. Not using all available cores. E.g., analyzing a 1Mb region with 16
-#      cores would result in 6 unused cores if min.tile.width=100kb were
-#      strictly enforced. So, try to make total.tiles a multiple of n.cores
-#      if possible.
-#   2. If possible, it's good to have many jobs per core to enable progress
-#      bar printing. E.g., if the work is split into exactly 1 job per core,
-#      then no updates would be given until the entire pipeline finishes.
-#   3. the reasons listed below about why excessively tiny tiles might lead
-#      to reduced performance.
-#
-# There are a couple of reasons for wanting to enforce a min.tile.width:
-#   1. Overhead of future_lapply may dominate the actual computation
-#   2. Some parts of the SCAN2 pipeline require reading a large region than
-#      the analyzed area - for example, in AB estimation flanking regions
-#      of 10kb, 100kb or 1Mb are added to obtain heterozygous germline
-#      variants near the edges of each window.
-
 #' Tile the analyzed regions for parallel processing
 #'
 #' Chooses a window width that splits the analyzed regions into about
@@ -430,6 +382,12 @@ analysis_set_tiling_helper <- function(regions, tilewidth=10e6, quiet=FALSE) {
 #' length(tiles)   # 2 Mb as 20 windows of 100 kb, 10 per core
 analysis_set_tiling_for_parallelization <- function(object, total.tiles=300, min.tile.width=1e5, n.cores=future::nbrOfWorkers(), quiet=FALSE)
 {
+    # There are a couple of reasons for wanting to enforce a min.tile.width:
+    #
+    #   2. Some parts of the SCAN2 pipeline require reading a large region than
+    #      the analyzed area - for example, in AB estimation flanking regions
+    #      of 10kb, 100kb or 1Mb are added to obtain heterozygous germline
+    #      variants near the edges of each window.
     analysis_set_tiling_for_parallelization_helper(regions=object@analysis.regions,
         total.tiles=total.tiles,
         min.tile.width=min.tile.width,

@@ -1,14 +1,3 @@
-
-
-# Mutation burdens for autosomes and sex chromosomes are computed
-# separately since it is unclear whether sex chromosomes should
-# have the same mutation rate as autosomes. E.g., the sequestration
-# of X chromosomes into Barr bodies could plausibly affect their
-# mutation rates.
-#
-# IMPORTANT!! Assumes male X, Y are haploid and female X is diploid.
-# One day, this could be better handled by copy number prediction.
-
 #' Extrapolate genome-wide somatic mutation burdens
 #'
 #' Estimates how many somatic SNVs and indels the cell carries genome-wide,
@@ -50,6 +39,16 @@
 #' filters allow clonal mutations (`max.bulk.alt > 0`, or `max.bulk.af` or
 #' `max.bulk.binom.prob` strictly between 0 and 1); a warning is given and
 #' `unsupported.filters` is `TRUE`.
+#'
+#' @section Warning:
+#' The minimum depth filters (`min.sc.dp`, `min.bulk.dp`) are not used to
+#' define the depth quartiles: these are always taken over all resampled
+#' training sites. If the minimums are raised too far (above the upper
+#' quartile of single cell depth at those sites), they exclude every site in
+#' the middle 50%, sensitivity there drops to 0 and the burden is
+#' meaningless (a division by 0). This has caused problems in real
+#' analyses. When changing the depth filters, check the `callable.sens` and
+#' `callable.bp` of the middle 50% in the result.
 #'
 #' @param object A [SCAN2][SCAN2-class] object on which [call_mutations()]
 #'   and [digest_depth_profile()] have been run.
@@ -111,6 +110,14 @@ setGeneric("compute_mutburden", function(object, gbp.per.genome=get_gbp_by_genom
         standardGeneric("compute_mutburden"))
 #' @rdname compute_mutburden
 setMethod("compute_mutburden", "SCAN2", function(object, gbp.per.genome=get_gbp_by_genome(object), quiet=FALSE) {
+    # Mutation burdens for autosomes and sex chromosomes are computed
+    # separately since it is unclear whether sex chromosomes should
+    # have the same mutation rate as autosomes. E.g., the sequestration
+    # of X chromosomes into Barr bodies could plausibly affect their
+    # mutation rates.
+    #
+    # IMPORTANT!! Assumes male X, Y are haploid and female X is diploid.
+    # One day, this could be better handled by copy number prediction.
     check_slots(object, c('call.mutations', 'depth.profile'))
 
     autosome.names <- get_autosomes(object)
@@ -166,42 +173,42 @@ setMethod("compute_mutburden", "SCAN2", function(object, gbp.per.genome=get_gbp_
 })
 
 
-# SCAN2 somatic calling sensitivity changes with sequencing depth. This
-# mutation burden calculation takes a very rough, trimmed mean approach to
-# limit the extent of depth-driven differences in sensitivity. To do this,
-# we simply exclude the 25% of the genome with the least depth (i.e.,
-# first quartile Q1), which has low sensitivity, and the 25% of the genome
-# with the highest depth (i.e., fourth quartile, Q4), which has high sens.
-# After excluding Q1 and Q4, we are left with the "middle 50%". Within that
-# restricted region, sensitivity varies less than it would if Q1 and Q4 were
-# included. As such, the average somatic sensitivity in the middle 50% is
-# more stable and likely to produce a more robust total extrapolation.
-#
-# This implementation contains a notably counterintuitive detail:
-# 
-# The minimum depth requirement parameters (like --min-sc-dp, --min-bulk-dp)
-# are not used when determining the "middle 50%" of the depth distribution.
-# This depth distribution is always calculated using all resampled training
-# sites of the appropriate mutation type (snv or indel).
-#
-# Once the definition of the "middle 50%" is determined, then the
-# minimum depth requirement parameters are used when calculating somatic and
-# germline variant sensitivity.  This has the odd effect that if the min
-# depth parameters are increased too much (say, beyond Q3 of the depth distn
-# of resampled germline variants), then the sensitivity drops to 0 because
-# the min depth params exclude all sites in the middle 50%.
-#
-# The most confusing part of all of this is that the number of basepairs in
-# the middle 50% are called "callable.bp"; however, they are not actually
-# "callable" if the min depth reqs exclude them.
-#
-# Despite this, the calculation remains correct because het germline variants
-# and somatic mutations are equally affected by the min depth reqs. So if
-# parts of the middle 50% are excluded by min depth reqs, this will be
-# reflected in the sensitivity estimates.
 #' @rdname compute_mutburden
 #' @export
 compute_mutburden_helper <- function(germline, somatic, sfp, dptab, copy.number, haploid.gbp) {
+    # SCAN2 somatic calling sensitivity changes with sequencing depth. This
+    # mutation burden calculation takes a very rough, trimmed mean approach to
+    # limit the extent of depth-driven differences in sensitivity. To do this,
+    # we simply exclude the 25% of the genome with the least depth (i.e.,
+    # first quartile Q1), which has low sensitivity, and the 25% of the genome
+    # with the highest depth (i.e., fourth quartile, Q4), which has high sens.
+    # After excluding Q1 and Q4, we are left with the "middle 50%". Within that
+    # restricted region, sensitivity varies less than it would if Q1 and Q4 were
+    # included. As such, the average somatic sensitivity in the middle 50% is
+    # more stable and likely to produce a more robust total extrapolation.
+    #
+    # This implementation contains a notably counterintuitive detail:
+    #
+    # The minimum depth requirement parameters (like --min-sc-dp, --min-bulk-dp)
+    # are not used when determining the "middle 50%" of the depth distribution.
+    # This depth distribution is always calculated using all resampled training
+    # sites of the appropriate mutation type (snv or indel).
+    #
+    # Once the definition of the "middle 50%" is determined, then the
+    # minimum depth requirement parameters are used when calculating somatic and
+    # germline variant sensitivity.  This has the odd effect that if the min
+    # depth parameters are increased too much (say, beyond Q3 of the depth distn
+    # of resampled germline variants), then the sensitivity drops to 0 because
+    # the min depth params exclude all sites in the middle 50%.
+    #
+    # The most confusing part of all of this is that the number of basepairs in
+    # the middle 50% are called "callable.bp"; however, they are not actually
+    # "callable" if the min depth reqs exclude them.
+    #
+    # Despite this, the calculation remains correct because het germline variants
+    # and somatic mutations are equally affected by the min depth reqs. So if
+    # parts of the middle 50% are excluded by min depth reqs, this will be
+    # reflected in the sensitivity estimates.
     reason <- ''
 
     # these computations rely on there being a reasonably large number
