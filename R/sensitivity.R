@@ -84,12 +84,6 @@ DEPRECATED_compute_spatial_sensitivity_depth <- function(single.cell.id, bulk.id
 
 
 
-# Spatial sensitivity applies only to VAF-based calling! Not to mutation signature-based rescue!
-# IMPORTANT: grs.for.sens must match the GRanges used for compute.spatial.sensitivity.depth().
-# N.B. do NOT try to rewrite this function to use a SCAN2 object as argument. future()'s multi-
-# core implementation copies the entire parent memory space to each child thread no matter how I
-# try to prevent it. For human genomes, this means a waste of ~2-2.5G of RAM per thread.
-
 #' Allele balance at the midpoint of every sensitivity window
 #'
 #' Estimates the allele balance (AB) Gaussian process at the midpoint of
@@ -146,6 +140,10 @@ compute_spatial_sensitivity_abmodel <- function(
     grs.for.parallelization=analysis_set_tiling_for_parallelization_helper(regions=GenomicRanges::reduce(grs.for.sens), total.tiles=10),
     quiet=TRUE, report.mem=TRUE)
 {
+    # IMPORTANT: grs.for.sens must match the GRanges used for compute.spatial.sensitivity.depth().
+    # N.B. do NOT try to rewrite this function to use a SCAN2 object as argument. future()'s multi-
+    # core implementation copies the entire parent memory space to each child thread no matter how I
+    # try to prevent it. For human genomes, this means a waste of ~2-2.5G of RAM per thread.
     cat('Estimating genome-wide AB for spatial somatic calling sensitivity using', length(grs.for.parallelization), 'chunks.\n')
     cat('Parallelizing with', future::nbrOfWorkers(), 'cores.\n')
     # Necessary for AB estimation (infer_gp uses matrix multiplication)
@@ -297,16 +295,6 @@ model_somatic_sensitivity <- function(tiles, muttype=c('snv', 'indel'), allelety
 }
 
 
-# convenience function to pare down @spatial.sensitivity to columns relevant
-# only to a specific (muttype, alleletype) combo. the returned data.table will
-# have columns named "pred", "npass", "ntotal" regardless of which (muttype,
-# alleletype) pair was passed.
-#
-# alleletype='both' takes the average predicted sensitivity of major and minor
-#   alleles, representing the assumption that somatic mutations are equally
-#   likely to occur on either allele. this assumption is not always a good one:
-#   e.g., balancer chromosomes, perhaps Barr bodies, etc.
-
 #' Spatial sensitivity by predicted sensitivity stratum
 #'
 #' Groups the genome's sensitivity windows by their predicted somatic
@@ -394,14 +382,6 @@ assess_predicted_somatic_sensitivity <- function(object, muttype=c('snv', 'indel
 }
 
 
-# Return a table for the named covariate with:
-#   - binned covariate value
-#   - sensitivity for all combinations of:
-#       * muttype=snv, indel 
-#       * allele=maj, min
-#       * sensitivity=measured (at hSNPs), predicted (by model)
-#   - number of tiles in genome with this binned cov value
-
 #' Measured and predicted sensitivity by covariate value
 #'
 #' Bins the sensitivity windows by the value of one covariate of the
@@ -481,13 +461,6 @@ assess_covariate <- function(object, cov, cov.bin.digits=2) {
 }
 
 
-# predicted sensitivity is rounded to `stratify.sensitivity.digits` decimals. 2 is
-# good in practice. increasing the digits will use a closer approximation of the
-# model's sensitivity, which could increase accuracy in some cases. however, more
-# digits will also divide the genome into more, finer regions, thereby decreasing
-# the number of somatic calls and germline sites in each region. this reduction in
-# sites increases noise in sensitivity estimates, which may outweigh the increase
-# in accuracy gained by using more digits from the predicted sensitivity.
 #' @rdname select_muttype_and_alleletype
 #' @export
 stratify_tiles_by_somatic_sensitivity <- function(object, data=object@spatial.sensitivity$data,
@@ -501,14 +474,6 @@ stratify_tiles_by_somatic_sensitivity <- function(object, data=object@spatial.se
             n=nrow(.SD)), by=.(pred=round(pred, stratify.sensitivity.digits))][order(pred)]
 }
 
-
-# as above, when comparing spatial and germline L-O-O estimates of sensitivity,
-# windows with 0 germline sites must be excluded. However, do not need to
-# consider hold.out vs. training.
-# keep.germline.zeros=TRUE may provide a better genome-wide extrapolation of
-# sensitivity because germline L-O-O estimates cannot, by definition, provide
-# information about regions of the genome where no germline variants are
-# present.
 
 #' Genome-wide somatic sensitivity summary
 #'
@@ -543,6 +508,8 @@ stratify_tiles_by_somatic_sensitivity <- function(object, data=object@spatial.se
 somatic_sensitivity <- function(object, data=object@spatial.sensitivity$data,
     muttype=c('snv', 'indel'), alleletype=c('both', 'maj', 'min'), keep.germline.zeros=FALSE)
 {
+    # However, do not need to
+    # consider hold.out vs. training.
     if (!missing(object) && !missing(data))
         stop('exactly one of `object` or `data` may be specified')
 
@@ -565,48 +532,6 @@ somatic_sensitivity <- function(object, data=object@spatial.sensitivity$data,
     }), muttype)
 }
 
-
-# *********** EXPERIMENTAL TOTAL MUTATION BURDEN ESTIMATORS ************
-# Use an EQUAL-BURDEN ASSUMPTION across major and minor alleles to estimate
-# total somatic burden. That is, assume that the same number of mutations
-# occur on the major allele (VAF >= 50%) as the minor allele. This assumption
-# is helpful because sensitivity on the minor allele is much lower than the
-# major allele and leads to noisier estimates. The allele that is major or
-# minor changes with genome location; it does not refer to either the maternal
-# or paternal allele (in humans).
-#
-# MAJOR RESERVATIONS: in low mutation burden settings, the regression on
-# sensitivity for the negative binomial and poisson models below can fail
-# if the few calls happen to land in low sensitivity bins.  Further,
-# sensitivity should not have an exponential relationship with the call
-# rate as the count models both imply; it should have a simple linear
-# relationship.  As such, model (4) might be the best estimate by directly
-# estimating the mean mutation rate per tile, assuming all tiles have the
-# same mutation rate (which is not true). The main drawback of the mean
-# estimator is that it is often skewed by calls in low sensitivity
-# bins (which could be false positive calls or poorly predicted sens.) and/or
-# small bins.  The other methods include the bin size in the probablistic
-# model, which mitigates the extra noise of small bins to some degree.
-#
-# Finally, even though we try to ensure a model fit succeeds, there remain
-# corner cases where one of these models will fail to fit for numerical
-# reasons. This is handled by tryCatch() and, when failure occurs, the
-# model will be NULL.
-#
-# 4 methods are used to produce a total burden estimate (i.e., corrected for
-# somatic mutation detection sensitivity) by first stratifying the genome into
-# (non-contiguous) bins with similar somatic sensitivity ("similar" is controlled
-# by stratify.sensitivity.digits). 
-#
-# In order of worst to best, the methods are:
-#   1. Negative binomial simulation. In each bin i, simulate the number of false
-#      negative mutations via
-#         N_i = # of somatic mutation calls in bin i
-#         X_i ~ NegBin(size=N_i, prob=sensitivity_i).
-#      The total number of mutations per bin is then X_i + N_i and summing over i
-#      gives the total number of mutations in the genome.  This method suffers
-#      from the fact that NegBin is not applicable to N_i=0 or sensitivity_i=0,
-#      so many bins must be assigned X_i=0.
 
 #' Experimental mutation burden estimators from sensitivity strata
 #'
@@ -696,15 +621,17 @@ sim_negbin_estimator <- function(strat.tab, n.sims) {
         ci.99=quantile(sims, probs=c(0.005, 0.995)),
         sims=sims)
 }
-#   2. Poisson regression on N_i / S_i ~ sensitivity_i, where S_i is the number
-#      of tiles in bin i.  That is, the rate of mutations per tile is being
-#      modeled.  The primary assumption is that spatial sensitivity is independent
-#      of any spatial bias in mutation distribution.  E.g., in cancer mutations
-#      are known to be spatial biased toward (i.e., overrepresented) in closed
-#      chromatin regions.
+
 #' @rdname sim_negbin_estimator
 #' @export
 poisson_estimator <- function(strat.tab) {
+    # The primary assumption is that spatial sensitivity is independent
+    # of any spatial bias in mutation distribution.  E.g., in cancer mutations
+    # are known to be spatial biased toward (i.e., overrepresented) in closed
+    # chromatin regions.
+    #
+    # The other methods include the bin size in the probablistic
+    # model, which mitigates the extra noise of small bins to some degree.
     # ntotal > 0: for low depth cells, can have cases where 0 germline sites
     # are within bins with a similar sensitivity prediction.  Leads to sens=NaN.
     data <- strat.tab[sens > 0 & ntotal > 0]
@@ -723,11 +650,12 @@ poisson_estimator <- function(strat.tab) {
         # The total extrapolation uses a bin the size of the whole genome (sum(strat.tab$n))
         # with detection sensitivity = 100%.  The rate parameter estimated by the model is
 }
-#   3. Negative binomial regression on N_i / S_i ~ sensitivity_i.  This is the
-#      same model as (2), but with an added overdispersion parameter.
+
 #' @rdname sim_negbin_estimator
 #' @export
 negbin_estimator <- function(strat.tab) {
+    # The other methods include the bin size in the probablistic
+    # model, which mitigates the extra noise of small bins to some degree.
     data <- strat.tab[sens > 0 & ntotal > 0]
     # glm.nb fails if all of ncalls=0. glm(family=poisson) does not have this issue
     if (sum(data$ncalls) == 0) {
@@ -742,7 +670,7 @@ negbin_estimator <- function(strat.tab) {
     }
     list(model=negbin.m, burden=burden)
 }
-#   4. Mean estimator.
+
 #' @rdname sim_negbin_estimator
 #' @export
 mean_estimator <- function(strat.tab) {
@@ -756,11 +684,6 @@ mean_estimator <- function(strat.tab) {
         burden=rate.per.tile*sum(strat.tab$n)
     )
 }
-#
-# N.B. in this context 'major' and 'minor' alleles refer amplification bias:
-# the allele that was more amplified as "major" and less amplified is "minor".
-# there is no differentiation between VAF>=50% due to sampling noise and
-# actual differences in amplification level.
 
 #' Experimental mutation burden estimates from spatial sensitivity
 #'
@@ -796,6 +719,10 @@ mean_estimator <- function(strat.tab) {
 estimate_burden_by_spatial_sensitivity <- function(object, data=object@spatial.sensitivity$data,
      muttype=c('snv', 'indel'), n.sims=1e4, stratify.sensitivity.digits=2, random.seed=0)
 {
+    # N.B. in this context 'major' and 'minor' alleles refer amplification bias:
+    # the allele that was more amplified as "major" and less amplified is "minor".
+    # there is no differentiation between VAF>=50% due to sampling noise and
+    # actual differences in amplification level.
     withr::local_seed(random.seed)
     muttype <- match.arg(muttype)
 
@@ -886,10 +813,6 @@ compare_mutburden_estimators <- function(object, muttype=c('snv', 'indel')) {
 }
 
 
-# sites should be filtered for training.site==TRUE and one muttype
-# N.B. allele balance is probably a better indicator of underlying
-# amplification imbalance than VAF.
-
 #' Count germline training sites and somatic calls per window
 #'
 #' Counts sites in each sensitivity window, in total and split by major
@@ -936,6 +859,8 @@ compare_mutburden_estimators <- function(object, muttype=c('snv', 'indel')) {
 #' count_germline_sites_for_sens(windows, sites, sqi, neighborhood.tiles=1)
 #' count_somatic_sites_for_sens(windows, sites, sqi, neighborhood.tiles=1)
 count_germline_sites_for_sens <- function(grs, sites, seqinfo, neighborhood.tiles) {
+    # N.B. allele balance is probably a better indicator of underlying
+    # amplification imbalance than VAF.
     sites_to_gr <- function(sites) {
         GenomicRanges::GRanges(seqnames=sites$chr,
                 ranges=IRanges::IRanges(start=sites$pos, width=1),
@@ -960,10 +885,10 @@ count_germline_sites_for_sens <- function(grs, sites, seqinfo, neighborhood.tile
 }
 
 
-# should really reuse above code. oh well.
 #' @rdname count_germline_sites_for_sens
 #' @export
 count_somatic_sites_for_sens <- function(grs, sites, seqinfo, neighborhood.tiles) {
+    # should really reuse above code. oh well.
     sites_to_gr <- function(sites) {
         GenomicRanges::GRanges(seqnames=sites$chr,
                 ranges=IRanges::IRanges(start=sites$pos, width=1),

@@ -6,9 +6,6 @@ setClassUnion('null.or.list', c('NULL', 'list'))
 setClassUnion('null.or.logical', c('NULL', 'logical'))
 setClassUnion('null.or.character', c('NULL', 'character'))
 
-# if adding new slots to the class, be sure to update concat(...)
-# to combine the slots properly.
-
 #' The SCAN2 analysis object
 #'
 #' A `SCAN2` object holds the full analysis of one single cell against its
@@ -95,6 +92,8 @@ setClassUnion('null.or.character', c('NULL', 'character'))
 #' x@single.cell
 #' head(x@gatk[, .(chr, pos, refnt, altnt, muttype, scalt, dp, pass)])
 setClass("SCAN2", slots=c(
+    # if adding new slots to the class, be sure to update concat(...)
+    # to combine the slots properly.
     package.version='null.or.character',
     pipeline.version='null.or.character',
     config='null.or.list',
@@ -124,9 +123,6 @@ setClass("SCAN2", slots=c(
     spatial.sensitivity='null.or.list'))
 
 
-# Just a wrapper on read_yaml for now.  Maybe some other handy parsing (or
-# checking) later.
-
 #' Read a SCAN2 configuration file
 #'
 #' Reads the YAML configuration file written by the SCAN2 Snakemake
@@ -147,6 +143,8 @@ setClass("SCAN2", slots=c(
 #' cfg$genome
 #' cfg$analysis_regions
 read_config <- function(file.name) {
+    # Maybe some other handy parsing (or
+    # checking) later.
     yaml::read_yaml(file.name)
 }
 
@@ -203,13 +201,6 @@ get_rscan2_version <- function() {
     }
 }
 
-
-# The user must supply a SCAN2 configuration as either:
-#       1. a path to the .yaml file or
-#       2. the parsed list stored in another SCAN2 object's @config slot
-# Only one of the above two methods can be used.
-# "Pipeline" versioning refers to the external snakemake pipeline that
-# prepares input for the R SCAN2 library to analyze.
 
 #' Create an empty SCAN2 object
 #'
@@ -308,8 +299,6 @@ make_scan <- function(config, config.path, single.cell='NOT_SPECIFIED_BY_USER', 
 }
 
 
-# Extract all static filter params from the configuration file
-
 #' Parse filter parameters and analysis regions from a configuration
 #'
 #' Helpers of [make_scan()]. `parse_static_filter_params()` collects the
@@ -371,8 +360,6 @@ parse_static_filter_params <- function(config) {
 }
 
 
-# Format of GATK intervals: chrom:start-end
-# positions are 1-indexed, inclusive on both sides
 #' @rdname parse_static_filter_params
 #' @export
 parse_analysis_regions_to_granges <- function(config) {
@@ -478,10 +465,6 @@ check_slots <- function(object, slots, abort=TRUE) {
 }
 
 
-# to use: e.g., x <- do.call(concat, xs)
-# where xs is a list of SCAN2 chunks. the chunks must not overlap. one day this
-# might be enforced programatically
-
 #' Join chunked SCAN2 objects
 #'
 #' Joins [SCAN2][SCAN2-class] objects that each cover one chunk of the
@@ -528,6 +511,8 @@ check_slots <- function(object, slots, abort=TRUE) {
 setGeneric("concat", function(...) standardGeneric("concat"))
 #' @rdname concat
 setMethod("concat", signature="SCAN2", function(...) {
+    # the chunks must not overlap. one day this
+    # might be enforced programatically
     args <- list(...)
 
     if (length(args) == 0)
@@ -709,10 +694,6 @@ setMethod("read_integrated_table", "SCAN2", function(object, path, quiet=FALSE) 
 
 
 
-# Add AB Gaussian process parameter fits for each chromosome.
-# These take a long time to compute, so the snakemake pipeline will almost
-# always be necessary here.
-
 #' Add allele balance model fits to a SCAN2 object
 #'
 #' Loads the fitted parameters of the allele balance (AB) model, one set per
@@ -748,31 +729,6 @@ setMethod("add_ab_fits", "SCAN2", function(object, path) {
 })
 
 
-
-# Using tile subsampling, AB model fitting can feasibly be performed on
-# a single multicore node.
-# AB fits must be computed using all training sites on a chromosome.
-# AB fits are produced by sampling 20,000 random parameter 4-tuples. The
-# highest logP values are considered the best fits. The random sampling
-# is iteratively refined in 'n.steps' steps by restricting random parameter
-# sampling to a smaller subset of the space.
-#   - samples.per.chunk, n.chunks: compute 'samples.per.chunk' random
-#         parameter samplings in 'n.chunks' independent (possibly parallel)
-#         threads. samples.per.chunk*n.chunks should be kept at 20,000.
-#   - refine.n.steps: number of iterations in which the (a,b,c,d) parameter space
-#         is refined and sampled.
-#   - refine.top.n: use the top 'top.n' parameter values (by logP) to create the
-#         next refined parameter space
-#   - n.tiles and hsnp.tilesize: the log-likelihood of (a,b,c,d|training hSNPs)
-#         is approximated by breaking the hSNPs into non-overlapping tiles of
-#         size hsnp.tilesize. This is necessary because the approximation requires
-#         inverting the (#hSNPs x #hSNPs) covariance matrix. Furthermore, the
-#         additional information about (a,b,c,d) provided by each tile of hSNPs
-#         becomes less and less as more tiles are added. We have found that ~200
-#         tiles (=20,000 hSNPs) is a good trade-off between compute time and
-#         accuracy.
-#   - alim, blim, clim, dlim - starting bounds for the (a,b,c,d) parameter
-#         space.
 
 #' Fit the allele balance model
 #'
@@ -847,6 +803,12 @@ setMethod("compute_ab_fits", "SCAN2", function(object, path, chroms, #=1:22,
     n.tiles=250, hsnp.tilesize=100,
     alim=c(-7, 2), blim=c(2, 4), clim=c(-7, 2), dlim=c(2, 6)) 
 {
+    # Using tile subsampling, AB model fitting can feasibly be performed on
+    # a single multicore node.
+    # AB fits must be computed using all training sites on a chromosome.
+    #
+    # Furthermore, the additional information about (a,b,c,d) provided by each
+    # tile of hSNPs becomes less and less as more tiles are added.
     cat("using", n.cores, "cores\n")
     n.chunks <- 100  # 4*n.cores  # using a multiple of n.cores gives a smoother progress bar
     # using n.cores and ceiling can lead to (very small) differences in number
@@ -877,20 +839,6 @@ setMethod("compute_ab_fits", "SCAN2", function(object, path, chroms, #=1:22,
 })
 
 
-
-# Actually calculate the AB estimates.
-# Currently, computes AB at ALL SITES rather than just somatic candidates.
-# This will be useful in the future for mosaics and perhaps for using more
-# germline hSNPs to model what somatic mutations should look like.
-#
-# IMPORTANT: AB estimation benefits greatly from chunking. However,
-# AB estimation uses a window of 100kb up and downstream from every site at
-# which AB is being estimated. For sites at the edge of each chunk, data
-# either upstream or downstream will not be available. To solve this,
-# training data must be read in AGAIN with the 100kb flanking regions added.
-#
-# path - if not NULL, then assumes the file contains already-computed AB
-#        estimates in a bgzipped, tabix-indexed file.
 
 #' Estimate the local allele balance at every site
 #'
@@ -942,6 +890,15 @@ setGeneric("compute_ab_estimates", function(object, path=NULL, quiet=FALSE)
 #' @rdname compute_ab_estimates
 setMethod("compute_ab_estimates", "SCAN2", function(object, path=NULL, quiet=FALSE)
 {
+    # Currently, computes AB at ALL SITES rather than just somatic candidates.
+    # This will be useful in the future for mosaics and perhaps for using more
+    # germline hSNPs to model what somatic mutations should look like.
+    #
+    # IMPORTANT: AB estimation benefits greatly from chunking. However,
+    # AB estimation uses a window of 100kb up and downstream from every site at
+    # which AB is being estimated. For sites at the edge of each chunk, data
+    # either upstream or downstream will not be available. To solve this,
+    # training data must be read in AGAIN with the 100kb flanking regions added.
     check_slots(object, c('gatk', 'ab.fits'))
 
     if (is.null(path)) {
@@ -973,9 +930,6 @@ setMethod("compute_ab_estimates", "SCAN2", function(object, path=NULL, quiet=FAL
 })
 
 
-
-# path - if not NULL, then assumes the file contains already-computed model
-#        estimates in a bgzipped, tabix-indexed file.
 
 #' Test every site against the mutation and artifact models
 #'
@@ -1305,12 +1259,6 @@ mda.indel.artifact.mutsigs <- c(
     paste0('2:Ins:R:', 2:5)
 )
 
-# legacy mode - id.score/hs.score both must be strictly > the id/hs.score.q cutoffs.
-#               this was later found to be problematic for non-BWA MEM aligners that
-#               generate no such CIGAR ops, causing all points to have the same scores.
-#               in that case, allowing >= cutoff effectively disables the filter, which
-#               is necessary.
-
 #' Apply the static filters to every site
 #'
 #' Applies the fixed (static) per-site filters, adding one logical test
@@ -1372,6 +1320,10 @@ setMethod("compute_static_filters", "SCAN2", function(object, mode=c('new', 'leg
             "lowmq.test", "dp.test", "abc.test", "min.sc.alt.test", 
             "max.bulk.alt.test", "max.bulk.af.test", "max.bulk.binom.prob.test", 
             "dbsnp.test", "csf.test", 'mda.indel.artifact.test') :=
+            # this was later found to be problematic for non-BWA MEM aligners that
+            # generate no such CIGAR ops, causing all points to have the same scores.
+            # in that case, allowing >= cutoff effectively disables the filter, which
+            # is necessary.
             list(id.score >= object@excess.cigar.scores[[mt]]$id.score.q,
                 hs.score >= object@excess.cigar.scores[[mt]]$hs.score.q,
                 is.na(balt.lowmq) | balt.lowmq <= sfp$max.bulk.alt,
@@ -1402,28 +1354,6 @@ setMethod("compute_static_filters", "SCAN2", function(object, mode=c('new', 'leg
     object
 })
 
-
-# When reading the integrated table: read all metadata columns
-# and only the 3 genotype/count columns corresponding to `sample.id`. This can
-# save significant memory overhead in large (100+ cell) projects.  This optimized
-# reading is handled by read_integrated_table_1sample().
-#
-# Next, annotate the integrated table with information corresponding to
-# `sample.id`. Currently, only computes af, dp and assigns and assigns single cell
-# ref/alt read counts to phased haplotypes.
-#
-# NO LONGER: includes training site definitions (which varies from cell
-# to cell depending on whether there is no data at the site in that single cell;
-# gt=./.). This is now done in the integrated table because that's where training
-# site resampling occurs, so training sites must clearly be decided before that.
-# Resampling should occur at the integrated table stage so that a consistent set
-# of resampled training sites is used for all samples.
-#
-# N.B. parsimony phasing (adjust_phase()) used to be called here, but that is not
-# a good idea. That should happen in the make_integrated_table pipeline where the
-# full single cell+bulk count table is available. Information shared across single
-# cells is useful to improve phasing and the final phase decision should be
-# consistent across single cells.
 
 #' Read one single cell's sites from the integrated table
 #'
@@ -1466,6 +1396,21 @@ setMethod("compute_static_filters", "SCAN2", function(object, mode=c('new', 'leg
 #' hsnps <- read_training_hsnps(int.tab, sample.id="h25", region=region, quiet=TRUE)
 #' nrow(hsnps)
 read_and_annotate_integrated_table <- function(path, sample.id, region=NULL, quiet=FALSE) {
+    # This optimized
+    # reading is handled by read_integrated_table_1sample().
+    #
+    # NO LONGER: includes training site definitions (which varies from cell
+    # to cell depending on whether there is no data at the site in that single cell;
+    # gt=./.). This is now done in the integrated table because that's where training
+    # site resampling occurs, so training sites must clearly be decided before that.
+    # Resampling should occur at the integrated table stage so that a consistent set
+    # of resampled training sites is used for all samples.
+    #
+    # N.B. parsimony phasing (adjust_phase()) used to be called here, but that is not
+    # a good idea. That should happen in the make_integrated_table pipeline where the
+    # full single cell+bulk count table is available. Information shared across single
+    # cells is useful to improve phasing and the final phase decision should be
+    # consistent across single cells.
     tr <- read_integrated_table_1sample(path, sample.id, region=region, quiet=quiet)
     setindex(tr, resampled.training.site)
 
@@ -1490,22 +1435,6 @@ read_training_hsnps <- function(path, sample.id, region=NULL, quiet=FALSE) {
     read_and_annotate_integrated_table(path=path, sample.id=sample.id, region=region, quiet=quiet)[training.site == TRUE & muttype == 'snv']
 }
 
-
-# After all site-specific information is computed, somatic mutations can
-# be called.
-#
-# Somatic mutation calling involves determining FDR prior distributions
-# (which are defined by the set of candidate sites), calculating FDR
-# heuristics and finally passing sites based on a set of filters.
-#
-# The most important thing to note about calling mutations is
-# that calls depend on the set of candidate sites defined by static
-# filter parameters. That is, if you change something like the minimum alt
-# reads per single cell, you will in turn change the set of possible
-# candidate sites and need to rerun this function.
-#
-# N.B. because call.mutations must not be called on chunked SCAN2 objects,
-# mode=legacy is not computationally feasible.
 
 #' Call somatic mutations
 #'
@@ -1561,6 +1490,14 @@ setGeneric("call_mutations", function(object, target.fdr=0.01, quiet=FALSE)
 #' @rdname call_mutations
 setMethod("call_mutations", "SCAN2", function(object, target.fdr=0.01, quiet=FALSE)
 {
+    # The most important thing to note about calling mutations is
+    # that calls depend on the set of candidate sites defined by static
+    # filter parameters. That is, if you change something like the minimum alt
+    # reads per single cell, you will in turn change the set of possible
+    # candidate sites and need to rerun this function.
+    #
+    # N.B. because call.mutations must not be called on chunked SCAN2 objects,
+    # mode=legacy is not computationally feasible.
     check_slots(object, c('gatk', 'static.filter.params', 'mut.models',
                           'excess.cigar.scores', 'fdr.prior.data', 'fdr'))
 
@@ -1728,15 +1665,6 @@ setMethod("add_binned_counts", "SCAN2", function(object, sc.path, bulk.path, gc.
 })
 
 
-# neighborhood.tiles - calculate a rolling sum of the number of training sites using
-#   a window extending `neighborhood.tiles` upstream and downstream of a given tile.
-#   The window will be of size 1 (the center window) + 2*neighborhood.tiles.
-#   This quantifies how much data is available to the AB model in addition to the
-#   standard deviation of the Gaussian process model (gp.sd).
-#   For PTA data, covariance analysis suggests most local AB information is within
-#   10 kB. Thus, with the default sens.tilewidth=1kb, neighborhood.tiles=10 should
-#   be a reasonable default.
-
 #' Add the covariates for spatial sensitivity models
 #'
 #' Builds the genome-wide table of small tiles (1 kb in the SCAN2 pipeline)
@@ -1756,9 +1684,9 @@ setMethod("add_binned_counts", "SCAN2", function(object, sc.path, bulk.path, gc.
 #' type: training sites (`n.training*`), training sites that pass
 #' (`n.training.passed*`), somatic calls (`n.calls*`), each split by
 #' whether the site is on the more or less amplified allele (`maj`,
-#' `min`), and counts over a neighbourhood of `neighborhood.tiles` tiles on
-#' each side (`*neighborhood`). The
-#' neighbourhood count measures how much nearby data the allele balance
+#' `min`), and counts over a neighbourhood of `2*neighborhood.tiles` tiles
+#' around each tile (`*neighborhood`; see [count_germline_sites_for_sens()]).
+#' The neighbourhood count measures how much nearby data the allele balance
 #' model has, beyond what `gp.sd` captures.
 #'
 #' @param object A [SCAN2][SCAN2-class] object with mutations called
@@ -1767,11 +1695,12 @@ setMethod("add_binned_counts", "SCAN2", function(object, sc.path, bulk.path, gc.
 #'   tabix-indexed tables of allele balance model and depth covariates for
 #'   the same tiles, in the same order. Both start with columns `chr`,
 #'   `start`, `end`.
-#' @param neighborhood.tiles Number of tiles on each side of a tile counted
-#'   in its neighbourhood, so the window is `1 + 2*neighborhood.tiles`
-#'   tiles. The default of 10 suits 1 kb tiles: for PTA, covariance
-#'   analysis suggests most local allele balance information is within
-#'   10 kb.
+#' @param neighborhood.tiles Half the size of each tile's neighbourhood.
+#'   The window is `2*neighborhood.tiles` tiles: the
+#'   `neighborhood.tiles - 1` tiles before the tile, the tile itself and the
+#'   `neighborhood.tiles` tiles after it. The default of 10 suits 1 kb
+#'   tiles: for PTA, covariance analysis suggests most local allele
+#'   balance information is within 10 kb.
 #' @return `object` with `@spatial.sensitivity` set to a list: `data`, the
 #'   tile table (a [data.table::data.table]); `tilewidth`, the width of the
 #'   first tile; and `neighborhood.tiles`. Results of an earlier
