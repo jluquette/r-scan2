@@ -1,6 +1,30 @@
-# Number of haploid basepairs (in billions) per genome. The default
-# value of 5.845001134 corresponds to AUTOSOMES as determined by GRCh37
+#' Diploid autosomal genome size, in billions of base pairs
+#'
+#' The size of the genome that mutation burdens are extrapolated to: the
+#' total length of the reference minus chrX, chrY and chrM, times two. It is
+#' the default `gbp.per.genome` of [compute_mutburden()].
+#'
+#' The sizes are fixed constants from the UCSC genome size statistics: hg19
+#' (93 contigs, used for hs37d5), hg38 (455 contigs, including alternate
+#' haplotypes) and mm10 (66 contigs). Every contig other than X, Y and M
+#' counts as autosomal, including unplaced and unlocalized ones.
+#'
+#' | Genome | Gbp |
+#' |---|---|
+#' | hs37d5 | 5.845001134 |
+#' | hg38 | 5.992002452 |
+#' | mm10 | 4.936158956 |
+#'
+#' @param object A [SCAN2][SCAN2-class] object. Only its genome is used.
+#' @return The diploid size in billions of base pairs (Gbp). For an
+#'   unsupported genome, -1 with three warnings: a burden computed from it is
+#'   meaningless.
+#' @family genomes and regions
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- make_scan(config.path=system.file("extdata", "legacy_tiny_config.yaml", package="scan2"))
+#' get_gbp_by_genome(x)
 get_gbp_by_genome <- function(object) {
     if (object@genome.string == 'hs37d5') {
         # 93 contigs includes unplaced; see http://genomewiki.ucsc.edu/index.php/Hg19_Genome_size_statistics.
@@ -52,7 +76,31 @@ get_gbp_by_genome <- function(object) {
 # queried. However, new installations of SCAN2 will likely use newer
 # bioconductor packages, leading to mismatches between our distributed
 # Seqinfo objects and the BSgenome packages.
+
+#' Sequence information for a supported genome
+#'
+#' Returns the chromosome names, lengths and circularity for a genome, from a
+#' copy distributed with scan2, so that no internet connection is needed.
+#'
+#' The copies were fetched with `GenomeInfoDb::Seqinfo(genome=...)` using the
+#' assembly names GRCh37.p13 (for hs37d5), hg38 and mm10. They can differ
+#' slightly from the Seqinfo of a newer BSgenome package, because NCBI and
+#' UCSC do not update their records in step with Bioconductor.
+#'
+#' @param genome Genome string: one of `"hs37d5"`, `"hg38"` or `"mm10"`.
+#' @param update If `TRUE`, fetch the Seqinfo again from NCBI or UCSC and
+#'   overwrite the copy in the installed scan2 package. Needs internet access
+#'   and write access to the package's installation directory. This is
+#'   intended: it lets an installation pick up current Seqinfo when another
+#'   Bioconductor package has been updated and no longer matches the copy
+#'   shipped with scan2.
+#' @return A [GenomeInfoDb::Seqinfo] object.
+#' @family genomes and regions
+#' @template ai-note
 #' @export
+#' @examples
+#' sqi <- genome_string_to_seqinfo_object("hs37d5")
+#' sqi[c("1", "22", "X")]
 genome_string_to_seqinfo_object <- function(genome=c('hs37d5', 'hg38', 'mm10'), update=FALSE) {
     genome <- match.arg(genome)
 
@@ -86,7 +134,36 @@ genome_string_to_seqinfo_object <- function(genome=c('hs37d5', 'hg38', 'mm10'), 
 # large amount of memory and, due to using the futures package (which forks the
 # main R process) for our parallelization, that memory usage is multiplied by
 # the number of parallel cores used.
+
+#' BSgenome object for a supported genome
+#'
+#' Loads the BSgenome package for a genome and returns its genome object, for
+#' reading reference sequence.
+#'
+#' The BSgenome packages are large, so they are suggested rather than
+#' required dependencies: install the one for your genome with
+#' `BiocManager::install()`. Loading one takes a lot of memory, and with
+#' forked parallel workers that memory is used once per worker, so scan2
+#' uses [genome_string_to_seqinfo_object()] where sequence is not needed.
+#'
+#' @inheritParams genome_string_to_seqinfo_object
+#' @return A [BSgenome::BSgenome] object from the package:
+#'
+#'   | Genome | Package |
+#'   |---|---|
+#'   | hs37d5 | BSgenome.Hsapiens.1000genomes.hs37d5 |
+#'   | hg38 | BSgenome.Hsapiens.UCSC.hg38 |
+#'   | mm10 | BSgenome.Mmusculus.UCSC.mm10 |
+#'
+#'   An error naming the package if it is not installed.
+#' @family genomes and regions
+#' @template ai-note
 #' @export
+#' @examples
+#' if (requireNamespace("BSgenome.Hsapiens.1000genomes.hs37d5", quietly=TRUE)) {
+#'     g <- genome_string_to_bsgenome_object("hs37d5")
+#'     Biostrings::getSeq(g, "22", start=30000000, end=30000020)
+#' }
 genome_string_to_bsgenome_object <- function(genome=c('hs37d5', 'hg38', 'mm10')) {
     genome <- match.arg(genome)
 
@@ -107,7 +184,24 @@ genome_string_to_bsgenome_object <- function(genome=c('hs37d5', 'hg38', 'mm10'))
 }
 
 
+#' Chromosome names of a genome, by group
+#'
+#' Returns the names of the autosomes, sex chromosomes or circular
+#' chromosomes of a genome, in the genome's own naming style (`"22"` for
+#' hs37d5, `"chr22"` for hg38 and mm10).
+#'
+#' @param genome Genome string: one of `"hs37d5"`, `"hg38"` or `"mm10"`.
+#' @param sqi The genome's Seqinfo, used only to determine the naming style.
+#' @param group Which chromosomes: `"auto"` (autosomes), `"sex"` (X and Y),
+#'   `"circular"` (the mitochondrial genome) or `"all"`.
+#' @return A character vector of chromosome names, from
+#'   [GenomeInfoDb::extractSeqlevelsByGroup()].
+#' @family genomes and regions
+#' @template ai-note
 #' @export
+#' @examples
+#' genome_string_to_chroms("hs37d5", group="sex")
+#' genome_string_to_chroms("hg38", group="auto")
 genome_string_to_chroms <- function(genome,
     sqi=genome_string_to_seqinfo_object(genome),
     group=c('auto', 'sex', 'circular', 'all'))
@@ -130,7 +224,28 @@ genome_string_to_chroms <- function(genome,
 }
 
 
+#' Chromosome sets of a SCAN2 analysis
+#'
+#' `get_autosomes()` and `get_sex_chroms()` return the autosomes and sex
+#' chromosomes that the analysis covers: those of the genome that appear in
+#' the object's analysis regions. `haploid_chroms()` returns the chromosomes
+#' that are haploid in the sample: X and Y for a male, none for a female.
+#'
+#' `haploid_chroms()` depends only on the genome and the sample's sex, not on
+#' the analysis regions.
+#'
+#' @param object A [SCAN2][SCAN2-class] object.
+#' @return A character vector of chromosome names. `get_autosomes()` and
+#'   `get_sex_chroms()` return `character(0)` when the analysis covers none;
+#'   `haploid_chroms()` returns `NULL` for a female.
+#' @family genomes and regions
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- make_scan(config.path=system.file("extdata", "legacy_tiny_config.yaml", package="scan2"))
+#' get_autosomes(x)    # the tiny test set covers part of chromosome 22
+#' get_sex_chroms(x)
+#' haploid_chroms(x)   # a female sample
 haploid_chroms <- function(object) {
     haploid.chroms <- c()
     if (object@genome.string == 'hs37d5' || object@genome.string == 'hg38') {
@@ -145,6 +260,7 @@ haploid_chroms <- function(object) {
     return(haploid.chroms)
 }
 
+#' @rdname haploid_chroms
 #' @export
 get_autosomes <- function(object) {
     autosome.names <- genome_string_to_chroms(object@genome.string, group='auto')
@@ -152,6 +268,7 @@ get_autosomes <- function(object) {
     autosome.names
 }
 
+#' @rdname haploid_chroms
 #' @export
 get_sex_chroms <- function(object) {
     sex.chrom.names <- genome_string_to_chroms(object@genome.string, group='sex')
@@ -167,7 +284,22 @@ get_sex_chroms <- function(object) {
 # They likely do not work well for highly non-contiguous sets like exomes.
 ######################################################################################
 
+#' Tile a whole genome into fixed-width windows
+#'
+#' Splits the chromosomes of one group (autosomes, sex chromosomes, ...) into
+#' windows of `tilewidth` base pairs. The last window of each chromosome is
+#' shorter, ending at the chromosome's end.
+#'
+#' @inheritParams genome_string_to_chroms
+#' @param tilewidth Window width in base pairs.
+#' @return A [GenomicRanges::GRanges] of windows, with the genome's Seqinfo
+#'   restricted to the tiled chromosomes.
+#' @seealso [analysis_set_tiling()] to tile only the analyzed regions.
+#' @family genomes and regions
+#' @template ai-note
 #' @export
+#' @examples
+#' genome_string_to_tiling("hs37d5", tilewidth=50e6, group="sex")
 genome_string_to_tiling <- function(genome=c('hs37d5', 'hg38', 'mm10'), tilewidth=10e6, group=c('auto', 'sex', 'circular', 'all')) {
     genome <- match.arg(genome)
     group <- match.arg(group)
@@ -182,12 +314,42 @@ genome_string_to_tiling <- function(genome=c('hs37d5', 'hg38', 'mm10'), tilewidt
 # Tile the analysis set with `tilewidth` windows.  The "analysis set" is `object@analysis.regions`
 # If you have a config.yaml file but no object, just build a dummy SCAN2 object with
 #   make_scan(config=config.yaml)
+
+#' Tile the analyzed regions into fixed-width windows
+#'
+#' Splits the regions a SCAN2 analysis covers into windows of `tilewidth`
+#' base pairs, for processing in chunks. `analysis_set_tiling()` tiles the
+#' object's analysis regions; `analysis_set_tiling_helper()` tiles any
+#' [GenomicRanges::GRanges].
+#'
+#' Each region is split into equal-width windows of at most `tilewidth`
+#' bases (see [GenomicRanges::tile()]). Windows never cross region
+#' boundaries. This works well for analysis sets that are mostly contiguous,
+#' even small ones like the demo data, but likely not for highly fragmented
+#' sets such as exomes.
+#'
+#' @param object A [SCAN2][SCAN2-class] object.
+#' @param regions A [GenomicRanges::GRanges] of regions to tile.
+#' @param tilewidth Maximum window width in base pairs.
+#' @param quiet If `FALSE`, print the total size, the number of windows and
+#'   the coordinates of every window.
+#' @return A [GenomicRanges::GRanges] of windows, with the Seqinfo of the
+#'   input regions.
+#' @seealso [analysis_set_tiling_for_parallelization()] to choose the window
+#'   width from the number of cores; [genome_string_to_tiling()] to tile a
+#'   whole genome.
+#' @family genomes and regions
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- make_scan(config.path=system.file("extdata", "legacy_tiny_config.yaml", package="scan2"))
+#' analysis_set_tiling(x, tilewidth=500e3)
 analysis_set_tiling <- function(object, tilewidth=10e6, quiet=FALSE) {
     analysis_set_tiling_helper(regions=object@analysis.regions, tilewidth=tilewidth, quiet=quiet)
 }
 
 
+#' @rdname analysis_set_tiling
 #' @export
 analysis_set_tiling_helper <- function(regions, tilewidth=10e6, quiet=FALSE) {
     # GenomicRanges::tile() does not preserve seqinfo() of the input GRanges.
@@ -231,7 +393,41 @@ analysis_set_tiling_helper <- function(regions, tilewidth=10e6, quiet=FALSE) {
 #      the analyzed area - for example, in AB estimation flanking regions
 #      of 10kb, 100kb or 1Mb are added to obtain heterozygous germline
 #      variants near the edges of each window.
+
+#' Tile the analyzed regions for parallel processing
+#'
+#' Chooses a window width that splits the analyzed regions into about
+#' `total.tiles` windows, a multiple of the number of cores, then tiles them
+#' with [analysis_set_tiling()]. `analysis_set_tiling_for_parallelization()`
+#' uses the object's analysis regions; the `_helper()` form takes any
+#' [GenomicRanges::GRanges].
+#'
+#' The number of windows per core is chosen so that the total is as close as
+#' possible to `total.tiles` while each window stays at least
+#' `min.tile.width` bases wide. Many windows per core keeps all cores busy
+#' to the end and lets progress be reported; a minimum width keeps the
+#' per-window overhead small, and matters because some steps read flanking
+#' sequence around each window. If no number of windows per core satisfies
+#' `min.tile.width`, one window per core is used. `total.tiles` is raised to
+#' at least the number of chromosomes, since a window never spans two.
+#'
+#' @inheritParams analysis_set_tiling
+#' @param total.tiles Target total number of windows.
+#' @param min.tile.width Minimum window width in base pairs.
+#' @param n.cores Number of cores the windows will be shared among. Defaults
+#'   to the number of workers in the current [future::plan()].
+#' @param quiet If `FALSE`, print the window schedule (as
+#'   [analysis_set_tiling()] does), the windows per core and a summary of the
+#'   window widths.
+#' @return A [GenomicRanges::GRanges] of windows, as from
+#'   [analysis_set_tiling()].
+#' @family genomes and regions
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- make_scan(config.path=system.file("extdata", "legacy_tiny_config.yaml", package="scan2"))
+#' tiles <- analysis_set_tiling_for_parallelization(x, n.cores=2, quiet=TRUE)
+#' length(tiles)   # 2 Mb as 20 windows of 100 kb, 10 per core
 analysis_set_tiling_for_parallelization <- function(object, total.tiles=300, min.tile.width=1e5, n.cores=future::nbrOfWorkers(), quiet=FALSE)
 {
     analysis_set_tiling_for_parallelization_helper(regions=object@analysis.regions,
@@ -242,6 +438,7 @@ analysis_set_tiling_for_parallelization <- function(object, total.tiles=300, min
 }
 
 
+#' @rdname analysis_set_tiling_for_parallelization
 #' @export
 analysis_set_tiling_for_parallelization_helper <- function(regions, total.tiles=300, min.tile.width=1e5, n.cores=future::nbrOfWorkers(), quiet=FALSE)
 {
