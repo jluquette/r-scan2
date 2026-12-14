@@ -502,7 +502,6 @@ helper_abmodel_cov <- function(ab.params, approx, single.cell, at=10^seq(1,5,len
 }
 
 
-# Return AB model parameter fits
 # IMPORTANT: when type=mean, sex chromosomes are excluded
 #' Allele balance model parameters
 #'
@@ -559,9 +558,9 @@ setMethod("ab_fits", "summary.SCAN2", function(x, type=c('chromosome', 'mean'), 
         sex.chroms=get_sex_chroms(x), type=type, keep.cols=keep.cols)
 })
 
-# NOTE: for the list method, keep.cols=TRUE by default
 #' @rdname ab_fits
 setMethod("ab_fits", "list", function(x, type=c('chromosome', 'mean'), keep.cols=TRUE) {
+    # NOTE: for the list method, keep.cols=TRUE by default
     check_scan2_list(x)
     
     ret <- rbindlist(lapply(x, ab_fits, type=type, keep.cols=keep.cols))
@@ -590,16 +589,6 @@ helper_ab_fits <- function(ab.params, single.cell, type=c('chromosome', 'mean'),
 
 
 
-# Return the raw data table with all metrics used to call mutations.
-# When type=shared, a larger data.table (a superset of type=filtered) with
-# fewer columns is returned.
-#
-# type=filtered is ignored for data(SCAN2). the whole @gatk table is returned.
-#
-# add.sample.column - adds an initial column with name(x).  it can be useful
-#       to disable this for internal purposes where adding the extra column to
-#       the entire table is very slow, but adding it later is fast due to post-
-#       data() filtering (e.g., in passing())
 #' Table of all candidate sites and their metrics
 #'
 #' Returns the main table of a SCAN2 object: one row per site, with the read
@@ -686,10 +675,6 @@ helper_data <- function(tab, single.cell, type=c('filtered', 'shared'), add.samp
     }
 }
 
-
-# Return SCAN2 somatic mutation calls.  The default is to return VAF-based calls
-# (i.e., "first-pass" calls).  passtype=rescued returns ONLY rescued calls and
-# passtype=any returns both.  See the convenience wrappers rescued() and all_calls()
 
 #' Somatic mutation calls
 #'
@@ -824,7 +809,6 @@ setMethod("passing", "list", function(x, muttype=c('both', 'snv', 'indel'), pass
     }))
 })
 
-# Return mutsig-rescued calls. Just an alias for passing(., passtype=rescued)
 #' @rdname passing
 #' @export
 setGeneric("rescued", function(x, muttype=c('both', 'snv', 'indel')) standardGeneric("rescued"))
@@ -840,9 +824,6 @@ setMethod("rescued", "summary.SCAN2", function(x, muttype=c('both', 'snv', 'inde
 setMethod("rescued", "list", function(x, muttype=c('both', 'snv', 'indel'))
     passing(x, muttype=muttype, passtype='rescued')
 )
-
-# Return CANDIDATES for mutsig rescued calls.  The actual calls are included;
-# remove them by rescue=F.
 
 #' Candidates for rescue by mutation signature
 #'
@@ -911,7 +892,6 @@ helper_rescue_candidates <- function(tab, muttype=c('both', 'snv', 'indel')) {
 }
 
 
-# Return any call (either VAF-based or mutsig-rescued). Just an alias for passing(., passtype=any)
 #' @rdname passing
 #' @export
 setGeneric("all_calls", function(x, muttype=c('both', 'snv', 'indel')) standardGeneric("all_calls"))
@@ -929,24 +909,6 @@ setMethod("all_calls", "list", function(x, muttype=c('both', 'snv', 'indel'))
 )
 
 
-
-# Several methods for finding shared mutations (which is different from
-# clonal mutation detection, which we define as being present in bulk).
-#
-# methods:
-#   calls - return a data.table of somatic mutations that are PASSed by
-#           SCAN2 in more than one cell.  Can detect n-way sharing.
-#   classifier - a simple classifier scheme based on Ganz et al 2024 to
-#           find shared mutations that are PASSed in one cell but not
-#           in another.  Can only detect 2-way sharing.  Increased
-#           sensitivity compared to method=calls since it does not require
-#           a PASSing status in both cells.
-#
-# In all cases, returns a data.table with various amounts of information.
-# Among the information guaranteed to be present is:
-#   - chr, pos, refnt, altnt, muttype, mutsig, (single cell) af, dp
-#   - n.way - the number of cell sharing the mutation
-#   - samples - a "&"-separated list of sample names sharing the mutation
 
 #' Mutations shared between cells
 #'
@@ -1029,8 +991,6 @@ setMethod("shared", 'list', function(x, muttype=c('both', 'snv', 'indel'), metho
 
 
 
-# Return all training heterozygous SNPs.
-
 #' Germline heterozygous sites used to train the allele balance model
 #'
 #' Returns the training sites: germline heterozygous SNPs (hSNPs) and indels
@@ -1083,8 +1043,6 @@ helper_training <- function(data, single.cell, muttype=c('both', 'snv', 'indel')
 }
 
 
-
-# Return the raw data table with all metrics used to call mutations.
 
 #' Mutation spectrum of the somatic calls
 #'
@@ -1163,10 +1121,6 @@ helper_mutsig <- function(passtab, single.cell, sigtype=c('sbs96', 'id83'), eps=
 }
 
 
-# Distribution of allele balance (approximated by density()), either measured
-# by the allele balance model (type=ab) or measured by the raw VAF distribution
-# at het SNPs.
-#
 # Note only SNVs are used here since the purpose of these plots is to evaluate
 # evenness of amplification. Indels, which are more difficult to align than SNVs,
 # are known to be affected by reference bias so would likely skew or widen the
@@ -1429,8 +1383,6 @@ setMethod("gc_bias", "summary.SCAN2", function(x) {
     helper_gc_bias(x@binned.counts$sc, single.cell=name(x))
 })
 
-# This function just inverts whatever gc_correct() did to derive
-# ratio.gcnorm from ratio.
 #' @rdname gc_bias
 #' @export
 helper_gc_bias <- function(bc, single.cell) {
@@ -1556,8 +1508,6 @@ setMethod("binned_counts", "list", function(x, type=c('cnv', 'ratio.gcnorm', 'ra
 
 
 
-# just an accessor function, nothing computed here. see mutburden.R
-
 #' Somatic mutation burden per genome
 #'
 #' Returns a cell's estimated number of somatic SNVs and indels per diploid
@@ -1659,19 +1609,9 @@ helper_mutburden <- function(tab.one.row, suppress, muttype) {
 }
 
 
-# Identify runs of passing sSNVs as sMNVs.
 # Power here is likely low, though directly adjacent bases likely have very
 # similar statistics, so are likely to be passed together more than independent
 # sites.
-# XXX: real MNV calling would require inspecting reads to ensure the adjacent
-# SNVs are on the same haplotype.
-#   * Sentieon does not output any read-backed phasing info by default. The
-#     --phasing option is only respected in GVCF mode.
-#   * A reasonable work around is to require close to equal alt and ref read
-#     support. (current strategy)
-#       * For MNVs of length > 2, rather than inspect read diffs between all
-#         pairs (e.g., base 1 vs. base 2, base 1 vs. base 3, base 2 vs. base 3,
-#         etc.), use the maximum difference.
 
 #' Multi-nucleotide variants from adjacent SNV calls
 #'
@@ -1751,14 +1691,20 @@ setMethod("mnv", "list", function(x, max.read.diff=2) {
 })
 
 
-# nearest.by.sample: Try for a sane default: when applied to multi-sample tables
-#   internally (e.g., passing(list) or data(list)), helper_mnv() is called on each
-#   sample individually, so compute_nearest(by.sample=TRUE) is fine. But if a user
-#   calls helper_mnv() on their own list of mutations, the list could already be
-#   multi-sample. Automate this by detecting a column named 'sample'.
 #' @rdname mnv
 #' @export
 helper_mnv <- function(tab, max.read.diff=2, return.rowids=FALSE, nearest.by.sample='sample' %in% colnames(tab)) {
+    # nearest.by.sample: Try for a sane default: when applied to multi-sample tables
+    #   internally (e.g., passing(list) or data(list)), helper_mnv() is called on each
+    #   sample individually, so compute_nearest(by.sample=TRUE) is fine. But if a user
+    #   calls helper_mnv() on their own list of mutations, the list could already be
+    #   multi-sample. Automate this by detecting a column named 'sample'.
+
+    # XXX: real MNV calling would require inspecting reads to ensure the adjacent
+    # SNVs are on the same haplotype.
+    #   * Sentieon does not output any read-backed phasing info by default. The
+    #     --phasing option is only respected in GVCF mode.
+
     # Is the distance to the nearest called SNV exactly 1? abs(diff(.)) addresses chromosome boundaries.
     #ret <- copy(tab)[, c('rowid', 'mnv') := list(1:.N, pmin(c(Inf,abs(diff(pos))), c(abs(diff(pos)),Inf))==1)]
     # As `mnv` switches from FALSE to TRUE, increment the ID counter.  Since there are two switches
@@ -1805,6 +1751,9 @@ helper_mnv <- function(tab, max.read.diff=2, return.rowids=FALSE, nearest.by.sam
             altd=diff(range(scalt)), refd=diff(range(scref))),
             by=mnv.id]
     
+        # * For MNVs of length > 2, rather than inspect read diffs between all
+        #   pairs (e.g., base 1 vs. base 2, base 1 vs. base 3, base 2 vs. base 3,
+        #   etc.), use the maximum difference.
         ret <- ret[altd <= max.read.diff & refd <= max.read.diff]
         ret[, c('refnt', 'altnt', 'muttype', 'mutsig') := list(new.refnt, new.altnt, 'mnv', paste0(new.refnt, '>', new.altnt))]
         # special case of MNV with length 2: call it a DBS. really annoying to have to

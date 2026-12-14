@@ -1,7 +1,5 @@
-#######################################################################
 # Mutation signature utilities.  While used by plotting, these are far
 # more general and belong elsewhere.
-#######################################################################
 
 #' Mutation signature channel factors (SBS96 and ID83)
 #'
@@ -51,7 +49,6 @@ sbs96 <- function(x, colname) {
     factor(x, levels=sbs96.channel.order, ordered=TRUE)
 }
 
-# return TRUE if x is the same set of levels in the same order as sbs96
 #' @rdname sbs96
 #' @export
 is_sbs96 <- function(x, reference=levels(sbs96(c()))) {
@@ -74,7 +71,6 @@ id83 <- function(x) {
     factor(x, levels=id83.channel.order, ordered=TRUE)
 }
 
-# return TRUE if x is the same set of levels in the same order as id83
 #' @rdname sbs96
 #' @export
 is_id83 <- function(x, reference=levels(id83(c()))) {
@@ -85,15 +81,6 @@ is_id83 <- function(x, reference=levels(id83(c()))) {
     }
 }
 
-# Simple extension of R's base table() function to make normalizing
-# mutation spectra more convenient.
-# 
-# x - a factor()ized vector of mutation signature channels
-# eps - a minimum count value to add to all channels in the spectrum.
-#       added *BEFORE* conversion to fraction, if fraction=TRUE. eps is
-#       ignored if fraction=FALSE.
-# fraction - express the mutation spectrum as a probability density
-#       function rather than counts; i.e., ensure the spectrum sums to 1.
 #' Count mutation signature channels into a spectrum
 #'
 #' Tabulates a factor of mutation signature channels into a spectrum of
@@ -146,29 +133,6 @@ id83.cols <- col <- rep(c('#FBBD75', '#FC7F24', '#B0DB8E', '#3B9F36',
     '#4D98C6', '#1D65A8', '#E1E1EE', '#B5B6D6', '#8684BA', '#614398'),
     c(rep(6,12), 1,2,3,5))
 
-# x - there are several ways to specify mutation signatures for plotting.
-#   (1) a vector of characters of the recognized sbs96() levels
-#   (2) a vector of sbs96 factors
-#   (3) a SCAN2 object - passig sites are used
-#   (4) a summary.SCAN2 object - passing sites are used
-#   (5) a list of SCAN2 or summary.SCAN2 objects. mixes of the two are not allowed
-#       cases (3)-(5) use the default mutsig() function.  other accessors that return
-#       the signatures of other subsets of calls can be used through the matrix case
-#       (8) below.
-#   (6) a spectrum (recognized by class(x)=table)
-#   (7) a data.table, from which the "mutsig" column will be used
-#   (8) a matrix with rownames=mutsig channel names of a known type, colnames=sample names
-#
-# show.types - show a legend of N>N mutation types
-# show.detailed.types - show trinucleotide contexts on x-axis
-#
-# We recommend using the 'title' parameter rather than 'main' to title the plot. This
-# allows a more compact display that is often desirable when examining many spectra. 
-# title - If title=NULL, try to identify a sample name via:
-#       a. if 'sample' is in colnames(x)
-#       b. x is a SCAN2/summary.SCAN2
-#   If found, print the sample name in the top left of the plot.
-#   If title is not NULL, print title in the top left of the plot.
 #' Plot SBS96 and ID83 mutation spectra
 #'
 #' Bar plots of SNV (SBS96) or indel (ID83) mutation spectra, one panel per
@@ -237,6 +201,9 @@ id83.cols <- col <- rep(c('#FBBD75', '#FC7F24', '#B0DB8E', '#3B9F36',
 #' plot_sbs96(mutsig(list(s, s), sigtype="sbs96"))
 plot_sbs96 <- function(x, eps=0, fraction=FALSE, show.types=FALSE, show.detailed.types=FALSE, title=NULL, title.cex=1, max.nrow=8, uniform.y.axis=TRUE, ...)
 {
+    # We recommend using the 'title' parameter rather than 'main' to title the plot. This
+    # allows a more compact display that is often desirable when examining many spectra.
+
     mutsig.data <- prehelper_plot_mutsig(x=x, eps=eps, fraction=fraction, factor.fn=sbs96)
 
     helper_plot_mutsig(spectrum=mutsig.data$spectrum, mode=mutsig.data$mode,
@@ -257,7 +224,6 @@ plot_id83 <- function(x, eps=0, fraction=FALSE, show.types=FALSE, show.detailed.
         show.types=show.types, show.detailed.types=show.detailed.types, ...)
 }
 
-# Handle all of the possible forms of x
 #' @rdname plot_sbs96
 #' @param factor.fn [sbs96()] or [id83()]: the channel type expected when
 #'   `x` is not a matrix.
@@ -419,11 +385,6 @@ helper_plot_mutsig_one <- function(spectrum, colors, ylim, mar, title=NULL, titl
 
 
 
-#######################################################################
-# Plots for AB model and SCAN-SNV internal estimation procedures
-#######################################################################
-
-# Plot AB model and error distributions for a single site
 #' Legacy SCAN-SNV diagnostic plots
 #'
 #' Plots kept from SCAN-SNV, the predecessor of SCAN2, for the allele
@@ -478,9 +439,6 @@ plot_ab <- function(ab) {
     abline(h=0, lty='dotted')
 }
 
-# Plot histograms of the numbers of estimated TPs and FPs in
-# a particular subset of SNV candidates (typically stratified
-# by VAF and DP).
 #' @rdname plot_ab
 #' @export
 plot_fcontrol <- function(fc) {
@@ -498,9 +456,6 @@ plot_fcontrol <- function(fc) {
     }
 }
 
-# using the (alpha, beta) relationships and fcontrol population
-# estimations, determine average sensitivity per AF with a
-# (theoretically) controlled FDR
 #' @rdname plot_ab
 #' @export
 plot_fdr <- function(fc, dps=c(10,20,30,60,100,200), target.fdr=0.1, div=2) {
@@ -528,18 +483,10 @@ plot_fdr <- function(fc, dps=c(10,20,30,60,100,200), target.fdr=0.1, div=2) {
 }
 
 
-###############################################################################
-# Plot the AB model (w/confidence bands), nearby training hSNPs and candidate
-# sites against genomic position.
-#
-# summary objects only keep a small amount of training hSNPs and candidates
-# around each mutation, so the size of the region that can be shown is smaller.
-#
 # NOTE: `site` plots the `site`th row in the raw data table, whether that is
 # a candidate somatic mutation, germline variant, or not even a valid candidate
 # in this cell. Since the raw data table rows differ, `site` corresponds to
 # different locations in full SCAN2 objects and summary objects!
-###############################################################################
 
 #' Plot the allele balance model around a site
 #'
@@ -626,7 +573,6 @@ setMethod("plot_region", "SCAN2", function(object, site=NA, chrom=NA, position=N
 })
 
 
-# for summary.SCAN2, the up/downstream size is smaller to match the filtered gatk table
 #' @rdname plot_region
 setMethod("plot_region", "summary.SCAN2", function(object, site=NA, chrom=NA, position=NA,
     upstream=1e4, downstream=1e4, gp.extend=1e5, n.gp.points=100, recompute=TRUE, show.all.candidates=FALSE)
@@ -642,30 +588,6 @@ setMethod("plot_region", "summary.SCAN2", function(object, site=NA, chrom=NA, po
 })
 
 
-# IMPORTANT:
-# There is no single, correct way to view the AB estimates and VAFs
-# of all sites. This is because genotyping assigns the mutation (or
-# germline het, in L-O-O mode) to the haplotype with the closest AB.
-#
-# That is, AB and VAF are not always the same: VAF always measures
-# the fraction of reads supporting the alternate allele while AB
-# can refer to the fraction of reads from either haplotype, so long
-# as it consistently refers to the same haplotype (by, e.g., phasing).
-#
-# As an example, suppose nearby het SNPs have VAFs of 0.3 and a
-# candidate mutation has VAF=0.7. Such a candidate has exactly the
-# expected VAF for a mutation on the opposite allele of the 0.3 hSNPs,
-# so the AB for the candidate mutation is set to 1-0.3 for
-# computing the various models.  
-#
-# The best way to display this seems to be:
-#   * somatic candidates are always displayed by VAF
-#   * training sites are displayed by AB
-# 
-# When recompute=FALSE:
-#   All sites (training, candidate or not) are flipped indepedently (if
-#   necessary) to best match the local AB.  This can produce plots with
-#   very unsmooth AB patterns.
 #' @rdname plot_region
 #' @param gatk A SCAN2 GATK table (data.table), as in the `gatk` slot.
 #' @param ab.fits AB model parameters, one row per chromosome, as from
@@ -674,6 +596,21 @@ setMethod("plot_region", "summary.SCAN2", function(object, site=NA, chrom=NA, po
 helper_plot_region <- function(gatk, ab.fits, site=NA, chrom=NA, position=NA,
     upstream=5e4, downstream=5e4, gp.extend=1e5, n.gp.points=250, recompute=TRUE, show.all.candidates=FALSE)
 {
+    # IMPORTANT:
+    # There is no single, correct way to view the AB estimates and VAFs
+    # of all sites. This is because genotyping assigns the mutation (or
+    # germline het, in L-O-O mode) to the haplotype with the closest AB.
+    #
+    # That is, AB and VAF are not always the same: VAF always measures
+    # the fraction of reads supporting the alternate allele while AB
+    # can refer to the fraction of reads from either haplotype, so long
+    # as it consistently refers to the same haplotype (by, e.g., phasing).
+    #
+    # As an example, suppose nearby het SNPs have VAFs of 0.3 and a
+    # candidate mutation has VAF=0.7. Such a candidate has exactly the
+    # expected VAF for a mutation on the opposite allele of the 0.3 hSNPs,
+    # so the AB for the candidate mutation is set to 1-0.3 for
+    # computing the various models.
 
     if (!is.na(site) && (!is.na(chrom) || !is.na(position)))
         stop("either site or (chrom,pos) must be specified, but not both")
@@ -780,10 +717,6 @@ helper_plot_region <- function(gatk, ab.fits, site=NA, chrom=NA, position=NA,
     }
 }
 
-# Add 95% confidence bands for AB model to plot.
-# NOTE: the 95% probability interval is in the NORMAL space, not the
-# fraction space [0,1]. After the logistic transform, the region in
-# fraction space may not be an HDR.
 #' Draw an allele balance estimate with a confidence band
 #'
 #' Draws the allele balance (AB) estimated by the Gaussian process model as
@@ -823,6 +756,10 @@ plot_gp_confidence <- function(pos, gp.mu, gp.sd, df, sd.mult=2,
     logspace=FALSE, tube.col=rgb(0.9, 0.9, 0.9),
     line.col='black', tube.lty='solid', line.lty='solid', add=TRUE, ...)
 {
+    # NOTE: the 95% probability interval is in the NORMAL space, not the
+    # fraction space [0,1]. After the logistic transform, the region in
+    # fraction space may not be an HDR.
+
     if (!missing(df)) {
         pos <- df$pos
         gp.mu <- df$gp.mu
@@ -851,11 +788,6 @@ plot_gp_confidence <- function(pos, gp.mu, gp.sd, df, sd.mult=2,
     lines(pos, gp.mu, lwd=2, col=line.col, lty=line.lty)
 }
 
-
-###############################################################################
-# Plot covariance (of allelic imbalance) as a function of the distance between
-# two sites.
-###############################################################################
 
 #' Plot allele balance correlation against distance
 #'
@@ -925,10 +857,6 @@ helper_plot_abmodel_cov <- function(approx, ...) {
 }
 
 
-
-###############################################################################
-# Plot a 2D histogram of single cell sequencing depth vs. bulk sequencing depth
-###############################################################################
 
 #' Plot single cell depth against bulk depth
 #'
@@ -1028,11 +956,6 @@ helper_plot_depth_profile <- function(d, sex.ds, maxdp, keep.zero=FALSE, quantil
 
 
 
-###############################################################################
-# Plot measured sensitivity at hSNPs vs predicted sensitivity from the
-# spatial sensitivity model.
-###############################################################################
-
 #' Plot predicted against measured somatic sensitivity
 #'
 #' Checks the spatial sensitivity model: for SNVs and indels, plots the
@@ -1090,8 +1013,6 @@ setMethod('plot_sensitivity', 'summary.SCAN2', function(object, min.tiles=150) {
     }
 })
 
-# tilewidth=1kb by default. the het germline SNP rate in humans is about 1/1.5kb. so
-# to get a min. genomic region containing roughly ~100 hSNPs, need 150kb = 150 tiles.
 #' @rdname plot_sensitivity
 #' @export
 helper_plot_sensitivity <- function(maj, min, main, min.tiles=150) {
@@ -1105,16 +1026,11 @@ helper_plot_sensitivity <- function(maj, min, main, min.tiles=150) {
 
 
 
-###############################################################################
-# Plot covariates of the sensitivity model vs. measured (at hSNPs) and
-# predicted (by the sensitivity model) sensitivities.
-#
 # Because these plots show marginal comparisons of one covariate vs. the
 # predicted and sensitivity considering all covariates, it is not surprising
 # that the predicted and measured sensitivities do not agree. When binning
 # the genome by only one covariate, important information in other covariates
 # may not be available.
-###############################################################################
 
 #' Plot somatic sensitivity along each covariate
 #'
@@ -1213,30 +1129,6 @@ helper_plot_sensitivity_covs <- function(tab, muttype=c('snv', 'indel'), covs=un
 
 
 
-###############################################################################
-# Give the user a sense of what would happen if the --target-fdr parameter
-# (which controls SCAN2's sensitivity/specificity trade-off) were changed.
-#
-# The first plot shows how many more mutations would be called. The user
-# should understand that more mutations likely means more false positives.
-# This plot is non-decreasing.
-#
-# The second plot helps to understand whether target.fdr (which does not
-# formally control FDR) is a (very) roughly reasonable estimate of FDR.
-# If target.fdr is close to the real FDR, then the number of true mutations
-# called is
-#       true mutations = (1 - target.fdr)*(#mutation calls). 
-# Further, if target.fdr is a reasonable FDR estimate, then increasing
-# target.fdr should increase the two following sensitivities at the same rate:
-#       1. increase in the number of somatic mutations recovered (i.e., somatic
-#          sensitivity) and
-#       2. increase in the number of germline het variants called using
-#          the leave-one-out approximation (germline sensitivity)
-# Thus, if plot 2 is roughly flat, then target.fdr and true FDR are likely
-# linearly related.  Once plot 2 is no longer flat (often occurs at the right
-# side of the plot), target.fdr is no longer a reasonable FDR estimator.
-###############################################################################
-
 #' Plot how the target FDR changes the calls
 #'
 #' Shows what would happen if the `--target-fdr` parameter, which sets
@@ -1291,6 +1183,9 @@ setGeneric('plot_target_fdr_effect', function(object, muttype=c('snv', 'indel'))
 setMethod('plot_target_fdr_effect', 'SCAN2',
     function(object, muttype=c('snv', 'indel'))
 {
+    # this.muttype - don't name this "muttype" because that matches a column name in
+    # the table. haven't figured out how to make data.table differentiate between a
+    # column name and variable in the calling env.
     this.muttype <- match.arg(muttype)
     tab <- summarize_call_mutations_and_mutburden(object)$metrics[muttype == this.muttype]
     helper_plot_target_fdr_effect(tab, selected.target.fdr=object@call.mutations$target.fdr)
@@ -1300,6 +1195,9 @@ setMethod('plot_target_fdr_effect', 'SCAN2',
 setMethod('plot_target_fdr_effect', 'summary.SCAN2',
     function(object, muttype=c('snv', 'indel'))
 {
+    # this.muttype - don't name this "muttype" because that matches a column name in
+    # the table. haven't figured out how to make data.table differentiate between a
+    # column name and variable in the calling env.
     this.muttype <- match.arg(muttype)
     tab <- object@call.mutations.and.mutburden$metrics[muttype == this.muttype]
     helper_plot_target_fdr_effect(tab, selected.target.fdr=object@call.mutations.and.mutburden$selected.target.fdr)
@@ -1322,6 +1220,13 @@ helper_plot_target_fdr_effect <- function(tab, selected.target.fdr) {
 #' @rdname plot_target_fdr_effect
 #' @export
 helper_plot_ideal_fdr_interpretation <- function(tab, selected.target.fdr) {
+    # Further, if target.fdr is a reasonable FDR estimate, then increasing
+    # target.fdr should increase the two following sensitivities at the same rate:
+    #       1. increase in the number of somatic mutations recovered (i.e., somatic
+    #          sensitivity) and
+    #       2. increase in the number of germline het variants called using
+    #          the leave-one-out approximation (germline sensitivity)
+
     plot(tab[target.fdr < 1/2,.(target.fdr, (1-target.fdr)*n.pass / (n.resampled.training.pass/total.resampled))],
         type='b', pch=20, log='x',
         xlab='--target-fdr parameter (log-scale)',
@@ -1331,12 +1236,7 @@ helper_plot_ideal_fdr_interpretation <- function(tab, selected.target.fdr) {
 }
 
 
-###############################################################################
-# Show how SCAN2's total mutation burden extrapolation would change if the
-# --target-fdr parameter were changed.
-#
 # TODO: would be nice to make a similar plot but changing min.sc.dp.
-###############################################################################
 
 #' Plot how the target FDR changes the mutation burden
 #'
@@ -1380,6 +1280,9 @@ setGeneric('plot_mutburden', function(object, muttype=c('snv', 'indel'))
 setMethod('plot_mutburden', 'SCAN2',
     function(object, muttype=c('snv', 'indel'))
 {
+    # this.muttype - don't name this "muttype" because that matches a column name in
+    # the table. haven't figured out how to make data.table differentiate between a
+    # column name and variable in the calling env.
     this.muttype <- match.arg(muttype)
     ret <- summarize_call_mutations_and_mutburden(object)
     helper_plot_mutburden(ret$metrics[muttype == this.muttype],
@@ -1390,14 +1293,14 @@ setMethod('plot_mutburden', 'SCAN2',
 setMethod('plot_mutburden', 'summary.SCAN2',
     function(object, muttype=c('snv', 'indel'))
 {
+    # this.muttype - don't name this "muttype" because that matches a column name in
+    # the table. haven't figured out how to make data.table differentiate between a
+    # column name and variable in the calling env.
     this.muttype <- match.arg(muttype)
     tab <- object@call.mutations.and.mutburden$metrics[muttype == this.muttype]
     helper_plot_mutburden(tab, selected.fdr=object@call.mutations.and.mutburden$selected.target.fdr)
 })
 
-# this.muttype - don't name this "muttype" because that matches a column name in
-# the table. haven't figured out how to make data.table differentiate between a
-# column name and variable in the calling env.
 #' @rdname plot_mutburden
 #' @export
 helper_plot_mutburden <- function(tab, selected.fdr) {
@@ -1409,10 +1312,6 @@ helper_plot_mutburden <- function(tab, selected.fdr) {
     abline(v=selected.fdr, lty='dashed')
 }
 
-
-###############################################################################
-# Plot GC content bias.
-###############################################################################
 
 #' Plot GC content bias of read depth
 #'
@@ -1504,12 +1403,6 @@ helper_plot_gc_bias <- function(gc.bias, binned.counts, separate=FALSE, max.nrow
 }
 
 
-
-###############################################################################
-# Plot the depth profiles of 100kb "variable width" bins.  These plots are used
-# to judge amplification quality, not to call somatic CNVs like one might
-# expect.
-###############################################################################
 
 #' Plot binned read depth and copy number along the genome
 #'
@@ -1648,10 +1541,6 @@ helper_plot_binned_counts <- function(binned.counts, sample.name, ylim, ylab, nr
 
 
 
-###############################################################################
-# Plot the allele balance distribution.
-###############################################################################
-
 #' Plot the allele balance distribution
 #'
 #' Plots the density of observed VAFs (`type="af"`) or of the model's
@@ -1710,11 +1599,6 @@ helper_plot_ab_distn <- function(abmat, ...) {
         xlab=toupper(colnames(abmat)[1]), ylab='Density', ...)
 }
 
-
-###############################################################################
-# Plot the depth distribution of only the single cell. See plot_depth_profile
-# for a (single cell DP x bulk DP) plot.
-###############################################################################
 
 #' Plot the single cell depth distribution
 #'
@@ -1775,10 +1659,6 @@ helper_plot_dp_distn <- function(dpmat, ...) {
     points(means.xy, pch=20, ...) #col=1:6)
 }
 
-
-###############################################################################
-# Plot the MAPD curve(s)
-###############################################################################
 
 #' Plot MAPD, a measure of amplification uniformity
 #'
@@ -1846,10 +1726,6 @@ helper_plot_mapd <- function(mapds, type=c('curve', 'canonical'), ...) {
 }
 
 
-
-###############################################################################
-# Plot an overview of mutation signature rescue
-###############################################################################
 
 #' Plot an overview of mutation signature-based rescue
 #'
@@ -1949,10 +1825,6 @@ helper_plot_mutsig_rescue <- function(x, mutsig.rescue, muttype=c('snv', 'indel'
 }
 
 
-###############################################################################
-# UpSet plot of shared mutation counts
-###############################################################################
-
 #' Plot mutations shared between cells
 #'
 #' Draws an UpSet plot of somatic mutations found in more than one cell:
@@ -1991,7 +1863,6 @@ helper_plot_mutsig_rescue <- function(x, mutsig.rescue, muttype=c('snv', 'indel'
 #' helper_plot_shared(tab)
 setGeneric('plot_shared', function(x, muttype=c('both', 'snv', 'indel'), method=c('calls', 'classifier')) standardGeneric('plot_shared'))
 
-# "shared" does not make sense applied to individual SCAN2 or summary objects
 #' @rdname plot_shared
 setMethod('plot_shared', 'list', function(x, muttype=c('both', 'snv', 'indel'), method=c('calls', 'classifier')) {
     check_scan2_list(x)
