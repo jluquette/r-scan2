@@ -10,7 +10,7 @@
 \usage{
 plot_binned_counts(
   x,
-  type = c("count", "ratio", "ratio.gcnorm", "cnv"),
+  type = c("cnv", "count", "ratio", "ratio.gcnorm"),
   max.nrow = 7
 )
 
@@ -37,7 +37,6 @@ helper_plot_binned_counts(
   sample.name,
   ylim,
   ylab,
-  nrow = 1,
   type = c("cnv", "count", "ratio", "ratio.gcnorm"),
   ...
 )
@@ -58,10 +57,7 @@ for \code{type} (\code{garvin.ratio.gcnorm.ploidy} for \code{"cnv"}) and optiona
 
 \item{sample.name}{Label shown in the top left.}
 
-\item{ylim, ylab}{y-axis limits and label; defaults depend on \code{type}.
-\code{ylim} is ignored for \code{type="count"}.}
-
-\item{nrow}{Not used.}
+\item{ylim, ylab}{y-axis limits and label; defaults depend on \code{type}.}
 
 \item{...}{Passed to \code{\link[graphics:plot]{graphics::plot()}}.}
 }

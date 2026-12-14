@@ -128,7 +128,7 @@ as_spectrum <- function(x, eps = 0, fraction = TRUE) {
 
 sbs96.cols <- rep(c('deepskyblue', 'black', 'firebrick2', 'grey', 'chartreuse3', 'pink2'), each=16)
 
-id83.cols <- col <- rep(c('#FBBD75', '#FC7F24', '#B0DB8E', '#3B9F36',
+id83.cols <- rep(c('#FBBD75', '#FC7F24', '#B0DB8E', '#3B9F36',
     '#FBC9B6', '#F8896D', '#EE453A', '#B91C22', '#C5D4E4', '#8DBAD2',
     '#4D98C6', '#1D65A8', '#E1E1EE', '#B5B6D6', '#8684BA', '#614398'),
     c(rep(6,12), 1,2,3,5))
@@ -323,7 +323,7 @@ helper_plot_mutsig <- function(spectrum, colors, ylim, mode=c('sbs96', 'id83'), 
         sample.name <- colnames(spectrum)[i]   # colnames(spectrum) are lost due to [,i]
         helper_plot_mutsig_one(spectrum=spectrum[,i], mode=mode,
             colors=colors, ylim=ylim, mar=mar,
-            title=ifelse(is.null(title), sample.name, title), title.cex=title.cex,
+            title=if (is.null(title)) sample.name else title, title.cex=title.cex,
             show.types=show.types, show.detailed.types=show.detailed.types, ...)
     }
 }
@@ -428,11 +428,12 @@ helper_plot_mutsig_one <- function(spectrum, colors, ylim, mar, title=NULL, titl
 #' plot_fdr(fc)
 #' }
 plot_ab <- function(ab) {
-    layout(matrix(1:4,nrow=2,byrow=TRUE))
+    layout(matrix(1:3, nrow=1))
     td <- ab$td[order(ab$td$dp),]
     plot(td$dp, td$mut, type='l', ylim=range(td[,c('mut', 'err1', 'err2')]),
-        xlab="Depth", ylab="Model probabiblity")
-    lines(td$dp, td$err, lty='dotted', col=2)
+        xlab="Depth", ylab="Model probability")
+    lines(td$dp, td$err1, lty='dotted', col=2)
+    lines(td$dp, td$err2, lty='dotted', col=3)
     plot(ab$alphas, ab$betas, xlab='FP rate', ylab='Power')
     abline(h=0, lty='dotted')
     plot(ab$alphas, ab$betas, log='x', xlab='log(FP rate)', ylab='Power')
@@ -594,7 +595,7 @@ setMethod("plot_region", "summary.SCAN2", function(object, site=NA, chrom=NA, po
 #'   [ab_fits()].
 #' @export
 helper_plot_region <- function(gatk, ab.fits, site=NA, chrom=NA, position=NA,
-    upstream=5e4, downstream=5e4, gp.extend=1e5, n.gp.points=250, recompute=TRUE, show.all.candidates=FALSE)
+    upstream=5e4, downstream=5e4, gp.extend=1e5, n.gp.points=100, recompute=TRUE, show.all.candidates=FALSE)
 {
     # IMPORTANT:
     # There is no single, correct way to view the AB estimates and VAFs
@@ -632,7 +633,7 @@ helper_plot_region <- function(gatk, ab.fits, site=NA, chrom=NA, position=NA,
     # site. The majority of these 0 read, non-germline sites are here
     # because they had reads in a different sample.
     d <- gatk[chr == chrom &
-        pos >= position - upstream & pos <= position + upstream &
+        pos >= position - upstream & pos <= position + downstream &
         (training.site | somatic.candidate)] # & bulk.gt != '1/1']
 
     # Recompute does a better job of showing the model, but it does
@@ -644,7 +645,7 @@ helper_plot_region <- function(gatk, ab.fits, site=NA, chrom=NA, position=NA,
         # only there to make smooth lines.
         est.at <- c(seq(position - upstream, position-1, length.out=n.gp.points/2), position,
                     seq(position+1, position + downstream, length.out=n.gp.points/2),
-                    d$position)
+                    d$pos)
         est.at <- sort(unique(est.at))
         fit.chr <- ab.fits[chrom,,drop=FALSE]
         newdt <- gatk[training.site == TRUE & muttype == 'snv' & chr == chrom]
@@ -693,8 +694,8 @@ helper_plot_region <- function(gatk, ab.fits, site=NA, chrom=NA, position=NA,
     lines(gp$pos, gp$ab/2, lwd=2, col=2)
     lines(gp$pos, (1-gp$ab)/2, lwd=2, col=2)
 
-    # If a site was given, emphasize it
-    if (!missing(site)) {
+    # Emphasize the target site (given directly or by chrom and position)
+    {
         abline(v=position, lty='dotted')
         # sites that are neither training nor candidate somatics are not in `d`
         if (nrow(d[pos == position]) > 0) {
@@ -966,7 +967,7 @@ helper_plot_depth_profile <- function(d, sex.ds, maxdp, keep.zero=FALSE, quantil
 #' Genomic windows (tiles, 1 kb by default) are grouped by predicted
 #' sensitivity, as in [assess_predicted_somatic_sensitivity()]. Black is the
 #' major (more amplified) allele and red the minor allele. Only groups with
-#' more than `min.tiles` tiles are drawn: with about one germline het SNP
+#' at least `min.tiles` tiles are drawn: with about one germline het SNP
 #' per 1.5 kb in humans, 150 tiles of 1 kb hold roughly 100 hSNPs.
 #'
 #' A [SCAN2][SCAN2-class] object recomputes the assessment; a
@@ -1016,10 +1017,10 @@ setMethod('plot_sensitivity', 'summary.SCAN2', function(object, min.tiles=150) {
 #' @rdname plot_sensitivity
 #' @export
 helper_plot_sensitivity <- function(maj, min, main, min.tiles=150) {
-    plot(maj[n > min.tiles, .(pred, sens)], lwd=2, type='b', pch=20, col=1, main=main, ylim=0:1,
+    plot(maj[n >= min.tiles, .(pred, sens)], lwd=2, type='b', pch=20, col=1, main=main, ylim=0:1,
         xlab="Predicted sensitivity based on local covariates",
         ylab='Actual sensitivity for germline het sites')
-    lines(min[n > min.tiles, .(pred, sens)], lwd=2, type='b', pch=20, col=2)
+    lines(min[n >= min.tiles, .(pred, sens)], lwd=2, type='b', pch=20, col=2)
     abline(coef=0:1)
     legend('topleft', lwd=2, col=1:2, legend=c("Major allele", 'Minor allele'))
 }
@@ -1077,11 +1078,9 @@ setGeneric('plot_sensitivity_covs', function(object, covs, muttype=c('snv', 'ind
 #' @rdname plot_sensitivity_covs
 setMethod('plot_sensitivity_covs', 'SCAN2',
     function(object, covs, muttype=c('snv', 'indel'), min.tiles=150) {
-    tab <- rbindlist(lapply(covs, function(cov) assess_covariate(object=object, cov=cov)[n.tiles >= min.tiles]))
     if (missing(covs))
-        covs <- unique(tab$cov.name)
-    else
-        tab <- tab[cov.name %in% covs]
+        stop("covs must be given for a SCAN2 object (only summary objects store an assessment of all covariates)")
+    tab <- rbindlist(lapply(covs, function(cov) assess_covariate(object=object, cov=cov)[n.tiles >= min.tiles]))
     helper_plot_sensitivity_covs(tab=tab, muttype=muttype)
 })
 
@@ -1203,16 +1202,28 @@ setMethod('plot_target_fdr_effect', 'summary.SCAN2',
     helper_plot_target_fdr_effect(tab, selected.target.fdr=object@call.mutations.and.mutburden$selected.target.fdr)
 })
 
+# The target FDR metrics tables have one row per target.fdr for each
+# combination of min.sc.dp and max.bulk.alt. Draw one line per combination
+# instead of joining all rows into one zig-zag line.
+lines_by_param_set <- function(d, ...) {
+    groups <- intersect(c('min.sc.dp', 'max.bulk.alt'), colnames(d))
+    sets <- if (length(groups) > 0) split(d, by=groups) else list(d)
+    for (set in sets)
+        lines(set[[1]], set[[2]], type='b', pch=20, ...)
+    invisible(length(sets))
+}
+
 #' @rdname plot_target_fdr_effect
 #' @export
 helper_plot_target_fdr_effect <- function(tab, selected.target.fdr) {
     #fdr.used <- tab[selected.target.fdr == TRUE]$target.fdr
     layout(1:2)
-    plot(tab[target.fdr < 1,.(target.fdr, n.pass)],
-        type='b', pch=20, log='x',
+    d <- tab[target.fdr < 1, .(target.fdr, n.pass, min.sc.dp, max.bulk.alt)]
+    plot(d[, .(target.fdr, n.pass)], type='n', log='x',
         xlab='--target-fdr parameter (log-scale)',
         ylab='SCAN2 VAF-based calls',
         main=paste('Number of VAF-based calls'))
+    lines_by_param_set(d)
     abline(v=selected.target.fdr, lty='dashed')
     helper_plot_ideal_fdr_interpretation(tab=tab, selected.target.fdr=selected.target.fdr)
 }
@@ -1227,11 +1238,14 @@ helper_plot_ideal_fdr_interpretation <- function(tab, selected.target.fdr) {
     #       2. increase in the number of germline het variants called using
     #          the leave-one-out approximation (germline sensitivity)
 
-    plot(tab[target.fdr < 1/2,.(target.fdr, (1-target.fdr)*n.pass / (n.resampled.training.pass/total.resampled))],
-        type='b', pch=20, log='x',
+    d <- tab[target.fdr < 1/2, .(target.fdr,
+        y=(1-target.fdr)*n.pass / (n.resampled.training.pass/total.resampled),
+        min.sc.dp, max.bulk.alt)]
+    plot(d[, .(target.fdr, y)], type='n', log='x',
         xlab='--target-fdr parameter (log-scale)',
         ylab='(1-FDR) * (Somatic mutations) / naive sensitivity',
         main='Ideal FDR interpretation')
+    lines_by_param_set(d)
     abline(v=selected.target.fdr, lty='dashed')
 }
 
@@ -1304,14 +1318,15 @@ setMethod('plot_mutburden', 'summary.SCAN2',
 #' @rdname plot_mutburden
 #' @export
 helper_plot_mutburden <- function(tab, selected.fdr) {
-    d <- tab[target.fdr < 1,.(target.fdr, burden)]
+    d <- tab[target.fdr < 1, .SD, .SDcols=intersect(c('target.fdr', 'burden', 'min.sc.dp', 'max.bulk.alt'), colnames(tab))]
     no.burden <- all(!is.finite(d$burden))
     # with no finite burden (e.g., no calls at any FDR), draw empty axes
-    plot(d, type='b', pch=20, log='x',
+    plot(d[, .(target.fdr, burden)], type='n', log='x',
         ylim=if (no.burden) c(0, 1) else NULL,
         xlab='--target-fdr parameter (log-scale)',
         ylab='Mutation burden',
         main=paste('SCAN2 total extrapolated burden'))
+    lines_by_param_set(d)
     if (no.burden)
         text(sqrt(prod(range(d$target.fdr))), 0.5, 'No burden estimates')
     abline(v=selected.fdr, lty='dashed')
@@ -1445,8 +1460,6 @@ helper_plot_gc_bias <- function(gc.bias, binned.counts, separate=FALSE, max.nrow
 #'   `garvin.seg.integer`, such as `summarize_binned_counts(x)$sc`.
 #' @param sample.name Label shown in the top left.
 #' @param ylim,ylab y-axis limits and label; defaults depend on `type`.
-#'   `ylim` is ignored for `type="count"`.
-#' @param nrow Not used.
 #' @param ... Passed to [graphics::plot()].
 #' @return Called to draw a plot; the return value is not meaningful.
 #' @family plotting
@@ -1457,20 +1470,20 @@ helper_plot_gc_bias <- function(gc.bias, binned.counts, separate=FALSE, max.nrow
 #' plot_binned_counts(s)
 #' plot_binned_counts(s, type="ratio.gcnorm")
 #' plot_binned_counts(list(s, s), type="count")
-setGeneric('plot_binned_counts', function(x, type=c('count', 'ratio', 'ratio.gcnorm', 'cnv'), max.nrow=7) standardGeneric('plot_binned_counts'))
+setGeneric('plot_binned_counts', function(x, type=c('cnv', 'count', 'ratio', 'ratio.gcnorm'), max.nrow=7) standardGeneric('plot_binned_counts'))
 #' @rdname plot_binned_counts
 setMethod('plot_binned_counts', 'SCAN2',
     function(x, type=c('cnv', 'count', 'ratio', 'ratio.gcnorm'), max.nrow=7)
 {
     bc <- summarize_binned_counts(x, quiet=FALSE)$sc
-    helper_plot_binned_counts(bc, sample.name=x@single.cell, type=type, nrow=max.nrow)
+    helper_plot_binned_counts(bc, sample.name=x@single.cell, type=type)
 })
 
 #' @rdname plot_binned_counts
 setMethod('plot_binned_counts', 'summary.SCAN2',
     function(x, type=c('cnv', 'count', 'ratio', 'ratio.gcnorm'), max.nrow=7)
 {
-    helper_plot_binned_counts(x@binned.counts$sc, sample.name=x@single.cell, type=type, nrow=max.nrow)
+    helper_plot_binned_counts(x@binned.counts$sc, sample.name=x@single.cell, type=type)
 })
 
 #' @rdname plot_binned_counts
@@ -1482,12 +1495,12 @@ setMethod('plot_binned_counts', 'list',
     nrow <- min(length(x), max.nrow)
     layout(matrix(1:(ceiling(length(x)/nrow)*nrow), nrow=nrow))
     for (object in x)
-        helper_plot_binned_counts(object@binned.counts$sc, sample.name=object@single.cell, type=type, nrow=nrow)
+        helper_plot_binned_counts(object@binned.counts$sc, sample.name=object@single.cell, type=type)
 })
 
 #' @rdname plot_binned_counts
 #' @export
-helper_plot_binned_counts <- function(binned.counts, sample.name, ylim, ylab, nrow=1, type=c('cnv', 'count', 'ratio', 'ratio.gcnorm'), ...) {
+helper_plot_binned_counts <- function(binned.counts, sample.name, ylim, ylab, type=c('cnv', 'count', 'ratio', 'ratio.gcnorm'), ...) {
     chrs.in.order <- binned.counts[!duplicated(chr)]$chr
     type <- match.arg(type)
 
@@ -1509,13 +1522,15 @@ helper_plot_binned_counts <- function(binned.counts, sample.name, ylim, ylab, nr
         points <- binned.counts[[type]]
         if (type == 'ratio' || type == 'ratio.gcnorm') {
             points <- log2(points)
-            cns <- log2(ifelse(cns == 0, -log2(3), cns/2))
+            # copy number 0 has no log2 ratio; draw it at the bottom of the default range
+            cns <- ifelse(cns == 0, -log2(3), log2(cns/2))
             if (missing(ylim))
                 ylim <- c(-log2(3),log2(3))      # corresponds to [~0, 6]
             if (missing(ylab)) ylab <- 'log2(read depth ratio)'
         } else {
-            # Attempt a useful default: trim top and bottom 10%
-            ylim <- range(pretty(quantile(points, probs=c(0.00, 0.99), na.rm=TRUE)))
+            # Attempt a useful default: trim the top 1%
+            if (missing(ylim))
+                ylim <- range(pretty(quantile(points, probs=c(0.00, 0.99), na.rm=TRUE)))
             if (missing(ylab)) ylab <- 'Read count'
         }
     }
@@ -1723,10 +1738,11 @@ helper_plot_mapd <- function(mapds, type=c('curve', 'canonical'), ...) {
     } else if (type == 'canonical') {
         # Rough: say one line height is equal to M width
         emsize <- strwidth('M', units='inches', cex=3/4)
-        label.size <- max(c(4, sapply(names(mapds)[-1], strwidth, units='inches', cex=3/4)/emsize))
+        label.widths <- vapply(as.character(names(mapds)), strwidth, numeric(1), units='inches', cex=3/4)
+        label.size <- max(c(4, label.widths/emsize))
         oldpar <- par(mar=c(label.size, 4, 1, 1))
         barplot(mapds, las=3, ylab='MAPD', xlab='', cex.names=3/4, ...)
-        par(mar=oldpar)
+        par(oldpar)
     }
 }
 
