@@ -1,6 +1,7 @@
 # Read the header and strip the leading '#', if it's there.
 # If the header is multilined (e.g., VCFs), then we assume the last line
 # contains column names.
+#' @rdname read_tabix_data
 #' @export
 read_tabix_header <- function(tf) {
      sub('^#', '', tail(Rsamtools::headerTabix(tf)$header, 1))
@@ -15,6 +16,7 @@ read_tabix_header <- function(tf) {
 # (meaning tabix must be installed on the system; the Rsamtools package
 # likely is not sufficient) piped through cut to get only the relevant
 # columns.
+#' @rdname read_tabix_data
 #' @export
 tabix_read_only_cols <- function(path, header, colClasses, region=NULL) {
     if (!is.null(region) && length(region) > 1)
@@ -100,7 +102,34 @@ tabix_read_only_cols <- function(path, header, colClasses, region=NULL) {
 #
 #             WARNING WARNING WARNING
 # -----------------------------------------------
+#' Parse text lines into a data.table in chunks
+#'
+#' Parses tab-separated lines with [data.table::fread()], one chunk of
+#' `nlines.per.chunk` lines at a time, and binds the chunks together.
+#' [read_tabix_data()] uses it because a single `fread()` of a very large
+#' character vector can stop early with a warning and silently lose rows.
+#'
+#' Any warning from `fread()` is turned into an error, so that a partly
+#' read table is never returned. Chunking does not remove the limit
+#' entirely: a chunk with very many columns can still be too large. The
+#' SCAN2 pipeline avoids this by reading the genome in small regions or
+#' only a few samples' columns.
+#'
+#' Empty `data` gives a zero-row table with the header's columns.
+#'
+#' @param header The tab-separated column name line.
+#' @param data A character vector of tab-separated data lines, without the
+#'   header.
+#' @param nlines.per.chunk Number of lines parsed per `fread()` call.
+#' @param ... Passed to [data.table::fread()], e.g. `colClasses`.
+#' @return A data.table with the header's columns and one row per line.
+#' @family reading input tables
+#' @template ai-note
 #' @export
+#' @examples
+#' lines <- c("22\t100\tA", "22\t200\tC", "22\t300\tG")
+#' chunked_fread(header="chr\tpos\trefnt", data=lines, nlines.per.chunk=2)
+#' chunked_fread(header="chr\tpos", data=character(0))
 chunked_fread <- function(header, data, nlines.per.chunk=1e6, ...) {
     ret <- data.table()
     trows <- length(data)
@@ -143,7 +172,68 @@ chunked_fread <- function(header, data, nlines.per.chunk=1e6, ...) {
 # Returns a data.table
 # region can only be a GRanges object with a single interval for the moment
 # (we just don't have any other use cases currently).
+#' Read a tabix-indexed table into a data.table
+#'
+#' Reads a bgzipped, tabix-indexed tab-separated table (such as the GATK,
+#' phasing, CIGAR, binned count and covariate tables made by the SCAN2
+#' pipeline) into a data.table, optionally only one genomic region and only
+#' some columns. SCAN2 reads all of its input tables this way.
+#'
+#' The column names come from the last header line (lines starting with
+#' `#`), with the leading `#` removed; `read_tabix_header()` reads them.
+#'
+#' `region` must be a single interval. If its chromosome is not in the file,
+#' an empty table with the right columns is returned instead of an error.
+#' Tabix returns every record that overlaps the region, so an indel starting
+#' just before the region can appear in two neighboring regions; rows whose
+#' `pos` is outside the region are removed, with a message. Tables without a
+#' `pos` column are not trimmed.
+#'
+#' `colClasses` can be a character vector with one type per column, in file
+#' order: columns typed `"NULL"`, or beyond the end of the vector, are not
+#' read. To save memory with tables of many cells, they are dropped with
+#' `cut` before parsing. It can also be a list in the [data.table::fread()]
+#' form (e.g. `list(character=c("chr", "refnt"))`), but then all columns
+#' are read.
+#'
+#' `tabix_read_only_cols()` returns the raw lines. It runs shell commands:
+#' `tabix` for a region (the tabix program must be installed; Rsamtools is
+#' not enough) or `gunzip` and `grep` for the whole file, piped through
+#' `cut` when columns are dropped. It assumes a one-line header.
+#'
+#' @param path Path to a bgzipped table with a tabix index (`.tbi`).
+#' @param header The tab-separated column name line. Read from the file if
+#'   missing.
+#' @param region A [GenomicRanges::GRanges] with one interval, or `NULL` to
+#'   read the whole file.
+#' @param colClasses Column types; see Details. `NULL` reads all columns
+#'   with types guessed by [data.table::fread()].
+#' @param quiet If `FALSE`, print the number of lines read.
+#' @param ... Passed to [data.table::fread()] through [chunked_fread()].
+#' @param tf An open [Rsamtools::TabixFile].
+#' @return `read_tabix_data()`: a data.table, with zero rows if nothing is
+#'   in the region. `read_tabix_header()`: one string of tab-separated
+#'   column names. `tabix_read_only_cols()`: a character vector of data
+#'   lines.
+#' @family reading input tables
+#' @template ai-note
 #' @export
+#' @examples
+#' path <- system.file("extdata", "legacy_tiny_gc_content_bins.tab.gz", package="scan2")
+#' d <- read_tabix_data(path)
+#' head(d)
+#'
+#' tf <- Rsamtools::TabixFile(path)
+#' open(tf)
+#' read_tabix_header(tf)
+#' close(tf)
+#'
+#' # Reading a region needs the tabix program
+#' if (nzchar(Sys.which("tabix"))) {
+#'     r <- GenomicRanges::GRanges("22:30000001-30010000")
+#'     read_tabix_data(path, region=r, colClasses=c("character", "integer"),
+#'         quiet=FALSE)
+#' }
 read_tabix_data <- function(path, header, region=NULL, colClasses=NULL, quiet=TRUE, ...)
 {
     if (missing(header)) {
