@@ -86,7 +86,8 @@ Other scan2 objects: building and pipeline steps:
 \code{\link[=make_scan]{make_scan()}},
 \code{\link[=parse_static_filter_params]{parse_static_filter_params()}},
 \code{\link[=read_config]{read_config()}},
-\code{\link[=read_integrated_table]{read_integrated_table()}}
+\code{\link[=read_integrated_table]{read_integrated_table()}},
+\code{\link[=update_static_filter_params]{update_static_filter_params()}}
 }
 \concept{scan2 objects: building and pipeline steps}
 \keyword{internal}

@@ -46,7 +46,16 @@ head(as_spectrum(f, eps=0.1))
 }
 \seealso{
 Other mutation signatures and signature-based rescue:
+\code{\link{artifact_signatures}},
+\code{\link[=classify_indels]{classify_indels()}},
+\code{\link[=classify_muts]{classify_muts()}},
+\code{\link[=compute_filter_reasons]{compute_filter_reasons()}},
 \code{\link[=get_3mer]{get_3mer()}},
-\code{\link[=sbs96]{sbs96()}}
+\code{\link[=get_high_quality_mutations]{get_high_quality_mutations()}},
+\code{\link[=get_sig_score]{get_sig_score()}},
+\code{\link[=mutsig_rescue_one]{mutsig_rescue_one()}},
+\code{\link[=reduce_table]{reduce_table()}},
+\code{\link[=sbs96]{sbs96()}},
+\code{\link[=sig_homogeneity_test]{sig_homogeneity_test()}}
 }
 \concept{mutation signatures and signature-based rescue}

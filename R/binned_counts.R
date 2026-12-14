@@ -1,4 +1,29 @@
+#' Read binned read counts with GC content
+#'
+#' Reads a table of read counts per genomic bin and joins it to the GC
+#' content of each bin. The result is the input to the copy number and
+#' amplification uniformity (MAPD) functions; [add_binned_counts()] calls it
+#' for the single cell and the bulk.
+#'
+#' Both files are bgzipped, tabix-indexed tables read with
+#' `read_tabix_data()`. They must use the same bins. The join keeps every
+#' bin of the GC content file, so bins missing from the count file get a
+#' count of `NA`.
+#'
+#' @param bin.path Path to the binned counts table, with columns `chr`,
+#'   `start`, `end` and `count` (reads per bin).
+#' @param gc.path Path to the GC content table, with columns `chr`, `start`,
+#'   `end` and `GC` (fraction of G and C bases in the bin).
+#' @return A [data.table::data.table] with columns `chr`, `start`, `end`,
+#'   `count` and `GC`, one row per bin.
+#' @family copy number (binned counts)
+#' @template ai-note
 #' @export
+#' @examples
+#' bc <- read_binned_counts(
+#'     bin.path=system.file("extdata", "legacy_tiny_sc_binned_counts.tab.gz", package="scan2"),
+#'     gc.path=system.file("extdata", "legacy_tiny_gc_content_bins.tab.gz", package="scan2"))
+#' head(bc)
 read_binned_counts <- function(bin.path, gc.path) {
     binned.counts <- read_tabix_data(path=bin.path,
         colClasses=list(character='chr', integer=c('start', 'end', 'count')))
@@ -16,7 +41,34 @@ read_binned_counts <- function(bin.path, gc.path) {
 # sum of squares minimization.
 #
 # If n.bins > 1, also collapse bins 
+
+#' Copy number profile of a single cell
+#'
+#' Runs a simple copy number pipeline on the single cell's binned read
+#' counts: optional merging of bins, GC bias correction, circular binary
+#' segmentation and integer copy number assignment as in Ginkgo. It is a
+#' diagnostic of amplification quality, not a CNV caller.
+#'
+#' The steps are [collapse_binned_counts()] (when `n.bins > 1`),
+#' [gc_correct()], [segment_cbs()] with the Ginkgo (`"garvin"`) settings and
+#' [mimic_ginkgo()]. Only autosomes and sex chromosomes are used. The
+#' object is not modified.
+#'
+#' @param object A [SCAN2][SCAN2-class] object with binned counts (see
+#'   [add_binned_counts()]).
+#' @param n.bins Number of adjacent bins to merge into one before
+#'   processing. 1 or less keeps the original bins.
+#' @return Invisibly, a [data.table::data.table] with one row per (merged)
+#'   bin: the columns of [read_binned_counts()] plus those added by
+#'   [gc_correct()], [segment_cbs()] and [mimic_ginkgo()]; the integer copy
+#'   number of each bin is `garvin.seg.integer`.
+#' @family copy number (binned counts)
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' cn <- process_binned_counts(x, n.bins=10)
+#' table(cn$garvin.seg.integer)
 process_binned_counts <- function(object, n.bins=100) {
     primary.chroms <- c(genome_string_to_chroms(object@genome.string, group='auto'),
                         genome_string_to_chroms(object@genome.string, group='sex'))
@@ -31,7 +83,32 @@ process_binned_counts <- function(object, n.bins=100) {
 
 
 # Group bins into non-overlapping sets of `n.bins` each and sum them.
+
+#' Merge adjacent bins of a binned count table
+#'
+#' Groups consecutive bins into non-overlapping sets of `n.bins` and sums
+#' their read counts, giving a coarser binning. Used to compute copy number
+#' and MAPD at larger bin sizes.
+#'
+#' Bins are grouped within each chromosome only, in table order; the last
+#' group of a chromosome may have fewer than `n.bins` bins. The merged bin
+#' spans from the first bin's start to the last bin's end, and its `GC` is
+#' the mean GC of its bins. Other columns are dropped.
+#'
+#' @param binned.counts A [data.table::data.table] of binned counts with
+#'   columns `chr`, `start`, `end`, `count` and `GC`, as from
+#'   [read_binned_counts()], sorted by position within each chromosome.
+#' @param n.bins Number of bins to merge into one.
+#' @return A new [data.table::data.table] with columns `chr`, `start`,
+#'   `end`, `count` and `GC`. The input is not modified.
+#' @family copy number (binned counts)
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' nrow(x@binned.counts$sc)
+#' bc10 <- collapse_binned_counts(x@binned.counts$sc, n.bins=10)
+#' head(bc10)
 collapse_binned_counts <- function(binned.counts, n.bins) {
     # Get original chromosome order
     chrs.in.order <- binned.counts[!duplicated(chr)]$chr
@@ -60,7 +137,34 @@ collapse_binned_counts <- function(binned.counts, n.bins) {
 # 
 # N.B. GC correction is often performed on log-ratios, so we also
 # use a log transform before calculating the residuals.
+
+#' Correct binned read counts for GC bias
+#'
+#' Normalizes each bin's read count to the median bin and removes the trend
+#' of read depth with GC content. The corrected ratios are the basis of copy
+#' number segmentation and MAPD.
+#'
+#' Bins should hold equal numbers of mappable bases, and reads should be
+#' filtered with the same mappability definition (e.g. mapping quality 60).
+#' A pseudocount of 1 is added before computing `ratio`, the count relative
+#' to the median bin. A lowess curve (`f=0.05`, much less smoothing than the
+#' default, as in Baslan et al. 2012) of `log2(ratio)` against `GC` is the
+#' expected log ratio; the corrected ratio is `ratio` divided by its
+#' expected value.
+#'
+#' @param binned.counts A [data.table::data.table] of binned counts with
+#'   columns `count` and `GC`, as from [read_binned_counts()]. It is
+#'   modified by reference.
+#' @return `binned.counts`, with the columns `ratio` (count relative to the
+#'   median) and `ratio.gcnorm` (GC-corrected ratio) added by reference.
+#' @family copy number (binned counts)
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' # copy() so that the object's own table is not modified
+#' bc <- gc_correct(data.table::copy(x@binned.counts$sc))
+#' head(bc)
 gc_correct <- function(binned.counts) {
     # add a pseudocount to allow log() transforms
     binned.counts[, ratio := (count+1) / median(count+1)]
@@ -104,7 +208,49 @@ gc_correct <- function(binned.counts) {
 # computation.  However, as argued above, `cn1` has no effect on MAPD, so we
 # need not calculate cn1 for MAPD, which allows easy calculation of MAPD at many
 # different bin sizes.
+
+#' Median absolute pairwise difference (MAPD) of binned read depth
+#'
+#' MAPD measures how uniformly a single cell was amplified: the median
+#' absolute difference in log2 read depth between neighboring bins. Low
+#' values mean neighboring bins have similar depth (uniform amplification);
+#' high values mean poor amplification. `compute_mapd()` computes it from a
+#' vector of ratios; `compute_mapds()` computes it at a series of bin sizes.
+#'
+#' `MAPD = median(abs(log2(r[i]) - log2(r[i+1])))`
+#'
+#' where `r[i]` is the ratio of bin `i`. The measure was proposed by
+#' Affymetrix for array CGH data. Because of the log transform, multiplying
+#' all ratios by a constant does not change MAPD, so it can be computed from
+#' GC-corrected ratios without copy number calling.
+#'
+#' `compute_mapds()` GC-corrects the bins with [gc_correct()], computes MAPD,
+#' then repeatedly merges `nbins.cum` adjacent bins with
+#' [collapse_binned_counts()] and recomputes it, until merged bins would hold
+#' more than `nbins.max` original bins. Feeding each binning into the next
+#' keeps this fast. [summary()] of a [SCAN2][SCAN2-class] object reports
+#' these values, and also MAPD at 50 merged bins.
+#'
+#' @param ratios Numeric vector of read depth ratios of consecutive bins,
+#'   e.g. the `ratio.gcnorm` column from [gc_correct()].
+#' @param binned.counts A [data.table::data.table] of binned counts as from
+#'   [read_binned_counts()]. N.B. the columns `ratio` and `ratio.gcnorm` are
+#'   added to it by reference.
+#' @param starting.width Size label of the original bins; the reported bin
+#'   size is this times the number of merged bins.
+#' @param nbins.cum Number of bins merged at each step.
+#' @param nbins.max Largest number of original bins merged into one.
+#' @return `compute_mapd()`: a single number. `compute_mapds()`: a
+#'   data.frame with columns `binsize` and `mapd`, one row per bin size,
+#'   starting with the original bins.
+#' @family copy number (binned counts)
+#' @template ai-note
 #' @export
+#' @examples
+#' compute_mapd(c(1, 1.1, 0.9, 1.05, 2, 1.9))
+#'
+#' x <- example_scan2()
+#' compute_mapds(data.table::copy(x@binned.counts$sc), nbins.max=16)
 compute_mapd <- function(ratios) {
     median(abs(diff(log2(ratios))))
 }
@@ -114,6 +260,7 @@ compute_mapd <- function(ratios) {
 # Rather than let the user specify bins, make binsizes a sequence of powers
 # so that each binning step can be fed into the next step to greatly reduce
 # runtime.
+#' @rdname compute_mapd
 #' @export
 compute_mapds <- function(binned.counts, starting.width=1000, nbins.cum=2, nbins.max=1024) {
     mapd1 <- compute_mapd(gc_correct(binned.counts)$ratio.gcnorm)
@@ -148,7 +295,44 @@ compute_mapds <- function(binned.counts, starting.width=1000, nbins.cum=2, nbins
 #            scripts. However, read the note on compute_mapd() as to why segmentation
 #            does not affect MAPD values.
 #   garvin - Garvin et al 2015 Nat Meth (Ginkgo)
+
+#' Segment binned read depth with circular binary segmentation
+#'
+#' Splits each chromosome into segments of constant copy number with
+#' [DNAcopy::segment()], using the settings of a published single cell
+#' copy number pipeline. scan2 uses it as a diagnostic of amplification
+#' quality, not to call copy number changes.
+#'
+#' The `log2(ratio.gcnorm)` values are smoothed with
+#' [DNAcopy::smooth.CNA()] and segmented. Chromosomes are ordered as in the
+#' genome (autosomes, then sex chromosomes). The random seed is fixed, so
+#' results are reproducible. The presets are:
+#'
+#' | method | Source | alpha | nperm | undo.splits | min.width | seed |
+#' |---|---|---|---|---|---|---|
+#' | `baslan` | Baslan et al. 2012 Nat Protoc | 0.05 | 1000 | `sdundo`, 1 SD | 5 | 25 |
+#' | `baslan_mod` | Baslan with a lower alpha, from the lab's MAPD scripts | 0.02 | 1000 | `sdundo`, 1 SD | 5 | 25 |
+#' | `garvin` | Ginkgo, Garvin et al. 2015 Nat Methods | 0.01 | 10000 | `none` | 5 | 1 |
+#'
+#' The `garvin` values other than `min.width` are copies of the
+#' DNAcopy defaults at the time, which may since have changed.
+#'
+#' @param binned.counts A [data.table::data.table] of binned counts with
+#'   columns `chr`, `start` and `ratio.gcnorm` (see [gc_correct()]),
+#'   sorted by genome position. It is modified by reference.
+#' @param genome.string Genome string, `"hs37d5"`, `"hg38"` or `"mm10"`;
+#'   sets the chromosome order.
+#' @param method Preset of segmentation parameters, see Details.
+#' @return `binned.counts`, with the columns `seg.id` (segment number) and
+#'   `ratio.gcnorm.segmented` (the segment's mean ratio) added by reference.
+#' @family copy number (binned counts)
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' bc <- gc_correct(collapse_binned_counts(x@binned.counts$sc, n.bins=10))
+#' bc <- segment_cbs(bc, genome.string="hs37d5", method="garvin")
+#' length(unique(bc$seg.id))
 segment_cbs <- function(binned.counts, genome.string, method=c('baslan', 'baslan_mod', 'garvin')) {
     method <- match.arg(method)
     if (method == 'baslan') {
@@ -207,7 +391,37 @@ segment_cbs <- function(binned.counts, genome.string, method=c('baslan', 'baslan
 
 
 # mimic how ginkgo would run on a single cell with no reference.
+
+#' Integer copy numbers as Ginkgo assigns them
+#'
+#' Assigns an integer copy number to each segment the way Ginkgo does for a
+#' single cell without a reference: it picks the genome-wide ploidy whose
+#' scaled segment ratios are closest to whole numbers.
+#'
+#' Each segment's ratio is the median `ratio.gcnorm` of its bins, divided by
+#' the mean of these over all bins so that the mean is 1. For each candidate
+#' ploidy, the segment ratios are multiplied by it and the sum of squared
+#' differences from the nearest integers is computed; the ploidy with the
+#' smallest sum is used. This relies on copy numbers in a single cell being
+#' integers.
+#'
+#' @param segmented.binned.counts A [data.table::data.table] from
+#'   [segment_cbs()], with columns `seg.id` and `ratio.gcnorm`. It is
+#'   modified by reference.
+#' @param total.ploidies Candidate genome-wide ploidies.
+#' @return Invisibly, `segmented.binned.counts` with columns added by
+#'   reference: `garvin.seg` (normalized segment ratio),
+#'   `garvin.seg.integer` (integer copy number) and
+#'   `garvin.ratio.gcnorm.ploidy` (bin ratio times the chosen ploidy).
+#' @family copy number (binned counts)
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' bc <- gc_correct(collapse_binned_counts(x@binned.counts$sc, n.bins=10))
+#' bc <- segment_cbs(bc, genome.string="hs37d5", method="garvin")
+#' mimic_ginkgo(bc)
+#' table(bc$garvin.seg.integer)
 mimic_ginkgo <- function(segmented.binned.counts, total.ploidies=seq(1.5,6,by=0.05)) {
     # Ginkgo: per-segment ratio is the median GC-corrected value for each segment. After
     # all medians are calculated, divide by the mean of those medians so that the mean

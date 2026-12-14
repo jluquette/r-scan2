@@ -6,7 +6,38 @@
 #          permuted mutations.
 # genome - a BEDtools genome file, which lists one chromosome and its length
 #          per line, separated by a tab.
+
+#' Random genome positions within callable regions
+#'
+#' Draws `n.sample` random, distinct single-base positions inside the
+#' callable regions with `bedtools shuffle`. These are the raw material for
+#' mutation permutations.
+#'
+#' A dummy BED file of `n.sample` positions (plus 5%) is shuffled into the
+#' `callable` regions with [bedtoolsr::bt.shuffle()] (`noOverlapping=TRUE`).
+#' Positions below 50 are dropped, since BED is 0-based and position 0 would
+#' fail sequence lookup; then the first `n.sample` are kept. Because the
+#' dummy file is built on the first chromosome of `genome.file`, `n.sample`
+#' cannot exceed that chromosome's length. Needs bedtools on the `PATH`.
+#'
+#' @param n.sample Number of positions to draw.
+#' @param genome.file Path to a bedtools genome file: one chromosome and its
+#'   length per line, tab-separated.
+#' @param callable Path to a BED file of regions where positions may be
+#'   placed.
+#' @param seed Random seed for `bedtools shuffle`.
+#' @return A data.frame with columns `chr` (character) and `pos`, with
+#'   `n.sample` rows. An error if too few positions were generated, if
+#'   `n.sample` is too large, or if positions are duplicated.
+#' @family permutations
+#' @template ai-note
 #' @export
+#' @examples
+#' \dontrun{
+#' # Needs bedtools and a bedtools genome file
+#' bedtools_permute(n.sample=1000, genome.file="hs37d5.genome",
+#'     callable="callable_regions.bed", seed=1)
+#' }
 bedtools_permute <- function(n.sample, genome.file, callable, seed) {
     g <- fread(genome.file)  # only read this to get a valid chromosome name
 
@@ -51,7 +82,37 @@ bedtools_permute <- function(n.sample, genome.file, callable, seed) {
 # Creates as many permutation sets as possible. (Each permutation set
 # has the same number of mutations per spectrum channel as the input
 # mutation set 'muts'.)
+
+#' Select random sites that match a mutation spectrum
+#'
+#' From a pool of random sites with assigned mutation channels, takes as
+#' many complete permutation sets as possible, each with exactly the same
+#' number of sites per channel as `spectrum.to.match`.
+#'
+#' The number of sets `k` is the smallest, over channels with mutations, of
+#' the number of random sites in the channel divided by the number of
+#' mutations in it. The pool is shuffled and, for each channel, the first
+#' `k` times its count are taken, which is a random subset.
+#'
+#' @param spectrum.to.match Table of mutation counts per channel (e.g.
+#'   `table(sbs96(muts$mutsig))`).
+#' @param perms A data.frame of random sites with a column `mutsig`, an
+#'   ordered factor with the same levels as `spectrum.to.match`, and `pos`.
+#' @param quiet If `FALSE`, print the counts and limiting channels.
+#' @return A list: `k`, the number of complete sets, and `perms`, a
+#'   data.frame of `k` sets' worth of sites, grouped by channel (not yet split
+#'   into sets). If not even one set can be made, `k=0` and `perms=NULL`.
+#' @family permutations
+#' @template ai-note
 #' @export
+#' @examples
+#' spectrum <- table(sbs96(c("ACA:C>A", "ACA:C>A", "TCG:C>T")))
+#' pool <- data.frame(chr="22", pos=1:30,
+#'     mutsig=sbs96(rep(c("ACA:C>A", "TCG:C>T", "GCG:C>T"), each=10)))
+#' set.seed(3)
+#' sel <- select_perms(spectrum, pool, quiet=TRUE)
+#' sel$k
+#' table(droplevels(sel$perms$mutsig))
 select_perms <- function(spectrum.to.match, perms, quiet=FALSE)
 {
     real.muts <- spectrum.to.match
@@ -122,7 +183,59 @@ select_perms <- function(spectrum.to.match, perms, quiet=FALSE)
 #            the genome PRIOR to downsampling.
 #            this number should be quite high, especially if the mutation
 #            set has many mutated bases at CpGs.
+
+#' Generate random SNV or indel sites with a given spectrum
+#'
+#' One round of permutation generation: draw many random sites in the
+#' callable regions, turn them into random mutations, classify them and
+#' keep as many sets matching the spectrum as possible. [make_perms()]
+#' calls these repeatedly until it has enough sets.
+#'
+#' `make_snv_perms_helper()` draws `n.sample` positions with
+#' [bedtools_permute()], looks up the reference base, drops `N` bases and
+#' bases that no input mutation starts from, and picks the alternate base at
+#' random with the input mutations' frequencies for that reference base. The
+#' SBS96 channel then comes from the trinucleotide context.
+#'
+#' `make_indel_perms_helper()` draws `16.5e6 * k` positions and makes three
+#' kinds of random indels: `10e6 * k` deletions and `0.5e6 * k` insertions
+#' of length `1 + NegBin(mu=3, size=100)` (inserted bases uniformly random),
+#' and `5e6 * k` insertions that repeat 1-5 following reference bases 1-4
+#' times, to enrich repeat insertions. Indels containing `N` are removed and
+#' the rest are classified into ID83 channels with [classify_indels()].
+#' These sizes were tuned by hand to finish in reasonable time; with `k=3`
+#' about 100 of the rarest indel classes were obtained.
+#'
+#' Both then call [select_perms()]. They need bedtools, and the indel
+#' helper also SigProfilerMatrixGenerator.
+#'
+#' @param muts A data.frame of the real mutations, with columns `refnt` and
+#'   `altnt` (SNVs only).
+#' @param spectrum Table of mutation counts per channel to match.
+#' @param genome.object The [BSgenome::BSgenome] of the genome, from
+#'   [genome_string_to_bsgenome_object()].
+#' @param genome.file Path to a bedtools genome file.
+#' @param genome.string Genome string, for [classify_indels()].
+#' @param callable Path to a BED file of callable regions.
+#' @param seed Random seed for `bedtools shuffle`.
+#' @param n.sample Number of random SNV sites to draw. Should be large,
+#'   especially when many mutations are at CpGs.
+#' @param k Scale of the number of random indels drawn.
+#' @param quiet If `FALSE`, print progress and memory use.
+#' @return The result of [select_perms()]: a list with `k` and `perms`
+#'   (with columns `chr`, `pos`, `refnt`, `altnt` and `mutsig`).
+#' @family permutations
+#' @template ai-note
 #' @export
+#' @examples
+#' \dontrun{
+#' # Needs bedtools, a BSgenome package and pipeline files
+#' g <- genome_string_to_bsgenome_object("hs37d5")
+#' snvs <- passing(example_scan2(), muttype="snv")
+#' make_snv_perms_helper(muts=snvs, spectrum=table(sbs96(snvs$mutsig)),
+#'     genome.object=g, genome.file="hs37d5.genome",
+#'     callable="callable_regions.bed", seed=1, n.sample=1e5)
+#' }
 make_snv_perms_helper <- function(muts, spectrum, genome.object, genome.file,
     callable, seed, n.sample=5e4, quiet=FALSE)
 {
@@ -178,6 +291,7 @@ make_snv_perms_helper <- function(muts, spectrum, genome.object, genome.file,
 
 # For k=3, got ~100 of the rarest indel classes after removing
 # sites in blacklist or within 200 bp of each other.
+#' @rdname make_snv_perms_helper
 #' @export
 make_indel_perms_helper <- function(spectrum,
     genome.object, genome.file, genome.string,
@@ -326,7 +440,56 @@ make_indel_perms_helper <- function(spectrum,
 #   can be solved per call. (8 minute runtime)
 #
 # max RAM usage is ~4GB for n.samples=10 million or k=1/5
+
+#' Make permutations of a set of mutations
+#'
+#' Generates `desired.perms` sets of random mutations in the callable
+#' regions, each with exactly the same spectrum (SBS96 for SNVs, ID83 for
+#' indels) as `muts`. Permutations are the null model for testing whether
+#' mutations are enriched in genomic regions.
+#'
+#' Each round calls [make_snv_perms_helper()] or [make_indel_perms_helper()]
+#' with a new seed, derived from `seed.base` and a random number (controlled
+#' by future's seeding), and adds the sets it solved; rounds repeat until
+#' enough sets exist (it may overshoot). Generating many random sites per
+#' round avoids the constant overhead of `bedtools shuffle` (5-10 s per
+#' call). If a round solves no set, the number of random sites is increased
+#' (up to 10 times); after that it gives up. For example, n.sample=5e6 gave
+#' 218 permutations of a cell with 1023 SNVs in one round (4 minutes). Peak
+#' memory is about 4 GB for n.sample=1e7 or k=1/5.
+#'
+#' @param muts A data.frame of mutations of one type with columns `chr`,
+#'   `pos`, `refnt`, `altnt`, `muttype` and `mutsig`.
+#' @param genome.file Path to a bedtools genome file.
+#' @param genome.string Genome string.
+#' @param callable Path to a BED file of callable regions.
+#' @param seed.base Sample-specific integer from which round seeds are made,
+#'   so that different cells get different random sites.
+#' @param muttype `"snv"` or `"indel"`.
+#' @param n.sample Random SNV sites per round (see
+#'   [make_snv_perms_helper()]); must be given even for indels.
+#' @param k Indel generation scale (see [make_indel_perms_helper()]); must
+#'   be given even for SNVs.
+#' @param desired.perms Number of permutation sets wanted.
+#' @param genome.object The genome's [BSgenome::BSgenome].
+#' @param quiet If `FALSE`, print progress.
+#' @param ... Passed to the helper.
+#' @return A list: `total.solved` (number of sets made), `seed.base`,
+#'   `seeds.used`, `muts` and `perms`, a list of `desired.perms` data.frames
+#'   (columns `chr`, `pos`, `refnt`, `altnt`, `mutsig`). If `muts` has no
+#'   rows, `perms` is a list of `NULL`s and `seeds.used` is `NA`. An error if
+#'   `muts` has other mutation types or lacks a column.
+#' @family permutations
+#' @template ai-note
 #' @export
+#' @examples
+#' \dontrun{
+#' # Needs bedtools, a BSgenome package and pipeline files; takes minutes
+#' snvs <- passing(example_scan2(), muttype="snv")
+#' p <- make_perms(muts=snvs, genome.file="hs37d5.genome", genome.string="hs37d5",
+#'     callable="callable_regions.bed", seed.base=1, muttype="snv",
+#'     n.sample=1e6, k=1/50, desired.perms=100)
+#' }
 make_perms <- function(muts, genome.file, genome.string,
     callable, seed.base, muttype=c('snv','indel'),
     n.sample, k,   # {snv,indel}-generation-params. both must be specified though only one will be used
@@ -422,7 +585,31 @@ make_perms <- function(muts, genome.file, genome.string,
 
 
 # Concatenate permutation objects generated by make_perms()
+
+#' Concatenate permutations made in chunks
+#'
+#' Combines the results of several [make_perms()] calls for the same cell,
+#' such as the parallel chunks of [make_permuted_mutations()], into one.
+#' To combine permutations of different cells, use
+#' [combine_permutations()].
+#'
+#' @param permlist A list of [make_perms()] results. All must have the same
+#'   `seed.base` and the same number of input mutations.
+#' @return A list like that of [make_perms()]: summed `total.solved`, all
+#'   `seeds.used` and all `perms` concatenated, and `seed.base` and `muts`
+#'   from the first element. An error if `seed.base` or the number of
+#'   mutations differ.
+#' @family permutations
+#' @template ai-note
 #' @export
+#' @examples
+#' p1 <- list(total.solved=2, seed.base=7, seeds.used=11, muts=data.frame(chr="22"),
+#'     perms=list(data.frame(chr="22", pos=1L), data.frame(chr="22", pos=2L)))
+#' p2 <- list(total.solved=1, seed.base=7, seeds.used=12, muts=data.frame(chr="22"),
+#'     perms=list(data.frame(chr="22", pos=3L)))
+#' p <- concat_perms(list(p1, p2))
+#' p$total.solved
+#' length(p$perms)
 concat_perms <- function(permlist) {
     if (!all(sapply(permlist, function(p) p$seed.base == permlist[[1]]$seed.base)))
         stop('found differing seed.base values in permlist; were all permutations generated from the same single cell sample?')

@@ -64,7 +64,68 @@ test_tol <- function(a, b, msg, tolerance=1e-6, verbose=FALSE) {
 #
 # report.mem - passed to perfcheck(). Each memory report runs gc() twice;
 #       on the test data this more than doubles the runtime.
+
+#' Run the SCAN2 pipeline on a shipped test data set
+#'
+#' Runs the full SCAN2 analysis of single cell `h25` on one of the test data
+#' sets shipped with scan2 (or on a custom set) and returns the
+#' [SCAN2][SCAN2-class] object. Use it to check an installation, or with
+#' [test_output()] to compare the results with the original SCAN-SNV calls.
+#'
+#' The steps are those of the pipeline: optionally rebuild the integrated
+#' table with [make_integrated_table()], then [make_scan()] and
+#' [run_pipeline()] with the AB fits, CIGAR, depth, binned count and
+#' sensitivity covariate files of the test set. The genome is always split
+#' into the chunks one worker would use, whatever `n.cores` is, because AB
+#' estimates near chunk edges depend slightly on where chunks start; this
+#' keeps results identical at any number of cores.
+#'
+#' The test sets are:
+#'
+#' * `legacy_tiny`: 2 Mb of chromosome 22 (hs37d5) from the legacy test set.
+#' * `legacy_chr22`: all of chromosome 22 (hs37d5).
+#' * `hg38_tiny`: chr22:30-32 Mb on hg38. It has no original SCAN-SNV calls,
+#'   so [test_output()] cannot check it; it is tested against recorded
+#'   baselines only.
+#' * `legacy_custom`: files given in `custom`.
+#'
+#' @param test.data Which test set to run, see Details.
+#' @param verbose Not used.
+#' @param custom For `test.data="legacy_custom"`: a list with `sc.sample`,
+#'   the single cell to analyze, and `path`, the directory holding the input
+#'   files (named like the shipped ones without the test set prefix, e.g.
+#'   `mmq60.tab.gz`, `config.yaml`).
+#' @param legacy If `TRUE`, use the test config as shipped, which sets
+#'   `mimic_legacy: true` to reproduce the original SCAN-SNV pipeline. If
+#'   `FALSE`, run the current (production) code path from a copy of the
+#'   config with `mimic_legacy: false`, and use the prebuilt production
+#'   integrated table.
+#' @param n.cores Number of cores. If more than 1, sets
+#'   `future::plan(future::multicore)` with that many workers; the plan is
+#'   left in place afterwards.
+#' @param rebuild.integrated.table If `TRUE`, build the integrated table
+#'   from the raw GATK tables into a temporary file, which tests the table
+#'   building code. If `FALSE`, use the prebuilt table shipped with the test
+#'   set; this is faster, and only needs rebuilding when the parsing code
+#'   changes.
+#' @param report.mem Passed to [perfcheck()]: report memory use of each
+#'   step. Each report runs [gc()] twice, which more than doubles the runtime
+#'   on test data.
+#' @return A [SCAN2][SCAN2-class] object with the attributes
+#'   `testpipe.oldfiles`, `testpipe.legacy`, `testpipe.test.data` and
+#'   `testpipe.custom`, which [test_output()] reads. An error if
+#'   `test.data="legacy_custom"` and `custom` is `NULL`.
+#' @seealso [example_scan2()], which caches the `legacy_tiny` result for
+#'   examples.
+#' @family testing
+#' @template ai-note
 #' @export
+#' @examples
+#' \dontrun{
+#' # Takes about 40 s on one core (more with rebuild.integrated.table=TRUE)
+#' x <- testpipe("legacy_tiny", n.cores=1)
+#' test_output(x)
+#' }
 testpipe <- function(test.data=c('legacy_tiny', 'legacy_chr22', 'hg38_tiny', 'legacy_custom'), verbose=FALSE, custom=NULL, legacy=TRUE, n.cores=parallelly::availableCores(), rebuild.integrated.table=TRUE, report.mem=FALSE)
 {
     if (n.cores > 1) {
@@ -157,7 +218,53 @@ testpipe <- function(test.data=c('legacy_tiny', 'legacy_chr22', 'hg38_tiny', 'le
 }
 
 
+#' Compare test pipeline results with the original SCAN-SNV calls
+#'
+#' Checks the output of [testpipe()] against the somatic genotype tables of
+#' the original (legacy) SCAN-SNV pipeline shipped with the test data, column
+#' by column, and prints a report. Use it to confirm that a code change or a
+#' new installation reproduces the legacy results.
+#'
+#' For SNVs and indels separately, both tables are restricted to comparable
+#' sites. The legacy table keeps sites with bulk depth of at least 11, single
+#' cell depth of at least 6 and no low-MAPQ alt reads in bulk. The new table
+#' keeps sites that pass the SNV static filter cutoffs (bulk depth, single
+#' cell depth and alt reads, dbSNP), with no alt reads in bulk, bulk genotype
+#' `0/0`, no low-MAPQ alt reads in bulk and, for indels, presence in the
+#' cross-sample panel. In legacy mode, sites not admitted to FDR prior
+#' estimation are also not scored, so they cannot be compared. If the site
+#' sets differ, an error line is printed and the comparison uses their
+#' intersection.
+#'
+#' Exact equality is checked for positions, genotypes, depths and test
+#' flags; a tolerance of `1e-6` is used for allele balance, p-values, FDRs
+#' and CIGAR scores. `ab` is compared as `min(ab, 1-ab)` and `gp.mu` by
+#' absolute value. For indels the cross-sample panel columns are also
+#' compared. CIGAR counts and scores are compared only when `old.files` is
+#' `TRUE`, because the current CIGAR counting (pysam) does not reproduce the
+#' legacy counts (samtools) exactly.
+#'
+#' @param pipeline.output A [SCAN2][SCAN2-class] object from [testpipe()].
+#' @param test.data,custom,legacy The test set, custom file list and mode
+#'   used; read from the attributes [testpipe()] sets.
+#' @param old.files If `TRUE`, also compare CIGAR counts and scores (valid
+#'   only when the old CIGAR files were used, as [testpipe()] does).
+#' @param verbose If `TRUE`, print a line for every passing check; otherwise
+#'   a dot. Failures are always printed.
+#' @return Invisibly, a data.frame with one row per check and columns
+#'   `muttype`, `test` (the column checked), `nfail` (the number of differing
+#'   sites; `NA` if the two inputs have different lengths) and `detail`. An
+#'   error for `test.data="hg38_tiny"`, which has no legacy calls.
+#' @family testing
+#' @template ai-note
 #' @export
+#' @examples
+#' \dontrun{
+#' # Runs the test pipeline first: about 40 s
+#' x <- testpipe("legacy_tiny", n.cores=1)
+#' res <- test_output(x, verbose=FALSE)
+#' res[!is.na(res$nfail) & res$nfail > 0, ]
+#' }
 test_output <- function(pipeline.output,
     test.data=attr(pipeline.output, 'testpipe.test.data'),
     custom=attr(pipeline.output, 'testpipe.custom'),
