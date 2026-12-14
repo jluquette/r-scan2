@@ -57,9 +57,6 @@ helper_build_info_string <- function(gatk) {
 }
 
 
-# Write out a results data frame to out.file
-# set file to NULL to return the VCF data in a data.table rather
-# than writing to file.
 #' Write SCAN2 results as a VCF file
 #'
 #' Writes the sites of a SCAN2 analysis to a VCF (version 4.4) with one
@@ -141,7 +138,6 @@ setMethod("write_vcf", "SCAN2", function(object, file, gatktab=data(object), sim
         simple.filters=simple.filters, overwrite=overwrite)
 })
 
-# Currently, the only difference is where target.fdr is taken from
 #' @rdname write_vcf
 setMethod("write_vcf", "summary.SCAN2", function(object, file, gatktab=data(object), simple.filters=FALSE, overwrite=FALSE, config=object@config)
 {

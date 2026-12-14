@@ -1,6 +1,3 @@
-# Very crude method, increases sensitivity compared to requiring PASS
-# or RESCUE in both cells.  Only works for 2-way sharing.
-
 #' Classify mutations as shared or private between two cells
 #'
 #' Joins the candidate tables of two single cells and labels each site that

@@ -1,46 +1,3 @@
-# SCAN2 takes far too long to run to reasonably vary parameters by rerunning with
-# different command line options. So, to support exploration of parameter effects,
-# the routines in this function allow users to update the callset in a few minutes.
-#
-# It is important to understand that simply filtering the callset using different
-# hard cutoff parameters (e.g., min.sc.dp, which increases the minimum sequencing
-# depth in the single cell required for calling) is invalid.  This is because
-# SCAN2's false discovery rate heuristic, which tries to estimate how many true
-# mutations exist in the candidate set before calling, depends itself on what
-# candidate sites are in the set.
-
-
-
-# Do not change any static filter parameter manually if any of fdr.priors, fdr or
-# call.mutations have been run. The output of these routines depends on the
-# initial set of candidates (the fraction of true positives within this set is
-# estimated), so changing the candidate set (by changing the static filters) will
-# change the result.
-#
-# This function is intended for those who wish to experiment with changing
-# parameters; it is not feasible to completely rerun the SCAN2 tool, or even the
-# final call_mutations step many 10s or 100s of times to explore the param space.
-#
-# N.B. if you want to update target.fdr, this is not the function you are looking
-#      for. target.fdr can be updated without the cumbersome recalculation of FDR
-#      priors/FDR rates. Use call.mutations().
-#
-# `new.params` - must be a 2 element list, named 'snv' and 'indel', each of which
-#                are also lists. These lists may contain named members corresponding
-#                to already existing static filter parameters.
-#
-# XXX.mode - override the mode used for stage XXX. If not specified, the original
-#            mode (recorded in the SCAN2 object) will be used.
-#   - `compute.static.filters.mode`
-#   - `fdr.prior.mode`
-#   - `fdr.mode`
-#
-# `quiet`:
-#   0 - report all messages (this function and called functions)
-#   1 - report only messages from this function, suppress messages from called functions
-#       (fcontrol is particularly noisy)
-#   2 - do not report messages
-
 #' Change static filter parameters and redo the later steps
 #'
 #' Changes static filter parameters (such as the minimum single cell depth)
@@ -90,6 +47,21 @@ setGeneric("update_static_filter_params", function(object, fdr.prior.mode, fdr.m
     standardGeneric("update_static_filter_params"))
 #' @rdname update_static_filter_params
 setMethod("update_static_filter_params", "SCAN2", function(object, fdr.prior.mode, fdr.mode, compute.static.filters.mode, new.params=list(snv=list(), indel=list()), quiet=0) {
+    # It is important to understand that simply filtering the callset using different
+    # hard cutoff parameters (e.g., min.sc.dp, which increases the minimum sequencing
+    # depth in the single cell required for calling) is invalid.  This is because
+    # SCAN2's false discovery rate heuristic, which tries to estimate how many true
+    # mutations exist in the candidate set before calling, depends itself on what
+    # candidate sites are in the set.
+    #
+    # N.B. if you want to update target.fdr, this is not the function you are looking
+    #      for. target.fdr can be updated without the cumbersome recalculation of FDR
+    #      priors/FDR rates. Use call.mutations().
+    #
+    # `quiet`:
+    #   0 - report all messages (this function and called functions)
+    #   1 - report only messages from this function, suppress messages from called functions
+    #       (fcontrol is particularly noisy)
     if (!all(names(new.params) %in% c('snv', 'indel')))
         stop('new.params must be a list containing at least one list named "snv" or "indel"')
 
@@ -168,9 +140,6 @@ setMethod("update_static_filter_params", "SCAN2", function(object, fdr.prior.mod
 })
 
 
-# Get some useful metrics about how many mutations were called in `object` and
-# how the total mutation burden was estimated.
-
 #' Call counts and burden of a parameter setting
 #'
 #' Small summaries of a [SCAN2][SCAN2-class] object's calls, tagged with the
@@ -234,46 +203,16 @@ vary_get_metrics <- function(object, param.name, param.value) {
 }
 
 
-# Get the list of mutation calls from a SCAN2 object in an index-only format
-# to prevent using too much RAM.  The index-only format is:
-#      (param value, index in full object@gatk table)
-# The gatk table is very wide, so even saving a few thousand rows requires
-# ~100kb of memory.
 #' @rdname vary_get_metrics
 #' @export
 vary_get_calls <- function(object, param.name, param.value) {
+    # The gatk table is very wide, so even saving a few thousand rows requires
+    # ~100kb of memory.
     ret <- data.table(gatk.idx=which(object@gatk$pass))
     # not sure how to set name programatically, so create a table and update the name
     cbind(setnames(data.table(x=param.value), old='x', new=param.name), ret)
 }
 
-
-# Help the user understand how varying one of the static filter parameters
-# affects the callset.  This is distinct from changing --target.fdr, another
-# important parameter, because changing static.filter.params affects the set
-# of candidate sites used for the false discovery rate control heuristic.
-#
-# There is a tiny bit of scalability here enabled by `inner.function`, but it
-# quickly becomes unmanageable for a large number of parameters.  This should
-# really be redesigned, but works OK for the few parameters we profile by
-# default.
-#
-# `inner.function` - enable nested loops of vary_static_filter_param() calls
-#       by only running update_static_filter_params() on the inner-most loop
-#       (i.e., with potentially multiple changed parameters).
-#       if `inner.function` is NULL, one parameter change is made.
-#
-#       `inner.function` takes (object=SCAN2, new.params=list()).
-#       `inner.function` must return a list(metrics, calls) as produced by
-#       vary_get_metrics() and vary_get_calls(). `inner.function` is responsible
-#       for calling update_static_filter_params() or similar (e.g., vary_target_fdr) 
-#       the inner.function DOES NOT have to update the tables of metrics and calls
-#       to tag them with param.name=param.value pairs; this is handled automatically.
-#
-# `make.copy` - if no copy is made, this function will update the real object,
-#       possibly destroying the real results.  Copying the object avoids this.
-#       When varying more than one parameter, it is faster for the caller to
-#       create an object rather than always copying in each nested vary.param call.
 
 #' Sweep a static filter parameter
 #'
@@ -314,6 +253,18 @@ vary_get_calls <- function(object, param.name, param.value) {
 vary_static_filter_param <- function(object, param.name, param.values, new.params=list(),
     make.copy=TRUE, progress=TRUE, inner.function=NULL)
 {
+    # Help the user understand how varying one of the static filter parameters
+    # affects the callset.  This is distinct from changing --target.fdr, another
+    # important parameter, because changing static.filter.params affects the set
+    # of candidate sites used for the false discovery rate control heuristic.
+    #
+    # There is a tiny bit of scalability here enabled by `inner.function`, but it
+    # quickly becomes unmanageable for a large number of parameters.  This should
+    # really be redesigned, but works OK for the few parameters we profile by
+    # default.
+    #
+    #       When varying more than one parameter, it is faster for the caller to
+    #       create an object rather than always copying in each nested vary.param call.
     object.copy <- object
     if (make.copy)
         object.copy <- copy(object)
@@ -354,18 +305,6 @@ vary_static_filter_param <- function(object, param.name, param.values, new.param
          calls=rbindlist(lapply(changing.param, `[[`, 'calls')))
 }
 
-
-# Help the user understand how changing SCAN2's --target-fdr would affect their
-# results. Since it is not reasonable to store the full output of this process,
-# only return specific, useful bits of info:
-#
-#   * the extrapolated mutation burden
-#   * the somatic call set (number and actual calls)
-#
-# `make.copy` - since data.tables are updated by reference by most SCAN2 functions,
-#       the SCAN2 object needs to be copied before varying calling parameters or it
-#       will be overwritten. this is optional since, in some cases, callers want to
-#       make their own copies.
 
 #' Sweep the target FDR
 #'

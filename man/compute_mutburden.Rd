@@ -123,6 +123,18 @@ This help page was drafted with AI assistance (Claude, by Anthropic)
 from the scan2 source code and its comments, and reviewed by the package
 author.
 }
+\section{Warning}{
+
+The minimum depth filters (\code{min.sc.dp}, \code{min.bulk.dp}) are not used to
+define the depth quartiles: these are always taken over all resampled
+training sites. If the minimums are raised too far (above the upper
+quartile of single cell depth at those sites), they exclude every site in
+the middle 50\%, sensitivity there drops to 0 and the burden is
+meaningless (a division by 0). This has caused problems in real
+analyses. When changing the depth filters, check the \code{callable.sens} and
+\code{callable.bp} of the middle 50\% in the result.
+}
+
 \examples{
 x <- example_scan2()
 # The tiny example has only 56 resampled germline sites, too few for an

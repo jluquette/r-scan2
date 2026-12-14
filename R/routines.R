@@ -1,6 +1,3 @@
-# given two data frames of somatic and germline locations, annotate
-# the somatic data frame with the position of the nearest germline entry.
-
 #' Position of the nearest germline site to each somatic site
 #'
 #' For each site in `som`, finds the closest site in `germ` on the same
@@ -41,8 +38,6 @@ find_nearest_germline <- function (som, germ, chrs) {
     }
     som
 }
-
-# d is a vector of distances to the nearest hSNP
 
 #' Histogram of distances to the nearest germline SNP
 #'
@@ -146,26 +141,6 @@ get_3mer <- function(df, chr, pos, refnt, altnt,
 }
 
 
-# Extremely simple heuristic for improving short-range phasing
-# Ties caused by the abs() > abs() statement produce a bias in
-# adjusted AFs.
-# 10kb is probably much larger than the correlation signal
-# caries, but it doesn't actually matter. 
-#
-# IMPORTANT: adjust_phase does NOT perform accurate long-range
-# phasing. By setting the phase to the most agreeable VAF of
-# the nearest hSNP, the phase for small ranges of VAFs near
-# 0.5 will likely be incorrect; however, these small phase
-# swaps are unlikely to affect the mutation models.
-# The intention is to resolve regions with high imbalance and
-# to thereby prevent AB "ping-ponging" between ABs near 0 and 1.
-#
-# N.B. with enough single cells, a method that harmonizes VAFs
-# for multiple cells simultaneously would perform accurate long
-# range phasing.
-#
-# 'pht' is a data.table that is modified by reference.
-
 #' Correct short-range phase switches between neighboring germline SNPs
 #'
 #' An experimental heuristic, not used by the SCAN2 pipeline. Walking along
@@ -201,6 +176,20 @@ get_3mer <- function(df, chr, pos, refnt, altnt,
 #' adjust_phase(pht)
 #' pht   # the SNP at 600 is swapped; the one at 50000 is too far away
 adjust_phase <- function(pht, dist.cutoff=1e4, quiet=FALSE) {
+    # 10kb is probably much larger than the correlation signal
+    # caries, but it doesn't actually matter.
+    #
+    # IMPORTANT: adjust_phase does NOT perform accurate long-range
+    # phasing. By setting the phase to the most agreeable VAF of
+    # the nearest hSNP, the phase for small ranges of VAFs near
+    # 0.5 will likely be incorrect; however, these small phase
+    # swaps are unlikely to affect the mutation models.
+    # The intention is to resolve regions with high imbalance and
+    # to thereby prevent AB "ping-ponging" between ABs near 0 and 1.
+    #
+    # N.B. with enough single cells, a method that harmonizes VAFs
+    # for multiple cells simultaneously would perform accurate long
+    # range phasing.
     if (!quiet) cat("WARNING: adjust.phase is EXPERIMENTAL!\n")
 
     pos <- pht$pos

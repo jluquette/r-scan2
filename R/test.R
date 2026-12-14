@@ -48,23 +48,6 @@ test_tol <- function(a, b, msg, tolerance=1e-6, verbose=FALSE) {
 }
 
 
-# Prebuilt integrated tables are distributed for the standard test
-# sets. Rebuilding is only necessary if the parsing code for combining
-# and annotating GATK tables, phasing and cross-sample panels changes.
-#
-# The genome is always split into the chunks that a single worker would use,
-# regardless of n.cores. AB estimates near chunk edges depend slightly on
-# where the chunks start, and the default tiling changes with the number of
-# workers, so a fixed tiling is needed for results to be identical at any
-# n.cores.
-#
-# hg38_tiny (chr22:30-32 Mb, hg38) has no original SCAN-SNV calls, so
-# test_output() cannot check it; it is tested against recorded baselines only
-# (tests/testthat/test-baselines.R).
-#
-# report.mem - passed to perfcheck(). Each memory report runs gc() twice;
-#       on the test data this more than doubles the runtime.
-
 #' Run the SCAN2 pipeline on a shipped test data set
 #'
 #' Runs the full SCAN2 analysis of single cell `h25` on one of the test data
@@ -128,6 +111,9 @@ test_tol <- function(a, b, msg, tolerance=1e-6, verbose=FALSE) {
 #' }
 testpipe <- function(test.data=c('legacy_tiny', 'legacy_chr22', 'hg38_tiny', 'legacy_custom'), verbose=FALSE, custom=NULL, legacy=TRUE, n.cores=parallelly::availableCores(), rebuild.integrated.table=TRUE, report.mem=FALSE)
 {
+    # hg38_tiny (chr22:30-32 Mb, hg38) has no original SCAN-SNV calls, so
+    # test_output() cannot check it; it is tested against recorded baselines only
+    # (tests/testthat/test-baselines.R).
     if (n.cores > 1) {
         future::plan(future::multicore, workers=n.cores)
     }

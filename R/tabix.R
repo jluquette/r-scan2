@@ -1,6 +1,3 @@
-# Read the header and strip the leading '#', if it's there.
-# If the header is multilined (e.g., VCFs), then we assume the last line
-# contains column names.
 #' @rdname read_tabix_data
 #' @export
 read_tabix_header <- function(tf) {
@@ -8,17 +5,12 @@ read_tabix_header <- function(tf) {
 }
 
 
-# Rsamtools::scanTabix does not provide a mechanism to read a subset of
-# columns. This causes major memory over-usage in large projects with
-# 10s-100s of cells when reading joint/integrated tables.
-#
-# If colClasses was specified, use a system call to the tabix binary
-# (meaning tabix must be installed on the system; the Rsamtools package
-# likely is not sufficient) piped through cut to get only the relevant
-# columns.
 #' @rdname read_tabix_data
 #' @export
 tabix_read_only_cols <- function(path, header, colClasses, region=NULL) {
+    # Rsamtools::scanTabix does not provide a mechanism to read a subset of
+    # columns. This causes major memory over-usage in large projects with
+    # 10s-100s of cells when reading joint/integrated tables.
     if (!is.null(region) && length(region) > 1)
         stop('region must contain only a single interval')
 
@@ -58,50 +50,6 @@ tabix_read_only_cols <- function(path, header, colClasses, region=NULL) {
 }
 
 
-# data.table::fread() fails sometimes on very large datasets.
-#
-# For example, in our crossbred mouse cell line data (44676520 lines), 
-#
-# > ret <- fread(text=c(header, data), header=TRUE)
-# |--------------------------------------------------|
-# |==================================================|
-# Warning message:
-# In fread(text = c(header, data), header = TRUE) :
-#   Stopped early on line 24132069. Expected 22 fields but found 0. Consider fill=TRUE and comment.char=. First discarded non-empty line: <<chr9  68361809    rs229061630 C   T   60.00   0.000   0/1 9   11  0/1 27  17  0/1 25  28  0/1 23  13  0/1 19  27>>
-#
-# This line is fully formed with correct separators, newlines and number of columns. So
-# are all lines adjacent to it. Using fill=TRUE as suggested results in a data.table
-# with an NA row. 
-#
-# When fread() is called with a character vector, it internally writes the
-# vector to a file in TMPDIR and then reads that file using the usual logic.
-# So the failure might be related to disk space in TMPDIR. I'd very much
-# prefer not to spill `data` to disk, but changing that now might be too
-# upsetting.
-#
-# So as a workaround, split up the fread() into fairly small chunks that
-# shouldn't overflow most of the time.
-#
-# -----------------------------------------------
-#             WARNING WARNING WARNING
-#
-# The fread() error above can still happen with chunked_fread(). The error happens
-# when a character vector is "too long" (R reports something like 2^32-1 bytes),
-# so even when limiting to 1 million lines, a table with very many columns could
-# still exceed the byte limit. In my experience, an integrated table with 45 cells
-# and 2 bulks exceeds the byte limit by line #4035163. So one would expect that
-# the limit would be hit at line #1,000,000 around ~4-fold more single cells (=180).
-# 
-# The SCAN2 pipeline happens to sidestep this issue by analyzing the genome in
-# small chunks (5-10 MB for most pipelines), which means only ~1/300th of a table's
-# rows are read in at once or by analyzing specific samples, which throws away
-# all columns except a fixed number of column metadata (<30 columns) and 3 columns
-# for single cell and bulk.
-#
-# For these reasons, we promote warning()s in fread() to error()s with options(warn).
-#
-#             WARNING WARNING WARNING
-# -----------------------------------------------
 #' Parse text lines into a data.table in chunks
 #'
 #' Parses tab-separated lines with [data.table::fread()], one chunk of
@@ -131,6 +79,47 @@ tabix_read_only_cols <- function(path, header, colClasses, region=NULL) {
 #' chunked_fread(header="chr\tpos\trefnt", data=lines, nlines.per.chunk=2)
 #' chunked_fread(header="chr\tpos", data=character(0))
 chunked_fread <- function(header, data, nlines.per.chunk=1e6, ...) {
+    # data.table::fread() fails sometimes on very large datasets.
+    #
+    # For example, in our crossbred mouse cell line data (44676520 lines),
+    #
+    # > ret <- fread(text=c(header, data), header=TRUE)
+    # |--------------------------------------------------|
+    # |==================================================|
+    # Warning message:
+    # In fread(text = c(header, data), header = TRUE) :
+    #   Stopped early on line 24132069. Expected 22 fields but found 0. Consider fill=TRUE and comment.char=. First discarded non-empty line: <<chr9  68361809    rs229061630 C   T   60.00   0.000   0/1 9   11  0/1 27  17  0/1 25  28  0/1 23  13  0/1 19  27>>
+    #
+    # This line is fully formed with correct separators, newlines and number of columns. So
+    # are all lines adjacent to it. Using fill=TRUE as suggested results in a data.table
+    # with an NA row.
+    #
+    # When fread() is called with a character vector, it internally writes the
+    # vector to a file in TMPDIR and then reads that file using the usual logic.
+    # So the failure might be related to disk space in TMPDIR. I'd very much
+    # prefer not to spill `data` to disk, but changing that now might be too
+    # upsetting.
+    #
+    # -----------------------------------------------
+    #             WARNING WARNING WARNING
+    #
+    # The fread() error above can still happen with chunked_fread(). The error happens
+    # when a character vector is "too long" (R reports something like 2^32-1 bytes),
+    # so even when limiting to 1 million lines, a table with very many columns could
+    # still exceed the byte limit. In my experience, an integrated table with 45 cells
+    # and 2 bulks exceeds the byte limit by line #4035163. So one would expect that
+    # the limit would be hit at line #1,000,000 around ~4-fold more single cells (=180).
+    #
+    # The SCAN2 pipeline happens to sidestep this issue by analyzing the genome in
+    # small chunks (5-10 MB for most pipelines), which means only ~1/300th of a table's
+    # rows are read in at once or by analyzing specific samples, which throws away
+    # all columns except a fixed number of column metadata (<30 columns) and 3 columns
+    # for single cell and bulk.
+    #
+    # For these reasons, we promote warning()s in fread() to error()s with options(warn).
+    #
+    #             WARNING WARNING WARNING
+    # -----------------------------------------------
     ret <- data.table()
     trows <- length(data)
 
@@ -169,9 +158,6 @@ chunked_fread <- function(header, data, nlines.per.chunk=1e6, ...) {
 }
 
 
-# Returns a data.table
-# region can only be a GRanges object with a single interval for the moment
-# (we just don't have any other use cases currently).
 #' Read a tabix-indexed table into a data.table
 #'
 #' Reads a bgzipped, tabix-indexed tab-separated table (such as the GATK,
@@ -236,6 +222,8 @@ chunked_fread <- function(header, data, nlines.per.chunk=1e6, ...) {
 #' }
 read_tabix_data <- function(path, header, region=NULL, colClasses=NULL, quiet=TRUE, ...)
 {
+    # region can only be a GRanges object with a single interval for the moment
+    # (we just don't have any other use cases currently).
     if (missing(header)) {
         # support binary VCFs (.bcf), which use a .csi index rather than .tbi.
         # UPDATE: although the tabix command line utility works with .bcf/.csi files,
