@@ -5,7 +5,70 @@ setClassUnion('null.or.list', c('NULL', 'list'))
 setClassUnion('null.or.dt', c('NULL', 'data.table'))
 setClassUnion('null.or.raw.or.dt', c('NULL', 'raw', 'data.table'))
 
+#' The summary of a SCAN2 analysis
+#'
+#' A `summary.SCAN2` object is a compact version of a
+#' [SCAN2][SCAN2-class] object, many times smaller. It keeps the calls, the burden and sensitivity estimates
+#' and enough of the site table and model data to plot and compare cells,
+#' so it is the object to keep and share for most analyses. Make one with
+#' [summary()][make_summary_scan2] and read saved ones with
+#' [load_summary()].
+#'
+#' Each slot holds the result of one `summarize_*()` function (see
+#' [summarize_gatk()] and [summarize_call_mutations_and_mutburden()]). A
+#' slot whose part of the analysis was not run holds a list of `NULL`s,
+#' sometimes with a `message`. Large tables are stored compressed as raw
+#' vectors; read them with [decompress_dt()], [decompress_spatial_sens()]
+#' and [decompress_spatial_training()]. Distributions are stored as
+#' frequency tables made by [approxify()].
+#'
+#' Printing a summary object currently shows nothing.
+#'
+#' @slot package.version,pipeline.version,config,region,analysis.regions,genome.string,genome.seqinfo,single.cell,bulk,sex,amplification
+#'   Copied from the [SCAN2][SCAN2-class] object.
+#' @slot mapd Amplification uniformity: `canonical.mapd` and a table of
+#'   `mapds` at several bin sizes. See [summarize_mapd()].
+#' @slot binned.counts List (`sc`, `bulk`) of GC-corrected, segmented copy
+#'   number tables in 100-fold collapsed bins.
+#' @slot depth.profile List of the compressed depth tables (`dptab`,
+#'   `dptabs.sex`), `clamp.dp` and `mean.coverage`.
+#' @slot gatk.info List with `nrows`, the number of rows of the full site
+#'   table.
+#' @slot gatk.calls Uncompressed table of the called and rescued sites and
+#'   rescue candidates, with all columns.
+#' @slot gatk.shared Compressed table of candidate sites seen in more than
+#'   one cell, with a few columns; for comparing cells.
+#' @slot gatk Compressed subset of the site table with all columns: somatic
+#'   candidates, nearby germline training sites and resampled training
+#'   sites.
+#' @slot training.data Numbers of germline training sites and the
+#'   approximate allele balance covariance between neighbouring sites.
+#' @slot ab.fits List with the allele balance model parameters (`params`).
+#' @slot ab.distn Approximate distributions of `af`, `gp.mu` and `gp.sd` at
+#'   all sites and at training sites.
+#' @slot mut.models Approximate distributions of the model p-values at
+#'   training SNPs and indels.
+#' @slot static.filters Static filter parameters and counts of candidates
+#'   passing them.
+#' @slot cigar.data List (`snv`, `indel`) of the CIGAR score cutoffs.
+#' @slot fdr.prior.data List (`snv`, `indel`, `mode`) of the FDR prior data.
+#' @slot call.mutations.and.mutburden Call counts and burdens over a grid of
+#'   calling parameters. See [summarize_call_mutations_and_mutburden()].
+#' @slot spatial.sensitivity Sensitivity models, their assessment, burden
+#'   estimates and the compressed 1 kb sensitivity profile.
+#' @slot mutsig.rescue Results of mutation signature-based rescue, or
+#'   `NULL`.
+#' @param object A `summary.SCAN2` object.
+#' @family summary objects
+#' @template ai-note
+#' @rdname summary.SCAN2-class
 #' @export
+#' @examples
+#' s <- example_scan2(summary=TRUE)
+#' s@single.cell
+#' s@mapd$canonical.mapd
+#' str(s@training.data$n.sites)
+#' head(decompress_dt(s@gatk)[, .(chr, pos, refnt, altnt, muttype, pass)])
 setClass("summary.SCAN2", slots=c(
     package.version='null.or.character',
     pipeline.version='null.or.character',
@@ -40,6 +103,7 @@ setClass("summary.SCAN2", slots=c(
 # summary() is base R's generic, so scan2 adds a method to it and does not
 # define its own (which would mask base::summary and the Bioconductor methods).
 setGeneric("summary")
+#' @rdname make_summary_scan2
 setMethod("summary", "SCAN2", function(object, ...) {
     make_summary_scan2(object)
 })
@@ -63,7 +127,46 @@ setMethod("summary", "SCAN2", function(object, ...) {
 #                   The primary use of this option is to summarize a SCAN2
 #                   analysis object already saved to disk, so that overwriting it
 #                   (in memory) does not lose any information.
+
+#' Summarize a SCAN2 object
+#'
+#' Makes the compact [summary.SCAN2][summary.SCAN2-class] object of a
+#' [SCAN2][SCAN2-class] analysis, for saving, sharing, plotting and
+#' comparing cells. `summary(x)` is the same as `make_summary_scan2(x)`.
+#'
+#' Each part of the object is summarized by its own function (see
+#' [summarize_gatk()]). The slowest part is
+#' [summarize_call_mutations_and_mutburden()], which recalls mutations and
+#' re-estimates burden over a grid of calling parameters: about 40 minutes
+#' for a ~30X human cell.
+#'
+#' That function changes calling parameters, so by default it works on a
+#' copy of the object, which doubles memory use (more with parallel
+#' workers). With `preserve.object=FALSE` it
+#' works on `object` itself, which saves the memory but leaves `object`
+#' invalid afterwards: use it only on an object that is also saved on disk.
+#'
+#' @param object A [SCAN2][SCAN2-class] object, normally after the full
+#'   pipeline.
+#' @param preserve.object If `TRUE`, leave `object` unchanged; see Details.
+#' @param quiet If `TRUE`, print no progress messages.
+#' @param ... Ignored. `summary()` always uses the defaults of
+#'   `make_summary_scan2()`.
+#' @return A [summary.SCAN2][summary.SCAN2-class] object.
+#' @family summary objects
+#' @template ai-note
 #' @export
+#' @examples
+#' # The example summary, made by summary(example_scan2())
+#' s <- example_scan2(summary=TRUE)
+#' class(s)
+#' s@call.mutations.and.mutburden$selected.target.fdr
+#'
+#' \dontrun{
+#' # Takes about 30 s on the tiny example object, 40 min on a human cell
+#' s <- summary(example_scan2())
+#' s <- make_summary_scan2(example_scan2(), quiet=TRUE)
+#' }
 make_summary_scan2 <- function(object, preserve.object=TRUE, quiet=FALSE) {
     # Unfortunate - if object is loaded from disk, these data.tables cannot
     # have new columns added to them, which is necessary for summarization.
@@ -114,6 +217,7 @@ setValidity("summary.SCAN2", function(object) {
     return(TRUE)
 })
 
+#' @rdname summary.SCAN2-class
 setMethod("show", "summary.SCAN2", function(object) {
 })
 
@@ -124,7 +228,40 @@ setMethod("show", "summary.SCAN2", function(object) {
 # compressed with qs, which was archived on CRAN and cannot be read by qs2.
 # Those are still read when qs is installed; otherwise the summary must be
 # re-created from the full SCAN2 object.
+
+#' Compress tables stored in summary objects
+#'
+#' `compress_dt()` serializes and compresses a table (or any R object) into
+#' a raw vector; `decompress_dt()` restores it. Summary objects store their
+#' large tables this way, so use `decompress_dt()` to read them, e.g.
+#' `decompress_dt(s@gatk)`.
+#'
+#' Compression uses [qs2::qs_serialize()]. Summaries made by scan2 before
+#' 2.0 were compressed with the `qs` package, which was archived on CRAN.
+#' `decompress_dt()` recognizes these by their header and reads them with
+#' `qs` if it is installed; otherwise it stops and suggests installing `qs`
+#' or re-creating the summary from the full SCAN2 object.
+#'
+#' Both functions return their input unchanged if it is already in the
+#' target form (a raw vector for `compress_dt()`, a data.table for
+#' `decompress_dt()`), so they are safe to call twice.
+#'
+#' @param x For `compress_dt()`, the object to compress. For
+#'   `decompress_dt()`, a raw vector made by `compress_dt()`, or a
+#'   data.table.
+#' @return `compress_dt()`: a raw vector. `decompress_dt()`: the original
+#'   object.
+#' @family summary objects
+#' @template ai-note
 #' @export
+#' @examples
+#' dt <- data.table::data.table(chr="22", pos=c(30001447L, 30002130L), af=c(0.5, 0.33))
+#' r <- compress_dt(dt)
+#' class(r)
+#' all.equal(decompress_dt(r), dt)
+#'
+#' s <- example_scan2(summary=TRUE)
+#' decompress_dt(s@gatk)[1:3, .(chr, pos, refnt, altnt, muttype)]
 compress_dt <- function(x) {
     if (is.raw(x))
         return(x)
@@ -139,6 +276,7 @@ is_qs_legacy <- function(x)
 # Separate function so tests can simulate qs being absent.
 has_qs <- function() requireNamespace('qs', quietly=TRUE)
 
+#' @rdname compress_dt
 #' @export
 decompress_dt <- function(x) {
     if (is.data.table(x))
@@ -164,7 +302,33 @@ decompress_dt <- function(x) {
 #      and return those that contain only a single object of class=summary.SCAN2.
 #      if there are large, non-summary.SCAN2 objects in the directory loading
 #      could be seriously delayed.
+
+#' Load saved summary objects
+#'
+#' Loads [summary.SCAN2][summary.SCAN2-class] objects saved with [save()]
+#' in `.rda` files, one per file.
+#'
+#' Each file must contain exactly one object. Files whose object is not a
+#' `summary.SCAN2` are skipped with a warning. With `paths` missing, every
+#' `.rda` file in the working directory is loaded: this is slow if some of
+#' them hold large objects such as full SCAN2 objects.
+#'
+#' @param paths Paths to `.rda` files. If missing, all files in the working
+#'   directory whose names end in `rda`.
+#' @param quiet If `TRUE`, do not print each path as it is loaded.
+#' @return For one path, the summary object. Otherwise a list of summary
+#'   objects named by single cell (the `@single.cell` slot), without the
+#'   skipped files.
+#' @family summary objects
+#' @template ai-note
 #' @export
+#' @examples
+#' s <- example_scan2(summary=TRUE)
+#' f <- tempfile(fileext=".rda")
+#' save(s, file=f)
+#' s2 <- load_summary(f, quiet=TRUE)
+#' s2@single.cell
+#' names(load_summary(c(f, f), quiet=TRUE))
 load_summary <- function(paths, quiet=FALSE) {
     if (missing(paths)) {
         paths <- list.files(path='.', pattern='.rda$')
@@ -210,13 +374,58 @@ load_summary <- function(paths, quiet=FALSE) {
 #     > uqr <- unquantize_raw1(z)
 #     > object.size(uqr)/1e6
 #     24.8 bytes
+
+#' Lossy compression of numeric vectors into bytes
+#'
+#' `quantize_raw1()` stores each value of a numeric vector in one byte and
+#' `quantize_raw2()` in two, instead of 8, by rounding values onto an evenly
+#' spaced grid between `a` and `b`. `unquantize_raw1()` and
+#' `unquantize_raw2()` turn them back into approximate values. Summary
+#' objects use them to store large tables of sensitivities and allele
+#' fractions.
+#'
+#' `quantize_raw1()` maps `x` onto the 255 values `0, ..., 254`, so values
+#' are recovered to within `(b - a)/254`; `quantize_raw2()` uses
+#' `0, ..., 65534`, within `(b - a)/65534`. Values are rounded down
+#' (truncated), so recovered values are never larger than the originals.
+#' `NA` is stored as the largest code (255 or 65535) and restored as `NA`.
+#'
+#' The grid is even, so values spread over several orders of magnitude lose
+#' most precision at the small end: take logs first. Values outside
+#' `[a, b]` are not supported.
+#'
+#' `quantize_raw2()` stores each value as two bytes, low byte first, so its
+#' result is twice as long as `x`: it cannot be a column of the same
+#' data.table as `x`. `unquantize_raw2()` is slow, but much faster than
+#' loading a full SCAN2 object.
+#'
+#' @param x For `quantize_raw1()` and `quantize_raw2()`, a numeric vector.
+#'   For the `unquantize` functions, the raw vector they returned.
+#' @param a,b Range of the grid. By default the range of `x` when
+#'   quantizing, and the attributes `a` and `b` stored by the quantizing
+#'   function when unquantizing.
+#' @return `quantize_raw1()`: a raw vector as long as `x`.
+#'   `quantize_raw2()`: a raw vector twice as long as `x`. Both have
+#'   attributes `a` and `b`. The `unquantize` functions: a numeric vector of
+#'   the approximate values.
+#' @family summary objects
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- c(0.1, 0.25, NA, 0.9)
+#' q1 <- quantize_raw1(x)
+#' q1
+#' unquantize_raw1(q1)
+#' q2 <- quantize_raw2(x)
+#' length(q2)
+#' unquantize_raw2(q2)
 quantize_raw1 <- function(x, a=min(x, na.rm=TRUE), b=max(x, na.rm=TRUE)) {
     ret <- as.raw(ifelse(is.na(x), 255L, as.integer(254*(x-a)/(b-a))))
     attr(ret, 'a') <- a
     attr(ret, 'b') <- b
     ret
 }
+#' @rdname quantize_raw1
 #' @export
 unquantize_raw1 <- function(x, a=attr(x, 'a'), b=attr(x, 'b'))
     ifelse(x == 255L, NA, as.integer(x)/254 * (b-a) + a)
@@ -224,6 +433,7 @@ unquantize_raw1 <- function(x, a=attr(x, 'a'), b=attr(x, 'b'))
 
 # quantize x using 2 bytes. NOTE: the returned value is twice as long as x,
 # so be careful when storing it alongside other values (e.g., in a data.table).
+#' @rdname quantize_raw1
 #' @export
 quantize_raw2 <- function(x, a=min(x, na.rm=TRUE), b=max(x, na.rm=TRUE)) {
     # map x -> i is in [0, 10,000] or 65,535 if x=NA
@@ -241,6 +451,7 @@ quantize_raw2 <- function(x, a=min(x, na.rm=TRUE), b=max(x, na.rm=TRUE)) {
 # this is really slow. the matrix version is only slightly slower than
 # the current version.  however, still orders of magnitude faster than
 # loading a full object.
+#' @rdname quantize_raw1
 #' @export
 unquantize_raw2 <- function(x, a=attr(x, 'a'), b=attr(x, 'b')) {
     #ret <- colSums(matrix(as.integer(x), nrow=2)*c(1,256))/10000
@@ -255,7 +466,51 @@ unquantize_raw2 <- function(x, a=attr(x, 'a'), b=attr(x, 'b')) {
 # size >10-fold.
 #
 # q - the quantize.rawN lossy compression function for compressing sens numerics.
+
+#' Compress the spatial sensitivity tables of summary objects
+#'
+#' The 1 kb spatial sensitivity profile and the table of germline training
+#' sites are the largest tables in a summary object. These functions shrink
+#' them more than 10-fold for storage in the `@spatial.sensitivity` slot of
+#' a [summary.SCAN2][summary.SCAN2-class] object, and restore them.
+#'
+#' `compress_spatial_sens()` run-length encodes the chromosome column,
+#' compresses `start` and `end` with [compress_dt()] and quantizes the
+#' allele balance (`gp.mu`, `gp.sd`) and predicted sensitivity
+#' (`pred.snv.maj`, `pred.snv.min`, `pred.indel.maj`, `pred.indel.min`)
+#' columns with `q`, each column with its own range, before compressing
+#' them. `compress_spatial_training()` does the same for a table of
+#' training sites, quantizing only `af`, to one byte. Quantization is lossy:
+#' see [quantize_raw1()].
+#'
+#' @param tab For `compress_spatial_sens()`, a tile table with columns
+#'   `chr`, `start`, `end` and the six columns above (from
+#'   `@spatial.sensitivity$data` of a [SCAN2][SCAN2-class] object). For
+#'   `compress_spatial_training()`, a site table with columns `chr`, `pos`,
+#'   `refnt`, `altnt`, `muttype`, `af`, `dp` and `training.pass`.
+#' @param q Quantizing function, [quantize_raw1()] or [quantize_raw2()].
+#' @param comptab A list made by the matching compressing function.
+#' @param unq Unquantizing function matching `q`.
+#' @return The compressing functions: a list with `chrom.rle` (an [rle()])
+#'   and compressed tables `dt1` (and `dt2` for the sensitivity table). The
+#'   decompressing functions: a [data.table::data.table] with the original
+#'   columns, numeric values approximate.
+#' @family summary objects
+#' @template ai-note
 #' @export
+#' @examples
+#' s <- example_scan2(summary=TRUE)
+#' sens <- decompress_spatial_sens(s@spatial.sensitivity$predicted.sensitivity)
+#' sens[!is.na(pred.snv.maj)][1:3]
+#' training <- decompress_spatial_training(s@spatial.sensitivity$spatial.training)
+#' training[1:3]
+#'
+#' # Compress the full-resolution table of a SCAN2 object
+#' x <- example_scan2()
+#' tab <- x@spatial.sensitivity$data[, .(chr, start, end, gp.mu, gp.sd,
+#'     pred.snv.maj, pred.snv.min, pred.indel.maj, pred.indel.min)]
+#' comp <- compress_spatial_sens(tab)
+#' c(original=object.size(tab), compressed=object.size(comp))
 compress_spatial_sens <- function(tab, q=quantize_raw2) {
     # run length encoding essentially removes this column
     list(chrom.rle=rle(tab$chr),          
@@ -275,6 +530,7 @@ compress_spatial_sens <- function(tab, q=quantize_raw2) {
 }
 
 # inverse of above function
+#' @rdname compress_spatial_sens
 #' @export
 decompress_spatial_sens <- function(comptab, unq=unquantize_raw2) {
     dt1 <- decompress_dt(comptab$dt1)
@@ -289,6 +545,7 @@ decompress_spatial_sens <- function(comptab, unq=unquantize_raw2) {
 }
 
 
+#' @rdname compress_spatial_sens
 #' @export
 compress_spatial_training <- function(tab) {
     list(chrom.rle=rle(tab$chr),
@@ -297,6 +554,7 @@ compress_spatial_training <- function(tab) {
         dt1=compress_dt(tab[,.(pos, refnt, altnt, muttype, af=quantize_raw1(af), dp, training.pass)])
     )
 }
+#' @rdname compress_spatial_sens
 #' @export
 decompress_spatial_training <- function(comptab) {
     dt1 <- decompress_dt(comptab$dt1)
@@ -313,7 +571,49 @@ decompress_spatial_training <- function(comptab) {
 # n.digits=3 and reproduces the distns almost exactly).
 #
 # N.B. two-dimensional reductions can also be made by passing x with two columns.
+
+#' Store a distribution as a frequency table
+#'
+#' `approxify()` rounds values and counts each rounded value, so the
+#' distribution of a large vector can be stored in little memory: the
+#' allele fractions of ~2 million germline SNPs shrink from ~18 MB to
+#' ~68 kB with 3 digits. `unapproxify()` expands the table back into a
+#' vector of rounded values, for [quantile()], [ecdf()] and the like.
+#' `approxify_to_density()` smooths the table into a density curve.
+#' Summary objects store distributions this way.
+#'
+#' With well-chosen `n.digits`, statistics of the unapproxified vector are
+#' nearly identical to those of the original. `approxify_to_density()`
+#' calls [stats::density()] with the counts as weights on the interval
+#' \[0, 1\], so it suits values such as allele fractions and p-values.
+#'
+#' @param x A numeric vector.
+#' @param n.digits Number of decimal places to round to.
+#' @param a,atab A table made by `approxify()`.
+#' @param from,to Currently ignored: the density is always computed on
+#'   \[0, 1\].
+#' @param map.fn Function applied to the rounded values before smoothing,
+#'   e.g. to transform them.
+#' @param ... Further arguments to [stats::density()], e.g. `bw`.
+#' @return `approxify()`: a [base::table()] of counts named by rounded value
+#'   (`NA`s are dropped). `unapproxify()`: a numeric vector of the rounded
+#'   values, sorted. `approxify_to_density()`: a list with the density's
+#'   `x` and `y`.
+#' @family summary objects
+#' @template ai-note
 #' @export
+#' @examples
+#' set.seed(1)
+#' af <- rbeta(1e4, 10, 10)
+#' a <- approxify(af, n.digits=2)
+#' length(a)
+#' quantile(af, c(0.1, 0.5, 0.9))
+#' quantile(unapproxify(a), c(0.1, 0.5, 0.9))
+#' d <- suppressWarnings(approxify_to_density(a))
+#' plot(d, type="l", xlab="Allele fraction", ylab="Density")
+#'
+#' s <- example_scan2(summary=TRUE)
+#' summary(unapproxify(s@ab.distn$training.sites$af))
 approxify <- function(x, n.digits=3) {
     table(round(x, n.digits))
 }
@@ -321,11 +621,13 @@ approxify <- function(x, n.digits=3) {
 # undo the above approxify() function. allows, e.g., quantile(), density(),
 # ecdf(), etc. that are nearly identical to the full dataset if `n.digits`
 # was chosen well.
+#' @rdname approxify
 #' @export
 unapproxify <- function(a) rep(as.numeric(names(a)), a)
 
 
 # smooth an approxify()ed 'atab'.  map.fn() allows he 
+#' @rdname approxify
 #' @export
 approxify_to_density <- function(atab, from, to, map.fn=identity, ...) {
     # approxify produces a table: names(atab) are the values and ret are the freqs
@@ -346,6 +648,7 @@ approxify_to_density <- function(atab, from, to, map.fn=identity, ...) {
 #
 # This table must not use any *single cell specific* information when choosing
 # the retained rows so that all cells can be compared against each other.
+#' @rdname summarize_gatk
 #' @export
 filter_gatk_potentially_shared <- function(object, quiet=FALSE) {
     if (!quiet) cat("Retaining shared somatic candidates with minimal covariate data..\n")
@@ -362,6 +665,7 @@ filter_gatk_potentially_shared <- function(object, quiet=FALSE) {
 #       - this is performed on sites that only fail lysis.fdr <= cutoff test
 #
 # Retain the order of the original @gatk table.
+#' @rdname summarize_gatk
 #' @export
 filter_gatk_and_nearby_hets <- function(object, flank=2500, quiet=FALSE) {
     if (!quiet) cat("Retaining candidate sites passing static filters and nearby germline hets...\n")
@@ -386,7 +690,56 @@ filter_gatk_and_nearby_hets <- function(object, flank=2500, quiet=FALSE) {
     compress_dt(ret)
 }
 
+#' Summarize one part of a SCAN2 object
+#'
+#' The parts of [make_summary_scan2()]: each function summarizes one part of
+#' a [SCAN2][SCAN2-class] object into the corresponding slot of the
+#' [summary.SCAN2][summary.SCAN2-class] object. They are rarely called
+#' directly.
+#'
+#' | Function | Summary slot | Contents |
+#' |---|---|---|
+#' | `summarize_gatk()` | `gatk.info`, `gatk.calls`, `gatk`, `gatk.shared` | `nrows` of the site table; the called, rescued and rescue candidate sites (uncompressed); and the tables from the two filter functions below |
+#' | `filter_gatk_and_nearby_hets()` | `gatk` | all columns for: somatic candidates consistent with the allele balance, and sites with strong bulk support at bulk allele fraction below 0.25 (possible mosaics), that pass the depth, dbSNP, alt read and (for indels) cross-sample filters; germline training sites within `flank` bp of these; and all resampled training sites. Enough to plot the region around each candidate and to rescue by mutation signature |
+#' | `filter_gatk_potentially_shared()` | `gatk.shared` | a few columns for candidate (or bulk-supported) sites with alt reads in more than one cell (`tcells > 1`). Rows are chosen without single cell information, so the tables of different cells can be compared |
+#' | `summarize_training_data()` | `training.data` | numbers of training SNPs and indels (also per phase and resampled), and the approximate allele balance covariance of neighbouring sites |
+#' | `summarize_ab_fits()` | `ab.fits` | the allele balance model parameters |
+#' | `summarize_ab_distn()` | `ab.distn` | [approxify()]d `af`, `gp.mu` and `gp.sd` at all sites and at training SNPs |
+#' | `summarize_mut_models()` | `mut.models` | [approxify()]d `abc.pv`, `lysis.pv` and `mda.pv` at training SNPs and indels |
+#' | `summarize_static_filters()` | `static.filters` | filter parameters, and counts of candidates passing the static filters per mutation type |
+#' | `summarize_cigar_data()` | `cigar.data` | the CIGAR score cutoffs from `@excess.cigar.scores` |
+#' | `summarize_fdr_prior_data()` | `fdr.prior.data` | the FDR prior data |
+#' | `summarize_mapd()` | `mapd` | MAPD at several bin sizes and the canonical MAPD, from autosome and sex chromosome bins collapsed 50-fold and GC-corrected |
+#' | `summarize_binned_counts()` | `binned.counts` | single cell and bulk counts collapsed 100-fold, GC-corrected and segmented ([segment_cbs()], [mimic_ginkgo()]) |
+#' | `summarize_depth_profile()` | `depth.profile` | compressed depth tables, `clamp.dp` and [mean_coverage()] |
+#' | `summarize_mutsig_rescue()` | `mutsig.rescue` | `@mutsig.rescue` unchanged |
+#' | `summarize_spatial_sensitivity()` | `spatial.sensitivity` | tile width, model coefficients, burdens and sensitivities; assessments of the models on held-out tiles and of each covariate; and the compressed training sites and 1 kb sensitivity profile ([compress_spatial_sens()]) |
+#'
+#' The "canonical" MAPD is the one closest to the MAPDs SCAN2 used to
+#' report, computed with ~50,000 variable-width bins genome-wide (the "50k"
+#' bins of Baslan et al.).
+#'
+#' @param object A [SCAN2][SCAN2-class] object.
+#' @param quiet If `TRUE`, print no progress messages.
+#' @param flank Distance in bp around each kept somatic site within which
+#'   germline training sites are kept.
+#' @return A list for the summary slot, as described above. Parts of the
+#'   analysis that were not run give `NULL` elements, sometimes with a
+#'   `message`. `filter_gatk_and_nearby_hets()` and
+#'   `filter_gatk_potentially_shared()` return tables compressed with
+#'   [compress_dt()].
+#' @family summary objects
+#' @template ai-note
+#' @keywords internal
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' g <- summarize_gatk(x, quiet=TRUE)
+#' g$gatk.info
+#' dim(decompress_dt(g$filtered.gatk))
+#' summarize_static_filters(x, quiet=TRUE)$snv
+#' summarize_ab_fits(x, quiet=TRUE)$params
+#' suppressWarnings(summarize_mapd(x, quiet=TRUE))$canonical.mapd
 summarize_gatk <- function(object, quiet=FALSE) {
     ret <- list(gatk.info=NULL, gatk.calls=NULL, filtered.gatk=NULL, shared.gatk=NULL)
     if (!quiet) cat("Summarizing raw GATK read count table...\n")
@@ -401,6 +754,7 @@ summarize_gatk <- function(object, quiet=FALSE) {
     ret
 }
 
+#' @rdname summarize_gatk
 #' @export
 summarize_training_data <- function(object, quiet=FALSE) {
     if (!quiet) cat("Summarizing germline training sites...\n")
@@ -435,6 +789,7 @@ summarize_training_data <- function(object, quiet=FALSE) {
     ret
 }
 
+#' @rdname summarize_gatk
 #' @export
 summarize_ab_fits <- function(object, quiet=FALSE) {
     if (!quiet) cat("Summarizing AB model parameter fits...\n")
@@ -452,6 +807,7 @@ summarize_ab_fits <- function(object, quiet=FALSE) {
     ret
 }
 
+#' @rdname summarize_gatk
 #' @export
 summarize_ab_distn <- function(object, quiet=FALSE) {
     if (!quiet) cat("Summarizing AB distribution...\n")
@@ -477,6 +833,7 @@ summarize_ab_distn <- function(object, quiet=FALSE) {
     ret
 }
 
+#' @rdname summarize_gatk
 #' @export
 summarize_mut_models <- function(object, quiet=FALSE) {
     if (!quiet) cat("Summarizing mutation models...\n")
@@ -497,6 +854,7 @@ summarize_mut_models <- function(object, quiet=FALSE) {
     ret
 }
 
+#' @rdname summarize_gatk
 #' @export
 summarize_static_filters <- function(object, quiet=FALSE) {
     if (!quiet) cat("Summarizing static filters...\n")
@@ -509,6 +867,7 @@ summarize_static_filters <- function(object, quiet=FALSE) {
     ret
 }
 
+#' @rdname summarize_gatk
 #' @export
 summarize_cigar_data <- function(object, quiet=FALSE) {
     if (!quiet) cat("Summarizing CIGAR data...\n")
@@ -520,6 +879,7 @@ summarize_cigar_data <- function(object, quiet=FALSE) {
     ret
 }
 
+#' @rdname summarize_gatk
 #' @export
 summarize_fdr_prior_data <- function(object, quiet=FALSE) {
     if (!quiet) cat("Summarizing FDR prior data...\n")
@@ -538,6 +898,7 @@ summarize_fdr_prior_data <- function(object, quiet=FALSE) {
 # to the *number* of variable width bins across the genome, no the number
 # of alignable basepairs per bin.  It just happens to turn out that the
 # two were roughly equivalent.
+#' @rdname summarize_gatk
 #' @export
 summarize_mapd <- function(object, quiet=FALSE) {
     if (!quiet) cat("Summarizing MAPDs...\n")
@@ -552,6 +913,7 @@ summarize_mapd <- function(object, quiet=FALSE) {
     ret
 }
 
+#' @rdname summarize_gatk
 #' @export
 summarize_binned_counts <- function(object, quiet=FALSE) {
     if (!quiet) cat("Summarizing binned counts...\n")
@@ -568,6 +930,7 @@ summarize_binned_counts <- function(object, quiet=FALSE) {
     ret
 }
 
+#' @rdname summarize_gatk
 #' @export
 summarize_depth_profile <- function(object, quiet=FALSE) {
     if (!quiet) cat("Summarizing per-basepair depth profile...\n")
@@ -581,6 +944,7 @@ summarize_depth_profile <- function(object, quiet=FALSE) {
     ret
 }
 
+#' @rdname summarize_gatk
 #' @export
 summarize_mutsig_rescue <- function(object, quiet=FALSE) {
     if (!quiet) cat("Summarizing mutation signature-based rescue..\n")
@@ -635,7 +999,62 @@ summarize_mutsig_rescue <- function(object, quiet=FALSE) {
 #      params.to.test. This is because target.fdr does not change the somatic candidate
 #      set like the other parameters, which means that the FDR heuristics need not be
 #      recalculated when changing target.fdr.
+
+#' Summarize calls and burden over a grid of calling parameters
+#'
+#' Records the calls and mutation burden of a [SCAN2][SCAN2-class] object,
+#' and recomputes them for every combination of a grid of static filter
+#' parameters and target FDRs. This shows whether the chosen target FDR is
+#' good and whether the burden estimate is stable, and whether requiring no
+#' alt reads in the bulk limits somatic discovery. It fills the
+#' `call.mutations.and.mutburden` slot of a
+#' [summary.SCAN2][summary.SCAN2-class] object.
+#'
+#' For each combination of `params.to.test`, the static filter parameters
+#' of both SNVs and indels are changed by [update_static_filter_params()],
+#' which reruns the steps that depend on them; then [vary_target_fdr()]
+#' recalls mutations and recomputes the burden at each of `target.fdrs`.
+#' The target FDR is varied separately because it does not change the
+#' candidate set, so the FDR estimates need not be recomputed.
+#'
+#' The default grid is `max.bulk.alt` 0 to 3 times four or five values of
+#' `min.sc.dp`: the larger of the SNV and indel settings, and evenly spaced
+#' values from the smaller one up to the 75th percentile of depth at
+#' training sites. Both SNV and indel cutoffs are included so that both
+#' have a summary. Allowing bulk alt reads also relaxes the bulk genotype
+#' requirement from 0/0 to 0/0 or 0/1.
+#'
+#' With default values this takes about 40 minutes for a ~30X human cell,
+#' and the result needs a few MB for a cell with ~550 calls, growing about
+#' linearly with the number of calls. With `preserve.object=TRUE` a copy of
+#' `object` is made, which takes 2-3 times the memory of the object.
+#' Progress is reported with progressr, if handlers are set.
+#'
+#' @param object A [SCAN2][SCAN2-class] object with called mutations.
+#' @param params.to.test Named list of static filter parameters (names as
+#'   in [parse_static_filter_params()]) and the values to try. All
+#'   combinations are tested.
+#' @param target.fdrs Target FDRs to try for each combination.
+#' @param preserve.object If `TRUE`, work on a copy so that `object` is not
+#'   changed. If `FALSE`, `object`'s calls and parameters are overwritten;
+#'   use only when `object` is also saved on disk.
+#' @param quiet If `TRUE`, print no progress messages.
+#' @return A list. If mutations were called: `suppress.shared.indels` and
+#'   `suppress.all.indels` (see [call_mutations()]), `mutburden` (the
+#'   object's own burden), `selected.target.fdr`, and `metrics` and `calls`,
+#'   [data.table::data.table]s stacking the [vary_target_fdr()] results for
+#'   all combinations, with the tested parameters as the first columns.
+#'   Otherwise these elements are `NULL`.
+#' @family summary objects
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' # A small grid; the tiny example data give NA burdens with warnings
+#' r <- suppressWarnings(summarize_call_mutations_and_mutburden(x,
+#'     params.to.test=list(min.sc.dp=6, max.bulk.alt=0:1),
+#'     target.fdrs=c(0.01, 0.1), quiet=TRUE))
+#' r$metrics[, .(min.sc.dp, max.bulk.alt, target.fdr, muttype, n.pass, burden)]
 summarize_call_mutations_and_mutburden <- function(object,
     params.to.test=list(
         # important: must include both SNV and indel cutoffs here or else there won't be a summary
@@ -705,6 +1124,7 @@ summarize_call_mutations_and_mutburden <- function(object,
     ret
 }
 
+#' @rdname summarize_gatk
 #' @export
 summarize_spatial_sensitivity <- function(object, quiet=FALSE) {
     if (!quiet) cat("Summarizing spatial sensitivity...\n")
