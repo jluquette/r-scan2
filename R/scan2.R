@@ -95,7 +95,7 @@ get_rscan2_version <- function() {
 make_scan <- function(config, config.path, single.cell='NOT_SPECIFIED_BY_USER', region=NULL,
     pipeline.version=NA, pipeline.buildnum=NA, pipeline.githash=NA)
 {
-    if (!missing(config) & !missing(config.path))
+    if (!missing(config) && !missing(config.path))
         stop('only one of `config` or `config.path` can be specified, but was called with both')
 
     # otherwise, config is already what we want
@@ -159,7 +159,7 @@ parse_static_filter_params <- function(config) {
             cg.hs.q=config[[paste0(mt, '_cigar_hs_score_quantile_cutoff')]],
             # Some cross-sample panel parameters that are currently not configurable
             # via the usual process. For now, use update_static_filter_params() to change.
-            panel.use=ifelse(mt == 'snv', FALSE, TRUE),    # apply the panel or not? 
+            panel.use=mt != 'snv',    # apply the panel or not? 
             # IMPORTANT!! allow.missing was historically FALSE.  It is only recommended
             # for very large panels.
             panel.allow.missing=TRUE,                   # if a site is missing, does it PASS?
@@ -270,7 +270,7 @@ check_slots <- function(object, slots, abort=TRUE) {
                 cat("must compute or import FDR priors first (see: compute.fdr.prior.data())\n")
         }
     }
-    if (error.occurred & abort)
+    if (error.occurred && abort)
         stop("One or more required slots are missing. See above for details.")
     return(error.occurred)
 }
@@ -311,7 +311,7 @@ setMethod("concat", signature="SCAN2", function(...) {
     ret@gatk <- rbindlist(lapply(args, function(a) a@gatk))
 
     ensure_same <- function(l, slot.name, var.name, var.name2) {
-        if (missing(var.name) & !missing(var.name2))
+        if (missing(var.name) && !missing(var.name2))
             stop("var.name2 only valid if var.name also specified")
 
         # either all slots are NULL or they have the same value
@@ -663,7 +663,7 @@ setMethod("compute_fdr", "SCAN2", function(object, path, mode=c('legacy', 'new')
 
     check_slots(object, c('gatk', 'ab.estimates', 'mut.models'))
 
-    if (!missing(path) & !is.null(slot(object, 'fdr.prior.data')))
+    if (!missing(path) && !is.null(slot(object, 'fdr.prior.data')))
         stop('fdr.prior.data is already loaded; path to new fdr.prior.data would overwrite')
 
     if (!missing(path))
@@ -937,7 +937,7 @@ setMethod("call_mutations", "SCAN2", function(object, target.fdr=0.01, quiet=FAL
     # to prevent a data.table issue where columns cannot be added to data.tables
     # load()ed from file without a full copy.
     object@gatk[, c('rescue.candidate', 'rweight', 'rescue.fdr', 'rescue') :=
-        list(as.logical(FALSE), as.numeric(NA), as.numeric(NA), as.logical(FALSE))]
+        list(FALSE, NA_real_, NA_real_, FALSE)]
 
 
     # NAs are especially present in legacy output where not all sites

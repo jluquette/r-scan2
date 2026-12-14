@@ -157,8 +157,8 @@ abmodel_approx_ctx <- function(x, y, d, hsnp.chunksize=100) {
 # USE THIS WITH CAUTION!
 #' @export
 abmodel_approx_logp <- function(a, b, c, d, ctx,
-    max.it=as.integer(50), verbose=FALSE) {
-    result <- .Call("laplace_approx_chunk_cpu",
+    max.it=50L, verbose=FALSE) {
+    result <- .Call(C_laplace_approx_chunk_cpu,
         ctx$hsnp.chunksize, c(a, b, c, d),
         ctx$x, ctx$y, ctx$d, as.integer(length(ctx$x)),
         ctx$U, ctx$V, ctx$B, ctx$sqrtW,
@@ -252,7 +252,7 @@ alg3_2_2 <- function(a, b, c, d, ctx, Xnew) {
     v <- forwardsolve(L, outer(sqrtW, rep(1, ncol(covK))) * covK)
 
     cov.new <- outer(Xnew, Xnew, K_func, a=a, b=b, c=c, d=d) - t(v) %*% v
-    if (any(is.na(mean.new)) | any(is.na(cov.new)))
+    if (anyNA(mean.new) || anyNA(cov.new))
         stop("NA values predicted")
 
     list(mean=mean.new, cov=cov.new)
@@ -295,7 +295,7 @@ infer_gp_block <- function(ssnvs, fit, hsnps, ctx, flank=1e5, max.hsnps=150, ver
         print(window)
         cat(sprintf("infer.gp.block: window=%d-%d, %d nearby hets\n",
             min(d$pos), max(d$pos), nrow(d)))
-        cat(sprintf("positions:"))
+        cat("positions:")
         print(ssnvs$pos)
     }
 
@@ -386,7 +386,7 @@ infer_gp1 <- function(ssnvs, fit, hsnps, flank=1e5, max.hsnps=150,
     if (verbose) {
         cat(sprintf("infer.gp: %d/%d loci scheduled for AB estimation are training hSNPs\n",
             sum(ssnv.is.hsnp), nrow(ssnvs)))
-        cat(sprintf("infer.gp: using leave-1-out strategy for AB estimation at hSNPs\n"))
+        cat("infer.gp: using leave-1-out strategy for AB estimation at hSNPs\n")
     }
 
     if (verbose) cat("infer.gp: building ssnvs <-> hsnps map\n")

@@ -349,7 +349,7 @@ approxify_to_density <- function(atab, from, to, map.fn=identity, ...) {
 #' @export
 filter_gatk_potentially_shared <- function(object, quiet=FALSE) {
     if (!quiet) cat("Retaining shared somatic candidates with minimal covariate data..\n")
-    ret <- object@gatk[(somatic.candidate==T | bulk.binom.prob <= 1e-6 & bulk.af < 0.25) & (muttype=='snv'|csf.test) & tcells > 1,
+    ret <- object@gatk[(somatic.candidate==TRUE | bulk.binom.prob <= 1e-6 & bulk.af < 0.25) & (muttype=='snv'|csf.test) & tcells > 1,
         .(chr, pos, refnt, altnt, muttype, mutsig, tcells, unique.bulks, unique.donors, af, scalt, dp, abc.pv, balt, bulk.dp, resampled.training.site, pass, rescue, training.pass)]
     compress_dt(ret)
 }
@@ -467,7 +467,7 @@ summarize_ab_distn <- function(object, quiet=FALSE) {
         ret$all.sites$af <- approxify(object@gatk$af)
         ret$all.sites$gp.mu <- approxify(object@gatk$gp.mu)
         ret$all.sites$gp.sd <- approxify(object@gatk$gp.sd)
-        if ('training.site' %in% colnames(object@gatk) & nrow(object@gatk[training.site==TRUE]) > 0) {
+        if ('training.site' %in% colnames(object@gatk) && nrow(object@gatk[training.site==TRUE]) > 0) {
             tdata <- object@gatk[training.site==TRUE & muttype == 'snv', .(af, gp.mu, gp.sd)]
             ret$training.sites$af <- approxify(tdata$af)
             ret$training.sites$gp.mu <- approxify(tdata$gp.mu)
@@ -641,7 +641,7 @@ summarize_call_mutations_and_mutburden <- function(object,
         # important: must include both SNV and indel cutoffs here or else there won't be a summary
         # applicable to indel performance.
         min.sc.dp=sort(c(max(object@static.filter.params$snv$min.sc.dp, object@static.filter.params$indel$min.sc.dp),
-                       unique(as.integer(seq(min(object@static.filter.params$snv$min.sc.dp, object@static.filter.params$indel$min.sc.dp), quantile(object@gatk[training.site==T]$dp, probs=0.75), length.out=4))))),
+                       unique(as.integer(seq(min(object@static.filter.params$snv$min.sc.dp, object@static.filter.params$indel$min.sc.dp), quantile(object@gatk[training.site==TRUE]$dp, probs=0.75), length.out=4))))),
         max.bulk.alt=c(0:3)),                     # 0 is default
         # max.bulk{af,binom.prob} don't make sense for a typical user;
         # they're both only interesting when trying to call clonal mutations,
@@ -678,12 +678,12 @@ summarize_call_mutations_and_mutburden <- function(object,
 
             global.p(amount=0, class='sticky',
                 message=paste0('starting update.static.filter.params, param.string=', param.string))
-            object <- update_static_filter_params(object,
+            object.copy <- update_static_filter_params(object.copy,
                 new.params=list(snv=this.params, indel=this.params), quiet=2)
 
             global.p(amount=0, class='sticky',
                 message=paste0('starting vary.target.fdr(', length(target.fdrs), '). param.string=', param.string))
-            ret <- vary_target_fdr(object, target.fdrs=target.fdrs, make.copy=FALSE, progress=FALSE)
+            ret <- vary_target_fdr(object.copy, target.fdrs=target.fdrs, make.copy=FALSE, progress=FALSE)
 
             global.p(amount=0, class='sticky', message=paste0('finished. param.string=', param.string))
             gg <- gc()

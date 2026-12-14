@@ -398,4 +398,4 @@ importFrom(utils,
   read.table,
   str
 )
-useDynLib(scan2, .registration = TRUE)
+useDynLib(scan2, .registration = TRUE, .fixes = "C_")

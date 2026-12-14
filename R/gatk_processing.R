@@ -126,7 +126,6 @@ read_table_1sample <- function(path, sample.id, meta.cols, region=NULL, quiet=FA
 #' @export
 annotate_gatk_counts <- function(gatk.meta, gatk, bulk.sample, sc.samples, legacy=FALSE, quiet=FALSE) {
     col.strings <- colnames(gatk)
-    tot.cols <- length(col.strings)
     bulk.idx <- Inf
     if (!missing(bulk.sample))
         bulk.idx <- which(col.strings == bulk.sample)
@@ -404,10 +403,10 @@ gatk_resample_training_sites <- function(gatk, M=20, seed=0) {
 write_integrated_table <- function(inttab, out.tab,
     out.tab.gz=paste0('out.tab', '.gz'), overwrite=FALSE)
 {
-    if (file.exists(out.tab) & !overwrite)
+    if (file.exists(out.tab) && !overwrite)
         stop(paste('output file', out.tab, 'already exists, please delete it first'))
 
-    if (file.exists(out.tab.gz) & !overwrite)
+    if (file.exists(out.tab.gz) && !overwrite)
         stop(paste('output file', out.tab.gz, 'already exists, please delete it first'))
 
     colnames(inttab)[1] <- paste0('#', colnames(inttab)[1]) # hack to comment out the header

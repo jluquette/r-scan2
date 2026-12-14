@@ -20,7 +20,7 @@ bedtools_permute <- function(n.sample, genome.file, callable, seed) {
 
     # Don't allow bt.shuffle to make its own file for tmpmuts. it does not make a threadsafe file name.
     tmpmuts.file <- tempfile(pattern='tmpmuts')
-    utils::write.table(tmpmuts, file=tmpmuts.file, row.names=F, col.names=F, quote=F, sep='\t')
+    utils::write.table(tmpmuts, file=tmpmuts.file, row.names=FALSE, col.names=FALSE, quote=FALSE, sep='\t')
     perms <- bedtoolsr::bt.shuffle(i=tmpmuts.file, g=genome.file, incl=callable, seed=seed, noOverlapping=TRUE)[,1:2]
     unlink(tmpmuts.file)
 
@@ -34,7 +34,7 @@ bedtools_permute <- function(n.sample, genome.file, callable, seed) {
     if (nrow(perms) < real.n.sample)
         stop(paste('failed to generate enough sites. requested', n.sample, 'got', nrow(perms)))
 
-    if (any(duplicated(paste(perms$chr, perms$pos))))
+    if (anyDuplicated(paste(perms$chr, perms$pos)) > 0)
         stop('duplicate permutations found despite noOverlapping=TRUE')
 
     perms
@@ -72,7 +72,7 @@ select_perms <- function(spectrum.to.match, perms, quiet=FALSE)
         print(sort(limits))
     }
 
-    k <- min(limits, na.rm=T)  # NaNs can occur when there are 0 mutations of an entire class (e.g., T>A)
+    k <- min(limits, na.rm=TRUE)  # NaNs can occur when there are 0 mutations of an entire class (e.g., T>A)
     if (k == 0) {
         return(list(k=0, perms=NULL))
     }
@@ -80,7 +80,7 @@ select_perms <- function(spectrum.to.match, perms, quiet=FALSE)
     #if (k < 1)
         #stop("n.sample too low: unable to complete any permutations")
     
-    if (any(is.na(perms$mutsig))) {
+    if (anyNA(perms$mutsig)) {
         print(perms[is.na(perms$mutsig),])
         stop('got NA mutsigs in perms BEFORE sample')
     }
@@ -88,7 +88,7 @@ select_perms <- function(spectrum.to.match, perms, quiet=FALSE)
     # just randomly reorder (this isn't necessary, bt.shuffle is already unordered
     perms <- perms[sample(nrow(perms), size=nrow(perms), replace=FALSE),]
 
-    if (any(is.na(perms$pos))) {
+    if (anyNA(perms$pos)) {
         print(table(is.na(perms$pos)))
         stop('got NA positions in perms AFTER sample')
     }
@@ -100,7 +100,7 @@ select_perms <- function(spectrum.to.match, perms, quiet=FALSE)
         ret <- head(perms[perms$mutsig == mt,], k*n.real)
         # rownames take up an unbelievably large amount of memory and aren't useful
         rownames(ret) <- NULL
-        if (any(is.na(ret$pos))) {
+        if (anyNA(ret$pos)) {
             cat('k=', k, '\n')
             cat('n.real=', n.real, '\n')
             cat('mt=', mt, '\n')
@@ -234,7 +234,7 @@ make_indel_perms_helper <- function(spectrum,
     ins.refnts <- Biostrings::getSeq(genome.object,
         names=ins.chrs, start=ins.locs, end=ins.locs, as.character=TRUE)
     ins.altnts <- sapply(ins.lens, function(l)
-        paste0(sample(bases, l, replace=T), collapse=''))
+        paste(sample(bases, l, replace=TRUE), collapse=''))
     ind <- data.frame(chr=ins.chrs, pos=ins.locs, refnt=ins.refnts,
         altnt=paste0(ins.refnts, ins.altnts),
         stringsAsFactors=FALSE)
@@ -255,8 +255,8 @@ make_indel_perms_helper <- function(spectrum,
     if (!quiet) cat('generating random insertions in repetitive sites..\n')
     rins.chrs <- perms$chr[ndels+nins + (1:nrins)]
     rins.locs <- perms$pos[ndels+nins + (1:nrins)]
-    unit <- sample(5, size=length(rins.locs), replace=T)  # uniform on 1..5
-    nunits <- sample(4, size=length(rins.locs), replace=T) # uniform on 1..4
+    unit <- sample(5, size=length(rins.locs), replace=TRUE)  # uniform on 1..5
+    nunits <- sample(4, size=length(rins.locs), replace=TRUE) # uniform on 1..4
     # get sequence for:
     #   [ pos | <-- unit --> ]
     #           ^^^^^^^^^^^^----- replicate this stretch nunits times
@@ -267,7 +267,7 @@ make_indel_perms_helper <- function(spectrum,
     repli <- substr(nts,2,nchar(nts))
     refnts <- substr(nts, 1, 1)
     extension <- sapply(seq_along(rins.locs), function(i)
-        paste0(rep(repli[i], nunits[i]), collapse=''))
+        paste(rep(repli[i], nunits[i]), collapse=''))
     rind <- data.frame(chr=rins.chrs, pos=rins.locs, refnt=refnts,
         altnt=paste0(refnts, extension),
         stringsAsFactors=FALSE)

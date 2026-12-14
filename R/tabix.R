@@ -17,7 +17,7 @@ read_tabix_header <- function(tf) {
 # columns.
 #' @export
 tabix_read_only_cols <- function(path, header, colClasses, region=NULL) {
-    if (!is.null(region) & length(region) > 1)
+    if (!is.null(region) && length(region) > 1)
         stop('region must contain only a single interval')
 
     # As far as I know, there is no way or the tabix command to return
@@ -41,7 +41,7 @@ tabix_read_only_cols <- function(path, header, colClasses, region=NULL) {
     #  2. list of column types with names in the form of, e.g., character=c('column 1', 'column 7', ...)
     #     IMPORTANTLY: it doesn't matter what is specified in the list form; we DO NOT ALLOW
     #     NULL SKIPPING in the list form. So all columns will be read.
-    if (!is.null(colClasses) & !is.list(colClasses)) {
+    if (!is.null(colClasses) && !is.list(colClasses)) {
         if (is.character(colClasses)) {
             new.col.classes <- rep('NULL', length(header))
             new.col.classes[seq_along(colClasses)] <- colClasses
@@ -130,7 +130,7 @@ chunked_fread <- function(header, data, nlines.per.chunk=1e6, ...) {
     # a single column and no data (data=''), then instead of resolving to an empty,
     # one column data.table, it produces a 1 row data.table with NA as the column.
     # Handle this case by removing the row.
-    if (length(data) == 1 & length(strsplit(header, '\t')[[1]]) == 1) {
+    if (length(data) == 1 && length(strsplit(header, '\t')[[1]]) == 1) {
         if (data == '') {
             ret <- ret[-1]
         }
@@ -146,8 +146,6 @@ chunked_fread <- function(header, data, nlines.per.chunk=1e6, ...) {
 #' @export
 read_tabix_data <- function(path, header, region=NULL, colClasses=NULL, quiet=TRUE, ...)
 {
-    file_ext <- function(x) tail(strsplit(x, split='.', fixed=TRUE)[[1]], 1)
-
     if (missing(header)) {
         # support binary VCFs (.bcf), which use a .csi index rather than .tbi.
         # UPDATE: although the tabix command line utility works with .bcf/.csi files,

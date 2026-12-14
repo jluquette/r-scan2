@@ -51,7 +51,7 @@ get_3mer <- function(df, chr, pos, refnt, altnt,
         refnt <- df$refnt
         altnt <- df$altnt
     } else {
-        if (missing(chr) | missing(pos) | missing(refnt) | missing(altnt))
+        if (missing(chr) || missing(pos) || missing(refnt) || missing(altnt))
             stop('must supply either "df" or all of chr, pos, refnt, alt')
     }
     

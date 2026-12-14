@@ -633,7 +633,7 @@ make_permuted_mutations <- function(sc.sample, muts, callable.bed, genome.string
 #     normally not be specified by the user--these are calculated from the high confidence
 #     mutation calls in the objects and add.muts.
 #' @export
-mutsig_rescue <- function(object.paths, add.muts, rescue.target.fdr=0.01,
+mutsig_rescue <- function(object.paths, add.muts=NULL, rescue.target.fdr=0.01,
     artifact.sigs=list(snv=utils::data(snv.artifact.signature.v3),
                        indel=utils::data(indel.artifact.signature.v1)),
     true.sig=NULL, quiet=FALSE, report.mem=TRUE)
@@ -649,9 +649,9 @@ mutsig_rescue <- function(object.paths, add.muts, rescue.target.fdr=0.01,
 
     # Sanity check the add.muts table before doing any work
     use.add.muts <- FALSE
-    if (!missing(add.muts) & !is.null(add.muts)) {
-        if (!('data.table' %in% class(add.muts)) |
-            !('muttype' %in% colnames(add.muts)) |
+    if (!is.null(add.muts)) {
+        if (!is.data.table(add.muts) ||
+            !('muttype' %in% colnames(add.muts)) ||
             !('mutsig' %in% colnames(add.muts)))
             stop('add.muts must be a data.table with "muttype" and "mutsig" columns')
         use.add.muts <- TRUE

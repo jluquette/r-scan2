@@ -194,7 +194,7 @@ segment_cbs <- function(binned.counts, genome.string, method=c('baslan', 'baslan
     co <- DNAcopy::CNA(log2(binned.counts$ratio.gcnorm),
         chr.factor, binned.counts$start, data.type='logratio', sampleid='dummy')
     sco <- DNAcopy::smooth.CNA(co) 
-    segs <- DNAcopy::segment(sco, alpha=alpha, nperm=nperm, undo.splits="sdundo",
+    segs <- DNAcopy::segment(sco, alpha=alpha, nperm=nperm, undo.splits=undo.splits,
         undo.SD=undo.SD, min.width=min.width, verbose=0)[[2]]
 
     # `segs` reduces binned.counts to one row per segment. Remap the

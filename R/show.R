@@ -56,7 +56,7 @@ setMethod("show_abmodel_training_sites", "SCAN2", function(object) {
         # germline indels are not used for AB model training
         per.hap <- object@gatk[training.site==TRUE & muttype == 'snv', .N, by=phased.gt]
         cat('', sum(per.hap$N),
-            paste('phasing:', paste(per.hap[, paste0(phased.gt, '=', N)], collapse=', ')), '\n')
+            paste('phasing:', toString(per.hap[, paste0(phased.gt, '=', N)])), '\n')
 
         neighbor.approx <- approx_abmodel_covariance(object, bin.breaks=10^(0:5))
         # Get average AB model covariance over chroms; do not consider sex chroms
@@ -107,7 +107,7 @@ setMethod("show_abmodel_ab_distn", "SCAN2", function(object) {
             round(s['1st Qu.'], 3),
             round(s['Median'], 3),
             round(s['3rd Qu.'], 3), '\n')
-        if ('training.site' %in% colnames(object@gatk) & nrow(object@gatk[training.site==TRUE]) > 0) {
+        if ('training.site' %in% colnames(object@gatk) && nrow(object@gatk[training.site==TRUE]) > 0) {
             xs <- object@gatk[!(chr %in% sex.chroms) & training.site==TRUE & muttype == 'snv',
                 .(mean=round(mean(gp.mu),3), cor=round(cor(af, match_ab(af, ab), use='complete.obs'), 3))]
             cat('#       mean at training hSNPs:', xs$mean, '\n')
@@ -233,9 +233,9 @@ setMethod("show_call_mutations", "SCAN2", function(object) {
                 as.integer(object@call.mutations[[paste0(mt, '.resampled.training.pass')]])))
         }
         if (object@call.mutations$suppress.all.indels) {
-            cat(sprintf("#       ALL indel calls have been suppressed (insufficient number of single cells in cross-sample filter\n"))
+            cat("#       ALL indel calls have been suppressed (insufficient number of single cells in cross-sample filter\n")
         } else if (object@call.mutations$suppress.shared.indels) {
-            cat(sprintf("#       indel calls shared between cells have been suppressed (insufficient number of unique individuals in cross-sample filter\n"))
+            cat("#       indel calls shared between cells have been suppressed (insufficient number of unique individuals in cross-sample filter\n")
         }
     }
 })
@@ -310,8 +310,8 @@ setMethod("show_spatial_sensitivity", "SCAN2", function(object) {
             ss$tilewidth, ss$tilewidth * (1 + 2*ss$neighborhood.tiles),
             ss$neighborhood.tiles))
         ss <- object@spatial.sensitivity$somatic.sensitivity
-        cat(sprintf("#                  either allele              maj allele               min allele\n"))
-        cat(sprintf("#              germ.   predicted (SD)   germ.   predicted (SD)   germ.   predicted (SD)\n"))
+        cat("#                  either allele              maj allele               min allele\n")
+        cat("#              germ.   predicted (SD)   germ.   predicted (SD)   germ.   predicted (SD)\n")
         for (mt in c('snv', 'indel')) {
             cat(sprintf("#       %6s: %2.1f%%   %2.1f%% +/- %2.1f   %2.1f%%   %2.1f%% +/- %2.1f   %2.1f%%   %2.1f%% +/- %2.1f\n",
                 mt,

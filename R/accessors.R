@@ -1,3 +1,12 @@
+# Stops unless x is a non-empty list whose elements are all SCAN2 objects or
+# all summary.SCAN2 objects (subclasses included). Used by the list methods.
+check_scan2_list <- function(x) {
+    all_are <- function(cls) all(vapply(x, methods::is, logical(1), class2=cls))
+    if (length(x) == 0 || !(all_are('SCAN2') || all_are('summary.SCAN2')))
+        stop('x must be a non-empty list of SCAN2 or summary.SCAN2 objects', call.=FALSE)
+    invisible(x)
+}
+
 #' @export
 setGeneric("name", function(x) standardGeneric("name"))
 setMethod("name", "SCAN2", function(x) {
@@ -9,10 +18,7 @@ setMethod("name", "summary.SCAN2", function(x) {
 })
 
 setMethod("name", "list", function(x) {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
-    }
+    check_scan2_list(x)
     sapply(x, name)
 })
 
@@ -29,10 +35,7 @@ setMethod("amp", "summary.SCAN2", function(x) {
 })
 
 setMethod("amp", "list", function(x) {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
-    }
+    check_scan2_list(x)
     sapply(x, amp)
 })
 
@@ -49,10 +52,7 @@ setMethod("bulk", "summary.SCAN2", function(x) {
 })
 
 setMethod("bulk", "list", function(x) {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
-    }
+    check_scan2_list(x)
     sapply(x, bulk)
 })
 
@@ -69,10 +69,7 @@ setMethod("sex", "summary.SCAN2", function(x) {
 })
 
 setMethod("sex", "list", function(x) {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
-    }
+    check_scan2_list(x)
     sapply(x, sex)
 })
 
@@ -89,10 +86,7 @@ setMethod("config", "summary.SCAN2", function(x) {
 })
 
 setMethod("config", "list", function(x) {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
-    }
+    check_scan2_list(x)
     setNames(lapply(x, config), name(x))
 })
 
@@ -109,10 +103,7 @@ setMethod("version", "summary.SCAN2", function(x) {
 })
 
 setMethod("version", "list", function(x) {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
-    }
+    check_scan2_list(x)
     setNames(lapply(x, version), name(x))
 })
 
@@ -128,10 +119,7 @@ setMethod("target_fdr", "summary.SCAN2", function(x) {
 })
 
 setMethod("target_fdr", "list", function(x) {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
-    }
+    check_scan2_list(x)
     setNames(sapply(x, target_fdr), name(x))
 })
 
@@ -164,10 +152,7 @@ setMethod("analyzable_basepairs", "summary.SCAN2", function(x, include.sex.chrom
 })
 
 setMethod("analyzable_basepairs", "list", function(x, include.sex.chroms=FALSE) {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
-    }
+    check_scan2_list(x)
     do.call(rbind, lapply(setNames(x, name(x)), analyzable_basepairs, include.sex.chroms=include.sex.chroms))
 })
 
@@ -218,10 +203,7 @@ setMethod("abmodel_cov", "summary.SCAN2", function(x, type=c('fit', 'neighbor', 
 })
 
 setMethod("abmodel_cov", "list", function(x, type=c('fit', 'neighbor', 'neighbor.corrected')) {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
-    }
+    check_scan2_list(x)
     
     ret <- lapply(x, abmodel_cov)
     ret <- cbind(ret[[1]][,'dist'], do.call(cbind, lapply(ret, function(abcov) abcov[,2,drop=FALSE])))
@@ -234,15 +216,15 @@ setMethod("abmodel_cov", "list", function(x, type=c('fit', 'neighbor', 'neighbor
 helper_abmodel_cov <- function(ab.params, approx, single.cell, at=10^seq(1,5,length.out=20), type=c('fit', 'neighbor', 'neighbor.corrected', 'all'), sex.chroms=c()) {
     type <- match.arg(type)
     ret <- data.frame(dist=at)
-    if (type == 'neighbor' | type == 'all') {
+    if (type == 'neighbor' || type == 'all') {
         n <- as.data.frame(approx[!(chr %in% sex.chroms), mean(observed.cor, na.rm=TRUE), by=bin.max])
         ret <- cbind(ret, neighbor=n[,2])
     }
-    if (type == 'neighbor.corrected' | type == 'all') {
+    if (type == 'neighbor.corrected' || type == 'all') {
         nc <- as.data.frame(approx[!(chr %in% sex.chroms), mean(corrected.cor, na.rm=TRUE), by=bin.max])
         ret <- cbind(ret, neighbor.corrected=nc[,2])
     }
-    if (type == 'fit' | type == 'all') {
+    if (type == 'fit' || type == 'all') {
         f <- data.frame(d=at, cov=K_func(x=at, y=0, a=ab.params$a, b=ab.params$b, c=ab.params$c, d=ab.params$d)/(exp(ab.params$a)+exp(ab.params$c)))
         ret <- cbind(ret, fit=f[,2])
     }
@@ -270,10 +252,7 @@ setMethod("ab_fits", "summary.SCAN2", function(x, type=c('chromosome', 'mean'), 
 
 # NOTE: for the list method, keep.cols=TRUE by default
 setMethod("ab_fits", "list", function(x, type=c('chromosome', 'mean'), keep.cols=TRUE) {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
-    }
+    check_scan2_list(x)
     
     ret <- rbindlist(lapply(x, ab_fits, type=type, keep.cols=keep.cols))
     ret
@@ -371,7 +350,7 @@ setMethod("passing", "SCAN2", function(x, muttype=c('both', 'snv', 'indel'), pas
     
     zero.rows <- nrow(ret) == 0
 
-    if (!zero.rows & combine.mnv & 'snv' %in% mt)
+    if (!zero.rows && combine.mnv && 'snv' %in% mt)
         ret <- helper_combine_mnv(ret)
 
     # Add the sample column
@@ -404,7 +383,7 @@ setMethod("passing", "summary.SCAN2", function(x, muttype=c('both', 'snv', 'inde
 
     # see data(SCAN2) above for why this is done
     zero.rows <- nrow(ret) == 0
-    if (!zero.rows & combine.mnv & 'snv' %in% mt)
+    if (!zero.rows && combine.mnv && 'snv' %in% mt)
         ret <- helper_combine_mnv(ret)
 
     ret <- data.table(sample=name(x), ret)
@@ -432,10 +411,7 @@ helper_combine_mnv <- function(tab) {
 
 
 setMethod("passing", "list", function(x, muttype=c('both', 'snv', 'indel'), passtype=c('vafbased', 'rescued', 'any'), combine.mnv=FALSE) {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 xs only')
-    }
+    check_scan2_list(x)
     
     rbindlist(lapply(x, function(x) {
         tab <- passing(x, muttype=muttype, passtype=passtype, combine.mnv=combine.mnv)
@@ -478,10 +454,7 @@ setMethod("rescue_candidates", "summary.SCAN2", function(x, muttype=c('both', 's
     helper_rescue_candidates(data.table(sample=name(x), x@gatk.calls), muttype=muttype)
 )
 setMethod("rescue_candidates", "list", function(x, muttype=c('both', 'snv', 'indel')) {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 xs only')
-    }
+    check_scan2_list(x)
     rbindlist(lapply(x, function(object) {
         tab <- rescue_candidates(object, muttype=muttype)
         # the data table contains a column named after the single cell ID.  cannot
@@ -539,10 +512,7 @@ setGeneric("shared", function(x, muttype=c('both', 'snv', 'indel'), method=c('ca
 setMethod("shared", 'list', function(x, muttype=c('both', 'snv', 'indel'), method=c('calls', 'classifier')) {
     muttype <- match.arg(muttype)
     method <- match.arg(method)
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 xs only')
-    }
+    check_scan2_list(x)
 
     if (method == 'calls') {
         calls <- passing(x, muttype=muttype)
@@ -613,10 +583,7 @@ setMethod("mutsig", "summary.SCAN2", function(x, sigtype=c('sbs96', 'id83'), eps
 })
 
 setMethod("mutsig", "list", function(x, sigtype=c('sbs96', 'id83'), eps=0, fraction=FALSE) {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
-    }
+    check_scan2_list(x)
     
     do.call(cbind, lapply(x, mutsig, sigtype=sigtype, eps=eps, fraction=fraction))
 })
@@ -668,10 +635,7 @@ helper_ab_distn <- function(ab, single.cell, type=c('af', 'ab')) {
 
 setMethod("ab_distn", "list", function(x, type=c('af', 'ab')) {
     type <- match.arg(type)
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
-    }
+    check_scan2_list(x)
     
     ret <- lapply(x, ab_distn, type=type)
     ret <- cbind(ret[[1]][,type], do.call(cbind, lapply(ret, function(ab) ab[,2,drop=FALSE])))
@@ -699,10 +663,7 @@ helper_dp_distn <- function(dp, single.cell) {
 }
 
 setMethod("dp_distn", "list", function(x) {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
-    }
+    check_scan2_list(x)
     
     ret <- lapply(x, dp_distn)
     ret <- cbind(ret[[1]][,'dp'], do.call(cbind, lapply(ret, function(ab) ab[,2,drop=FALSE])))
@@ -733,10 +694,7 @@ setMethod("mapd", "summary.SCAN2", function(x, type=c('curve', 'canonical')) {
 
 setMethod("mapd", "list", function(x, type=c('curve', 'canonical')) {
     type <- match.arg(type)
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
-    }
+    check_scan2_list(x)
     
     mapds <- lapply(x, mapd, type=type)
     if (type == 'curve') {
@@ -783,10 +741,7 @@ helper_gc_bias <- function(bc, single.cell) {
 }
 
 setMethod("gc_bias", "list", function(x) {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
-    }
+    check_scan2_list(x)
     
     ret <- lapply(x, gc_bias)
     ret <- cbind(ret[[1]][,'gc'], do.call(cbind, lapply(ret, function(gc) gc[,2,drop=FALSE])))
@@ -828,10 +783,7 @@ helper_binned_counts <- function(tab, single.cell, type=c('cnv', 'ratio.gcnorm',
 
 setMethod("binned_counts", "list", function(x, type=c('cnv', 'ratio.gcnorm', 'ratio', 'count'), along=c('pos', 'gc')) {
     along <- match.arg(along)
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
-    }
+    check_scan2_list(x)
     
     ret <- lapply(x, binned_counts, type=type, along=along)
     rns <- rownames(ret[[1]])
@@ -877,10 +829,7 @@ setMethod("mutburden", "summary.SCAN2", function(x, muttype=c('both', 'snv', 'in
 })
 
 setMethod("mutburden", "list", function(x, muttype=c('both', 'snv', 'indel')) {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
-    }
+    check_scan2_list(x)
     
     ret <- do.call(rbind, lapply(x, mutburden, muttype=muttype))
     rownames(ret) <- name(x)
@@ -896,7 +845,7 @@ helper_mutburden <- function(tab.one.row, suppress, muttype) {
             tab.one.row$reason))
         ret <- NA
     }
-    if (muttype == 'indel' & (suppress$suppress.all.indels | suppress$suppress.shared.indels)) {
+    if (muttype == 'indel' && (suppress$suppress.all.indels || suppress$suppress.shared.indels)) {
         warning("indel mutation burden estimates ARE NOT VALID (cross-sample panel insufficiency)!")
         ret <- NA
     }
@@ -928,10 +877,7 @@ setMethod("mnv", "summary.SCAN2", function(x, max.read.diff=2) {
 })
 
 setMethod("mnv", "list", function(x, max.read.diff=2) {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
-    }
+    check_scan2_list(x)
     
     # must be applied to each sample separately unless we can guarantee
     # that passing(.) will ALWAYS be sample-sorted. easier to just apply
@@ -970,7 +916,7 @@ helper_mnv <- function(tab, max.read.diff=2, return.rowids=FALSE, nearest.by.sam
     #  2. only consider sites with nearest=1 (note: nearest is bidirectional)
     #  3. detect boundaries between MNVs by finding where the distance between pos(mut_i)
     #     and the next row pos(mut_i+1) > 1 (note: this is unidirectional)
-    ret <- copy(tab)[, rowid := 1:.N]
+    ret <- copy(tab)[, rowid := seq_len(.N)]
 
     compute_nearest(ret, by.sample=nearest.by.sample)     # assigns 'nearest' by reference
     ret[nearest == 1, mnv.id := cumsum(c(diff(pos), Inf) == 1)]
@@ -988,8 +934,8 @@ helper_mnv <- function(tab, max.read.diff=2, return.rowids=FALSE, nearest.by.sam
     
         # current imperfect strategy: just use the statistics of the first SNV
         ret <- ret[, c(.SD[1,],
-            new.refnt=paste0(refnt, collapse=''),
-            new.altnt=paste0(altnt, collapse=''),
+            new.refnt=paste(refnt, collapse=''),
+            new.altnt=paste(altnt, collapse=''),
             altd=diff(range(scalt)), refd=diff(range(scref))),
             by=mnv.id]
     
@@ -1024,10 +970,7 @@ setMethod("callstats", "summary.SCAN2", function(x, pdata=passing(x)) {
 })
 
 setMethod("callstats", "list", function(x, pdata=passing(x)) {
-    classes <- sapply(x, class)
-    if (!all(classes == 'SCAN2') & !all(classes == 'summary.SCAN2')) {
-        stop('x must be a list of SCAN2 or summary.SCAN2 objects only')
-    }
+    check_scan2_list(x)
 
     rbindlist(lapply(x, function(s) helper_callstats(x=s, pdata=pdata)))
 })

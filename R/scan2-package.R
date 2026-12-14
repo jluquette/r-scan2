@@ -24,7 +24,7 @@
 # class. Methods that scan2 adds to generics it does not own (show, summary)
 # are exported here.
 
-#' @useDynLib scan2, .registration = TRUE
+#' @useDynLib scan2, .registration = TRUE, .fixes = "C_"
 #' @exportMethod show summary
 #' @importFrom methods show
 #' @importFrom R.utils gunzip

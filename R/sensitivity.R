@@ -259,7 +259,7 @@ assess_predicted_somatic_sensitivity <- function(object, muttype=c('snv', 'indel
 assess_covariate <- function(object, cov, cov.bin.digits=2) {
     xform <- identity
     cov.name <- cov
-    if (cov == 'abs(gp.mu)' | cov == 'gp.sd') {
+    if (cov == 'abs(gp.mu)' || cov == 'gp.sd') {
         # abs(gp.mu) must be mapped to gp.mu because the column in the table is named gp.mu
         # the "abs(gp.mu)" name is kept as the name of the covariate (in cov.name) because
         # that's the coef name in the model.
@@ -277,7 +277,7 @@ assess_covariate <- function(object, cov, cov.bin.digits=2) {
         xform <- function(x) round(log10(1+x), cov.bin.digits)
     # E.g., when "X" is the name of chromosome X, the model will have a covariate
     # named is.XTRUE.  Code here avoids assuming the name of the sex chromosomes.
-    } else if (substr(cov, 1, 3) == 'is.' & substr(cov, nchar(cov)-3, nchar(cov)) == 'TRUE') {
+    } else if (substr(cov, 1, 3) == 'is.' && substr(cov, nchar(cov)-3, nchar(cov)) == 'TRUE') {
         cov <- 'chr'
         xform <- function(x) x == sub('^is.', '', sub('TRUE$', '', cov.name))
     }
@@ -331,7 +331,7 @@ stratify_tiles_by_somatic_sensitivity <- function(object, data=object@spatial.se
 somatic_sensitivity <- function(object, data=object@spatial.sensitivity$data,
     muttype=c('snv', 'indel'), alleletype=c('both', 'maj', 'min'), keep.germline.zeros=FALSE)
 {
-    if (!missing(object) & !missing(data))
+    if (!missing(object) && !missing(data))
         stop('exactly one of `object` or `data` may be specified')
 
     muttype <- match.arg(muttype, several.ok=TRUE)
@@ -494,7 +494,7 @@ estimate_burden_by_spatial_sensitivity <- function(object, data=object@spatial.s
     # the GERMLINE sites in each region are used to calculate sensitivity.
     allele.types <- c('both', 'maj', 'min')
     strat.tabs <- setNames(lapply(allele.types, function(at) {
-        strat.tab <- stratify_tiles_by_somatic_sensitivity(
+        stratify_tiles_by_somatic_sensitivity(
             data=data, muttype=muttype, alleletype=at,
             stratify.sensitivity.digits=stratify.sensitivity.digits)
     }), allele.types)

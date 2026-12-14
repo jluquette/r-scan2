@@ -6,7 +6,7 @@
 # `df` must be a data.table
 #' @export
 classify_muts <- function(df, genome.string, spectype='SNV',
-    sample.name='dummy', save.plot=F, auto.delete=T, verbose=FALSE)
+    sample.name='dummy', save.plot=FALSE, auto.delete=TRUE, verbose=FALSE)
 {
     if (!data.table::is.data.table(df))
         stop('argument `df` must be a data.table')
@@ -27,7 +27,7 @@ classify_muts <- function(df, genome.string, spectype='SNV',
     dir.create(spmgd, recursive=TRUE)
 
     # Write out the VCF
-    out.file <- paste0(spmgd, '/', sample.name, '.vcf')
+    out.file <- file.path(spmgd, paste0(sample.name, '.vcf'))
     f <- file(out.file, "w")
     vcf.header <- c("##fileformat=VCFv4.0", "##source=SCAN2", 
 "##FORMAT=<ID=GT,Number=1,Type=String,Description=\"Genotype\">", 
@@ -68,7 +68,7 @@ classify_muts <- function(df, genome.string, spectype='SNV',
     # SigProfilerMatrixGenerator output files have chromosomes named 1..22 without
     # the 'chr' prefix, even if the prefix was present in the input vcf.
     chrs.to.read <- sub('chr', '', s$chr[!duplicated(s$chr)])
-    annot.files <- paste0(spmgd, '/output/vcf_files/', spectype, '/', chrs.to.read, "_seqinfo.txt")
+    annot.files <- file.path(spmgd, 'output', 'vcf_files', spectype, paste0(chrs.to.read, "_seqinfo.txt"))
     if (spectype == 'ID') {
         colclasses <- c(V2='character', V5='character', V6='character')
     } else if (spectype == 'SNV') {
@@ -76,7 +76,7 @@ classify_muts <- function(df, genome.string, spectype='SNV',
     }
 
     annots <- data.table::rbindlist(lapply(annot.files, function(f) {
-        tryCatch(x <- fread(f, header=F, stringsAsFactors=FALSE,
+        tryCatch(x <- fread(f, header=FALSE, stringsAsFactors=FALSE,
                 colClasses=colclasses),
             error=function(e) NULL)
     }))
@@ -95,7 +95,7 @@ classify_muts <- function(df, genome.string, spectype='SNV',
     }
 
     if (save.plot) {
-        plotfiles <- list.files(paste0(spmgd, '/output/plots/'), full.names=T)
+        plotfiles <- list.files(file.path(spmgd, 'output', 'plots'), full.names=TRUE)
         file.copy(plotfiles, '.')
     }
 
@@ -121,7 +121,7 @@ genome.to.spmgr.format <- c(
 #
 # `df` must be a data.table
 #' @export
-classify_indels <- function(df, genome.string, sample.name='dummy', save.plot=F, auto.delete=T, verbose=FALSE) {
+classify_indels <- function(df, genome.string, sample.name='dummy', save.plot=FALSE, auto.delete=TRUE, verbose=FALSE) {
     # SigProfilerMatrixGenerator returns ID415 by default, which is ID83 plus one of
     # 5 transcription strand states: B, N, Q, T, U. The format of the string is, e.g.,
     #    U:1:Del:T:1

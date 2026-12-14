@@ -105,3 +105,53 @@ test_that("a missing BSgenome package gives a clear error", {
     skip_if(requireNamespace("BSgenome.Mmusculus.UCSC.mm10", quietly=TRUE), "mm10 installed")
     expect_error(scan2:::genome_string_to_bsgenome_object("mm10"), "BSgenome.Mmusculus.UCSC.mm10")
 })
+
+test_that("summarizing mutation calls leaves the object unchanged when preserve.object=TRUE", {
+    skip_on_cran()
+    x <- run_testpipe("legacy_tiny", legacy=FALSE)
+    gatk.before <- data.table::copy(x@gatk)
+    params.before <- x@static.filter.params
+    # A small grid keeps this fast; the bug did not depend on the grid's size.
+    # max.bulk.alt=1 makes burden estimates invalid, which is warned about.
+    utils::capture.output(s <- withCallingHandlers(
+        scan2:::summarize_call_mutations_and_mutburden(x,
+            params.to.test=list(min.sc.dp=c(6, 10), max.bulk.alt=0:1),
+            target.fdrs=c(0.01, 0.1), preserve.object=TRUE, quiet=TRUE),
+        warning=function(w) if (expected_warning(w) ||
+            grepl("burdens will be estimated, but they are invalid", conditionMessage(w), fixed=TRUE))
+            invokeRestart("muffleWarning")))
+    expect_identical(x@gatk, gatk.before)
+    expect_identical(x@static.filter.params, params.before)
+    # one row per parameter set, target FDR and mutation type (snv, indel)
+    expect_equal(nrow(s$metrics), 4 * 2 * 2)
+})
+
+test_that("segment_cbs() passes each preset's undo.splits to DNAcopy::segment()", {
+    # The garvin preset's undo.splits='none' used to be replaced by "sdundo".
+    seen <- character(0)
+    local_mocked_bindings(genome_string_to_tiling=function(genome.string, group)
+        GenomicRanges::GRanges(if (group == "auto") "1" else "X", IRanges::IRanges(1, 2)))
+    local_mocked_bindings(segment=function(x, ..., undo.splits) {
+        seen <<- c(seen, undo.splits)
+        stop("segment called")
+    }, .package="DNAcopy")
+    bc <- data.table::data.table(chr="1", start=seq(1, by=1000, length.out=20),
+        ratio.gcnorm=rep(c(0.9, 1.1), 10))
+    for (m in c("baslan", "baslan_mod", "garvin"))
+        expect_error(segment_cbs(data.table::copy(bc), "hs37d5", method=m), "segment called")
+    expect_equal(seen, c("sdundo", "sdundo", "none"))
+})
+
+test_that("list methods accept lists of SCAN2 or summary.SCAN2 objects only", {
+    check <- scan2:::check_scan2_list
+    s <- methods::new("SCAN2")
+    smry <- methods::new("summary.SCAN2")
+    expect_silent(check(list(s, s)))
+    expect_silent(check(list(smry, smry)))
+    # Subclasses are SCAN2 objects too.
+    methods::setClass("SCAN2_test_subclass", contains="SCAN2", where=environment())
+    expect_silent(check(list(methods::new("SCAN2_test_subclass"))))
+    expect_error(check(list()), "non-empty list")
+    expect_error(check(list(s, smry)), "non-empty list")
+    expect_error(check(list(s, data.table::data.table(a=1))), "non-empty list")
+})

@@ -133,7 +133,7 @@ genome_string_to_chroms <- function(genome,
 #' @export
 haploid_chroms <- function(object) {
     haploid.chroms <- c()
-    if (object@genome.string == 'hs37d5' | object@genome.string == 'hg38') {
+    if (object@genome.string == 'hs37d5' || object@genome.string == 'hg38') {
         if (object@sex == 'male')
             haploid.chroms <- genome_string_to_chroms(object@genome.string, group='sex')
     } else if (object@genome.string == 'mm10') {
