@@ -205,6 +205,37 @@ setValidity("summary.SCAN2", function(object) {
 
 #' @rdname summary.SCAN2-class
 setMethod("show", "summary.SCAN2", function(object) {
+    cat("#", is(object)[[1]], "\n")
+    cat("# r-scan2 package version:", object@package.version, "\n")
+    cat(paste0("# SCAN2 pipeline version: ", object@pipeline.version['version'],
+        ", buildnum: ", object@pipeline.version['buildnum'],
+        ", githash: ", object@pipeline.version['githash'], '\n'))
+    cat("#   Genome:", object@genome.string, "\n")
+    cat("#   Amplification protocol:", object@amplification, "\n")
+    cat("#   Single cell ID:", object@single.cell, "\n")
+    cat("#   Bulk ID:", object@bulk, "\n")
+    cat("#   Sex assigned at birth:", object@sex, "\n")
+
+    cat("#   Calls:")
+    calls <- object@gatk.calls
+    if (is.null(calls)) {
+        cat(" (no data)\n")
+    } else {
+        cat("\n")
+        for (mt in c('snv', 'indel')) {
+            cat(sprintf("#       %-6s VAF-based: %d, rescued: %d\n", paste0(mt, ':'),
+                sum(calls$muttype == mt & calls$pass %in% TRUE),
+                sum(calls$muttype == mt & calls$rescue %in% TRUE)))
+        }
+    }
+
+    sections <- c('mapd', 'binned.counts', 'depth.profile', 'gatk.info',
+        'training.data', 'ab.fits', 'ab.distn', 'mut.models', 'static.filters',
+        'cigar.data', 'fdr.prior.data', 'call.mutations.and.mutburden',
+        'spatial.sensitivity', 'mutsig.rescue')
+    missing.sections <- sections[sapply(sections, function(sl) is.null(slot(object, sl)))]
+    cat("#   Summaries not available:",
+        if (length(missing.sections) == 0) "none" else toString(missing.sections), "\n")
 })
 
 
@@ -285,9 +316,10 @@ decompress_dt <- function(x) {
 #' them hold large objects such as full SCAN2 objects.
 #'
 #' @param paths Paths to `.rda` files. If missing, all files in the working
-#'   directory whose names end in `rda`.
+#'   directory whose names end in `.rda`.
 #' @param quiet If `TRUE`, do not print each path as it is loaded.
-#' @return For one path, the summary object. Otherwise a list of summary
+#' @return For one path, the summary object, or `NULL` if the file was
+#'   skipped. Otherwise a list of summary
 #'   objects named by single cell (the `@single.cell` slot), without the
 #'   skipped files.
 #' @family summary objects
@@ -302,7 +334,7 @@ decompress_dt <- function(x) {
 #' names(load_summary(c(f, f), quiet=TRUE))
 load_summary <- function(paths, quiet=FALSE) {
     if (missing(paths)) {
-        paths <- list.files(path='.', pattern='.rda$')
+        paths <- list.files(path='.', pattern='\\.rda$')
     }
 
     ret <- lapply(paths, function (path) {
@@ -320,7 +352,8 @@ load_summary <- function(paths, quiet=FALSE) {
     ret <- setNames(ret, sapply(ret, slot, 'single.cell'))
 
     if (length(paths) == 1) {
-        ret <- ret[[1]]
+        # a single skipped file leaves nothing to return
+        ret <- if (length(ret) == 1) ret[[1]] else NULL
     }
     ret
 }
@@ -729,7 +762,7 @@ summarize_ab_fits <- function(object, quiet=FALSE) {
         message=NULL
     )
 
-    if (is.null(ab_fits(object))) {
+    if (is.null(object@ab.fits)) {
         ret$message <- 'AB model fit not computed'
     } else {
         ret$params <- object@ab.fits

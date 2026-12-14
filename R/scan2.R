@@ -404,18 +404,14 @@ setValidity("SCAN2", function(object) {
     }
 
     if (!is.null(object@gatk)) {
-        if (ncol(object@gatk) != 13) {
-            return("@gatk must have 13 columns")
-        }
-        if (!all(colnames(object@gatk)[1:7] ==
-                c('chr', 'pos', 'refnt', 'altnt', 'dbsnp', 'mq', 'mqrs'))) {
+        if (!all(c('chr', 'pos', 'refnt', 'altnt', 'dbsnp') %in% colnames(object@gatk))) {
             return("@gatk is improperly formatted")
         }
     }
 
     if (!is.null(object@ab.fits)) {
         # XXX: should also check that relevant chromosomes are present
-        if (!all(colnames(object@ab.fits == c('a', 'b', 'c', 'd', 'logp'))))
+        if (!all(c('a', 'b', 'c', 'd', 'logp') %in% colnames(object@ab.fits)))
             return("@ab.fits is improperly formatted")
     }
 

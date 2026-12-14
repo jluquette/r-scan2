@@ -8,12 +8,13 @@ load_summary(paths, quiet = FALSE)
 }
 \arguments{
 \item{paths}{Paths to \code{.rda} files. If missing, all files in the working
-directory whose names end in \code{rda}.}
+directory whose names end in \code{.rda}.}
 
 \item{quiet}{If \code{TRUE}, do not print each path as it is loaded.}
 }
 \value{
-For one path, the summary object. Otherwise a list of summary
+For one path, the summary object, or \code{NULL} if the file was
+skipped. Otherwise a list of summary
 objects named by single cell (the \verb{@single.cell} slot), without the
 skipped files.
 }

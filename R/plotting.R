@@ -1304,11 +1304,16 @@ setMethod('plot_mutburden', 'summary.SCAN2',
 #' @rdname plot_mutburden
 #' @export
 helper_plot_mutburden <- function(tab, selected.fdr) {
-    plot(tab[target.fdr < 1,.(target.fdr, burden)],
-        type='b', pch=20, log='x',
+    d <- tab[target.fdr < 1,.(target.fdr, burden)]
+    no.burden <- all(!is.finite(d$burden))
+    # with no finite burden (e.g., no calls at any FDR), draw empty axes
+    plot(d, type='b', pch=20, log='x',
+        ylim=if (no.burden) c(0, 1) else NULL,
         xlab='--target-fdr parameter (log-scale)',
         ylab='Mutation burden',
         main=paste('SCAN2 total extrapolated burden'))
+    if (no.burden)
+        text(sqrt(prod(range(d$target.fdr))), 0.5, 'No burden estimates')
     abline(v=selected.fdr, lty='dashed')
 }
 

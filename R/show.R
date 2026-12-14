@@ -153,7 +153,7 @@ setGeneric("show_abmodel_params", function(object) standardGeneric("show_abmodel
 #' @rdname show_gatk
 setMethod("show_abmodel_params", "SCAN2", function(object) {
     cat("#   AB model parameters:")
-    if (is.null(ab_fits(object))) {
+    if (is.null(object@ab.fits)) {
         cat(" (no data)\n")
     } else {
         cat(sprintf('\n#       average (over chromosomes): a=%0.3f, b=%0.3f, c=%0.3f, d=%0.3f\n',
