@@ -30,6 +30,11 @@ that are haploid in the sample: X and Y for a male, none for a female.
 \code{haploid_chroms()} depends only on the genome and the sample's sex, not on
 the analysis regions.
 }
+\note{
+This help page was drafted with AI assistance (Claude, by Anthropic)
+from the scan2 source code and its comments, and reviewed by the package
+author.
+}
 \examples{
 x <- make_scan(config.path=system.file("extdata", "legacy_tiny_config.yaml", package="scan2"))
 get_autosomes(x)    # the tiny test set covers part of chromosome 22

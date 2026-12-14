@@ -20,6 +20,7 @@
 #'   unsupported genome, -1 with three warnings: a burden computed from it is
 #'   meaningless.
 #' @family genomes and regions
+#' @template ai-note
 #' @export
 #' @examples
 #' x <- make_scan(config.path=system.file("extdata", "legacy_tiny_config.yaml", package="scan2"))
@@ -92,6 +93,7 @@ get_gbp_by_genome <- function(object) {
 #'   and write access to the package's installation directory.
 #' @return A [GenomeInfoDb::Seqinfo] object.
 #' @family genomes and regions
+#' @template ai-note
 #' @export
 #' @examples
 #' sqi <- genome_string_to_seqinfo_object("hs37d5")
@@ -152,6 +154,7 @@ genome_string_to_seqinfo_object <- function(genome=c('hs37d5', 'hg38', 'mm10'), 
 #'
 #'   An error naming the package if it is not installed.
 #' @family genomes and regions
+#' @template ai-note
 #' @export
 #' @examples
 #' if (requireNamespace("BSgenome.Hsapiens.1000genomes.hs37d5", quietly=TRUE)) {
@@ -191,6 +194,7 @@ genome_string_to_bsgenome_object <- function(genome=c('hs37d5', 'hg38', 'mm10'))
 #' @return A character vector of chromosome names, from
 #'   [GenomeInfoDb::extractSeqlevelsByGroup()].
 #' @family genomes and regions
+#' @template ai-note
 #' @export
 #' @examples
 #' genome_string_to_chroms("hs37d5", group="sex")
@@ -232,6 +236,7 @@ genome_string_to_chroms <- function(genome,
 #'   `get_sex_chroms()` return `character(0)` when the analysis covers none;
 #'   `haploid_chroms()` returns `NULL` for a female.
 #' @family genomes and regions
+#' @template ai-note
 #' @export
 #' @examples
 #' x <- make_scan(config.path=system.file("extdata", "legacy_tiny_config.yaml", package="scan2"))
@@ -288,6 +293,7 @@ get_sex_chroms <- function(object) {
 #'   restricted to the tiled chromosomes.
 #' @seealso [analysis_set_tiling()] to tile only the analyzed regions.
 #' @family genomes and regions
+#' @template ai-note
 #' @export
 #' @examples
 #' genome_string_to_tiling("hs37d5", tilewidth=50e6, group="sex")
@@ -330,6 +336,7 @@ genome_string_to_tiling <- function(genome=c('hs37d5', 'hg38', 'mm10'), tilewidt
 #'   width from the number of cores; [genome_string_to_tiling()] to tile a
 #'   whole genome.
 #' @family genomes and regions
+#' @template ai-note
 #' @export
 #' @examples
 #' x <- make_scan(config.path=system.file("extdata", "legacy_tiny_config.yaml", package="scan2"))
@@ -412,6 +419,7 @@ analysis_set_tiling_helper <- function(regions, tilewidth=10e6, quiet=FALSE) {
 #' @return A [GenomicRanges::GRanges] of windows, as from
 #'   [analysis_set_tiling()].
 #' @family genomes and regions
+#' @template ai-note
 #' @export
 #' @examples
 #' x <- make_scan(config.path=system.file("extdata", "legacy_tiny_config.yaml", package="scan2"))

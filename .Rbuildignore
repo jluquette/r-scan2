@@ -8,3 +8,4 @@
 ^\.lintr\.R$
 ^\.git$
 ^\.gitignore$
+^man-roxygen$

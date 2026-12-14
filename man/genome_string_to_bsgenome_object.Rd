@@ -31,6 +31,11 @@ required dependencies: install the one for your genome with
 forked parallel workers that memory is used once per worker, so scan2
 uses \code{\link[=genome_string_to_seqinfo_object]{genome_string_to_seqinfo_object()}} where sequence is not needed.
 }
+\note{
+This help page was drafted with AI assistance (Claude, by Anthropic)
+from the scan2 source code and its comments, and reviewed by the package
+author.
+}
 \examples{
 if (requireNamespace("BSgenome.Hsapiens.1000genomes.hs37d5", quietly=TRUE)) {
     g <- genome_string_to_bsgenome_object("hs37d5")

@@ -30,6 +30,11 @@ counts as autosomal, including unplaced and unlocalized ones.\tabular{ll}{
    mm10 \tab 4.936158956 \cr
 }
 }
+\note{
+This help page was drafted with AI assistance (Claude, by Anthropic)
+from the scan2 source code and its comments, and reviewed by the package
+author.
+}
 \examples{
 x <- make_scan(config.path=system.file("extdata", "legacy_tiny_config.yaml", package="scan2"))
 get_gbp_by_genome(x)

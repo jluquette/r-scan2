@@ -58,6 +58,11 @@ sequence around each window. If no number of windows per core satisfies
 \code{min.tile.width}, one window per core is used. \code{total.tiles} is raised to
 at least the number of chromosomes, since a window never spans two.
 }
+\note{
+This help page was drafted with AI assistance (Claude, by Anthropic)
+from the scan2 source code and its comments, and reviewed by the package
+author.
+}
 \examples{
 x <- make_scan(config.path=system.file("extdata", "legacy_tiny_config.yaml", package="scan2"))
 tiles <- analysis_set_tiling_for_parallelization(x, n.cores=2, quiet=TRUE)

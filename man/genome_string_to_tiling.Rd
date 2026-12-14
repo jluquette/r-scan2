@@ -27,6 +27,11 @@ Splits the chromosomes of one group (autosomes, sex chromosomes, ...) into
 windows of \code{tilewidth} base pairs. The last window of each chromosome is
 shorter, ending at the chromosome's end.
 }
+\note{
+This help page was drafted with AI assistance (Claude, by Anthropic)
+from the scan2 source code and its comments, and reviewed by the package
+author.
+}
 \examples{
 genome_string_to_tiling("hs37d5", tilewidth=50e6, group="sex")
 }

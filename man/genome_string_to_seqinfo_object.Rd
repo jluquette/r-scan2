@@ -29,6 +29,11 @@ assembly names GRCh37.p13 (for hs37d5), hg38 and mm10. They can differ
 slightly from the Seqinfo of a newer BSgenome package, because NCBI and
 UCSC do not update their records in step with Bioconductor.
 }
+\note{
+This help page was drafted with AI assistance (Claude, by Anthropic)
+from the scan2 source code and its comments, and reviewed by the package
+author.
+}
 \examples{
 sqi <- genome_string_to_seqinfo_object("hs37d5")
 sqi[c("1", "22", "X")]

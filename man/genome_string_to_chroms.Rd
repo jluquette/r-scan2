@@ -27,6 +27,11 @@ Returns the names of the autosomes, sex chromosomes or circular
 chromosomes of a genome, in the genome's own naming style (\code{"22"} for
 hs37d5, \code{"chr22"} for hg38 and mm10).
 }
+\note{
+This help page was drafted with AI assistance (Claude, by Anthropic)
+from the scan2 source code and its comments, and reviewed by the package
+author.
+}
 \examples{
 genome_string_to_chroms("hs37d5", group="sex")
 genome_string_to_chroms("hg38", group="auto")

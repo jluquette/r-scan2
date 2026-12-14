@@ -36,6 +36,11 @@ boundaries. This works well for analysis sets that are mostly contiguous,
 even small ones like the demo data, but likely not for highly fragmented
 sets such as exomes.
 }
+\note{
+This help page was drafted with AI assistance (Claude, by Anthropic)
+from the scan2 source code and its comments, and reviewed by the package
+author.
+}
 \examples{
 x <- make_scan(config.path=system.file("extdata", "legacy_tiny_config.yaml", package="scan2"))
 analysis_set_tiling(x, tilewidth=500e3)
