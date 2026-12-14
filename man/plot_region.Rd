@@ -116,7 +116,8 @@ drawn by \code{\link[=plot_gp_confidence]{plot_gp_confidence()}};
 for SNVs (used to fit the AB model), open for indels;
 \item sequencing depth as vertical lines in the bottom fifth of the plot, with
 the maximum depth printed and a dotted line at depth 30;
-\item red lines at AB/2 and (1-AB)/2;
+\item the lysis (pre-amplification) artifact model, one red line per
+haplotype, at AB/2 and (1-AB)/2;
 \item the target site's VAF as a green cross, and with
 \code{show.all.candidates=TRUE} all other somatic candidates in red.
 }

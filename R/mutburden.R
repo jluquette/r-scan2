@@ -8,9 +8,108 @@
 #
 # IMPORTANT!! Assumes male X, Y are haploid and female X is diploid.
 # One day, this could be better handled by copy number prediction.
+
+#' Extrapolate genome-wide somatic mutation burdens
+#'
+#' Estimates how many somatic SNVs and indels the cell carries genome-wide,
+#' by correcting the number of calls for calling sensitivity and scaling up
+#' from the bases that could be analyzed to the whole genome. This is a step
+#' of the SCAN2 pipeline, run after [call_mutations()] and
+#' [digest_depth_profile()]; read the result with [mutburden()].
+#' `compute_mutburden_helper()` does the calculation for one set of
+#' chromosomes from plain tables.
+#'
+#' Sensitivity depends on sequencing depth, so the estimate uses a trimmed
+#' approach. The depths of the resampled germline training sites are split
+#' into quartiles; the lowest 25% (low sensitivity) and highest 25% (high
+#' sensitivity) are set aside and the "middle 50%" is used. Within each
+#' depth group:
+#'
+#' * sensitivity is the fraction of resampled germline het sites with bulk
+#'   depth at least `min.bulk.dp` that pass calling (`training.pass`);
+#' * `callable.burden` is the number of passing somatic calls divided by
+#'   that sensitivity;
+#' * `callable.bp` is the number of bases in that single cell depth group
+#'   with bulk depth at least `min.bulk.dp`, from the depth table;
+#' * the rate per haploid Gbp is `callable.burden / callable.bp * 1e9 /
+#'   copy.number`, and `burden` is that rate times `haploid.gbp`.
+#'
+#' Only resampled training sites are used for sensitivity because germline
+#' hets are, on average, closer to other hets than somatic candidates are,
+#' which gives them better allele balance estimates and would overestimate
+#' sensitivity. The quartiles are taken over all resampled training sites,
+#' before the single cell and bulk minimum depth filters. Raising those
+#' minimums above the upper quartile therefore drives sensitivity in the
+#' middle 50% to 0. Germline hets and somatic mutations are affected
+#' equally by the depth filters, so the estimate stays valid otherwise.
+#'
+#' Autosomes are treated as diploid. Each sex chromosome is estimated
+#' separately, as haploid in a male and diploid in a female, using its own
+#' depth table and its length in the genome's Seqinfo. In a female, chrY
+#' is not removed; ignore its estimate. The burden is invalid if the bulk
+#' filters allow clonal mutations (`max.bulk.alt > 0`, or `max.bulk.af` or
+#' `max.bulk.binom.prob` strictly between 0 and 1); a warning is given and
+#' `unsupported.filters` is `TRUE`.
+#'
+#' @param object A [SCAN2][SCAN2-class] object on which [call_mutations()]
+#'   and [digest_depth_profile()] have been run.
+#' @param gbp.per.genome Size, in billions of base pairs, of the genome to
+#'   extrapolate autosomal burdens to. Defaults to the diploid autosomal size
+#'   from [get_gbp_by_genome()].
+#' @param quiet Not used.
+#' @param germline A [data.table::data.table] of resampled germline training
+#'   sites with columns `dp` (single cell depth), `bulk.dp` and
+#'   `training.pass` (whether the site would be called).
+#' @param somatic A [data.table::data.table] of called somatic mutations
+#'   with columns `dp`, `bulk.dp` and `pass`.
+#' @param sfp Static filter parameters for one mutation type, as in
+#'   `object@static.filter.params$snv`. Uses `min.bulk.dp`, `max.bulk.alt`,
+#'   `max.bulk.af` and `max.bulk.binom.prob`.
+#' @param dptab Joint depth table: a matrix of base counts whose rows are
+#'   single cell depths and columns bulk depths, both starting at 0, as
+#'   made by [digest_depth_2sample()].
+#' @param copy.number Number of copies of the chromosomes (2 for autosomes).
+#' @param haploid.gbp Size of the region to extrapolate to, in billions of
+#'   base pairs.
+#' @return `compute_mutburden()` returns `object` with its `mutburden` slot
+#'   set: a list with elements `snv` and `indel`, each a list of
+#'   `pre.genotyping.burden` (the upper bound on true mutations among the
+#'   candidates, from [compute_fdr_prior_data_for_candidates()]),
+#'   `autosome.chroms`, `autosomal` (a table from
+#'   `compute_mutburden_helper()`) and `sex` (a list of such tables, one per
+#'   sex chromosome in the analysis).
+#'
+#'   `compute_mutburden_helper()` returns a data.frame with one row per depth
+#'   group: lowest 25%, middle 50% (the estimate to use) and highest 25%.
+#'   Columns are `ncalls`, `callable.sens`, `callable.bp`,
+#'   `callable.burden`, `copy.number`, `rate.per.gb` (mutations per haploid
+#'   Gbp), `burden`, `somatic.sens` (all calls divided by `burden`),
+#'   `unsupported.filters` and `reason`. When there are fewer than 100
+#'   germline sites, or the depth quartiles are not distinct (usually because
+#'   over 25% of sites have depth 0), the estimates are `NA`, a warning is
+#'   given and `reason` says why.
+#' @seealso [mutburden()] to read the estimates.
+#' @family scan2 objects: building and pipeline steps
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' # The tiny example has only 56 resampled germline sites, too few for an
+#' # estimate: the burdens are NA and compute_mutburden() warns.
+#' x <- suppressWarnings(compute_mutburden(x))
+#' x@mutburden$snv$autosomal
+#'
+#' # The calculation on simulated tables
+#' set.seed(1)
+#' germ <- data.table::data.table(dp=rpois(1000, 30), bulk.dp=rpois(1000, 30))
+#' germ[, training.pass := runif(.N) < 0.4]
+#' som <- data.table::data.table(dp=rpois(50, 30), bulk.dp=40, pass=TRUE)
+#' dptab <- matrix(1e6, nrow=101, ncol=101, dimnames=list(0:100, 0:100))
+#' sfp <- list(min.bulk.dp=11, max.bulk.alt=0, max.bulk.af=1, max.bulk.binom.prob=1)
+#' compute_mutburden_helper(germ, som, sfp, dptab, copy.number=2, haploid.gbp=5.845)
 setGeneric("compute_mutburden", function(object, gbp.per.genome=get_gbp_by_genome(object), quiet=FALSE)
         standardGeneric("compute_mutburden"))
+#' @rdname compute_mutburden
 setMethod("compute_mutburden", "SCAN2", function(object, gbp.per.genome=get_gbp_by_genome(object), quiet=FALSE) {
     check_slots(object, c('call.mutations', 'depth.profile'))
 
@@ -100,6 +199,7 @@ setMethod("compute_mutburden", "SCAN2", function(object, gbp.per.genome=get_gbp_
 # and somatic mutations are equally affected by the min depth reqs. So if
 # parts of the middle 50% are excluded by min depth reqs, this will be
 # reflected in the sensitivity estimates.
+#' @rdname compute_mutburden
 #' @export
 compute_mutburden_helper <- function(germline, somatic, sfp, dptab, copy.number, haploid.gbp) {
     reason <- ''

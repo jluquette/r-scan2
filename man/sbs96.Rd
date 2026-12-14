@@ -67,6 +67,7 @@ is_id83(levels(sbs96(c())))
 \code{\link[=as_spectrum]{as_spectrum()}} to count channels; \code{\link[=plot_sbs96]{plot_sbs96()}} to plot them.
 
 Other mutation signatures and signature-based rescue:
-\code{\link[=as_spectrum]{as_spectrum()}}
+\code{\link[=as_spectrum]{as_spectrum()}},
+\code{\link[=get_3mer]{get_3mer()}}
 }
 \concept{mutation signatures and signature-based rescue}

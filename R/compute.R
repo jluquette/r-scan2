@@ -6,7 +6,29 @@
 # XXX: Similar to find_nearest_germline, should choose one to keep and delete other.
 # This version is likely better (faster, less memory use) since it's totally
 # handled by data.table.
+
+#' Distance from each mutation to the nearest other mutation
+#'
+#' Adds a column `nearest` to a table of mutations: the distance in base
+#' pairs to the closest other mutation on the same chromosome (and, by
+#' default, in the same sample). Useful for finding clustered mutations.
+#' A faster data.table counterpart of [find_nearest_germline()].
+#'
+#' @param muts A [data.table::data.table] with columns `chr` and `pos`, and
+#'   `sample` if `by.sample=TRUE`. Modified by reference; need not be sorted.
+#' @param by.sample If `TRUE`, only compare mutations of the same sample.
+#' @return `muts`, invisibly, with the numeric column `nearest` added. It is
+#'   `Inf` for a mutation alone on its chromosome (or sample).
+#' @family allele balance model: estimates at candidate sites
+#' @template ai-note
 #' @export
+#' @examples
+#' muts <- data.table::data.table(sample=c("a", "a", "a", "b"), chr="1",
+#'     pos=c(1000L, 100L, 150L, 120L))
+#' compute_nearest(muts)
+#' muts
+#' compute_nearest(muts, by.sample=FALSE)
+#' muts
 compute_nearest <- function(muts, by.sample=TRUE) {
     if (by.sample) {
         muts[order(pos), nearest := pmin(c(Inf, diff(pos)), c(diff(pos), Inf)), by=.(sample, chr)]
@@ -27,6 +49,7 @@ compute_nearest <- function(muts, by.sample=TRUE) {
 # Genome-wide AB model estimation for spatial sensitivity covers the whole genome.
 # The short arms of acrocentric chromosomes (e.g., chr22) are so large (16MB) that
 # 10MB extensions are also sometimes necessary.
+#' @rdname get_training_sites_for_abmodel
 #' @export
 get_training_sites_for_abmodel_by_range <- function(region, integrated.table.path,
     single.cell.id, flanks.to.try=10^(5:8), quiet=FALSE)
@@ -56,7 +79,53 @@ get_training_sites_for_abmodel_by_range <- function(region, integrated.table.pat
 }
 
 
+#' Training SNPs for allele balance estimation
+#'
+#' Returns the germline training SNPs that [compute_ab_estimates()] uses to
+#' estimate allele balance at the sites of a [SCAN2][SCAN2-class] object.
+#' For an object covering a chunk of the genome (`region` given), SNPs
+#' around the chunk are read from the integrated table so that sites near
+#' the chunk's edges have training SNPs on both sides.
+#' `get_training_sites_for_abmodel_by_range()` does that reading.
+#'
+#' The flanks in `flanks.to.try` (100 kb, 1, 10 and 100 Mb by default) are
+#' tried in turn, and the first that gives at least 2 training SNPs is
+#' used; leave-one-out estimates at a training SNP need another SNP. After
+#' whole-genome amplification there is essentially no allele balance
+#' information in SNPs more than 100 kb away, but some regions (hg38
+#' contigs far from the phasing panel, the large short arms of acrocentric
+#' chromosomes) have no training SNPs that close.
+#'
+#' @param object A [SCAN2][SCAN2-class] object with its `gatk` table.
+#' @param region A [GenomicRanges::GRanges] with a single interval, or
+#'   `NULL` to take the training SNPs from `object`'s table.
+#' @param integrated.table.path,seqinfo Path to the integrated table and the
+#'   genome's Seqinfo. `seqinfo` is not used.
+#' @param single.cell.id Name of the single cell.
+#' @param flanks.to.try Flank sizes to try, in base pairs, in order.
+#' @param quiet If `FALSE`, report each attempt.
+#' @return A [data.table::data.table] of training SNPs (SNVs with
+#'   `training.site == TRUE`) with the single cell's read counts, `dp`, `af`,
+#'   `phased.hap1` and `phased.hap2` (see [read_training_hsnps()]).
+#'   `get_training_sites_for_abmodel_by_range()` returns what it found with
+#'   the largest flank if no flank gives 2 SNPs;
+#'   `get_training_sites_for_abmodel()` then stops, unless the object has no
+#'   sites at all.
+#' @family allele balance model: estimates at candidate sites
+#' @keywords internal
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' nrow(get_training_sites_for_abmodel(x, region=NULL))
+#' if (nzchar(Sys.which("tabix"))) {
+#'     path <- system.file("extdata", "legacy_tiny_integrated_table.tab.gz", package="scan2")
+#'     region <- GenomicRanges::GRanges("22", IRanges::IRanges(30500000, 30600000),
+#'         seqinfo=x@genome.seqinfo)
+#'     hsnps <- get_training_sites_for_abmodel_by_range(region, path,
+#'         single.cell.id="h25", quiet=TRUE)
+#'     range(hsnps$pos)   # 100 kb flanks added
+#' }
 get_training_sites_for_abmodel <- function(object, region,
     integrated.table.path=object@integrated.table.path,
     seqinfo=genome_string_to_seqinfo_object(object@genome.string),
@@ -85,7 +154,41 @@ get_training_sites_for_abmodel <- function(object, region,
 
 
 
+#' Estimate allele balance at sites from training SNPs
+#'
+#' Estimates the local allele balance at each site with [infer_gp1()],
+#' using each chromosome's fitted model parameters. Used by
+#' [compute_ab_estimates()] and the spatial sensitivity steps.
+#'
+#' The model is fit separately per chromosome, so sites are processed one
+#' chromosome at a time. Sites that are training SNPs are estimated with
+#' themselves left out.
+#'
+#' @param sites A data.frame of sites with columns `chr` and `pos`,
+#'   sorted by position. Should contain one chromosome; see Note.
+#' @param training.hsnps Training SNPs (see
+#'   [get_training_sites_for_abmodel()]).
+#' @param ab.fits Model parameters: a data.frame with columns `a`, `b`,
+#'   `c` and `d` and one row per chromosome, named by chromosome (the
+#'   `ab.fits` slot of a [SCAN2][SCAN2-class] object).
+#' @param quiet If `FALSE`, report progress and timings.
+#' @return A [data.table::data.table] with columns `gp.mu` and `gp.sd`, one
+#'   row per site (see [infer_gp1()]); an empty data.frame with those
+#'   columns if there are no sites.
+#' @note With sites on several chromosomes, each chromosome's estimates are
+#'   computed for all `sites`, not just those on that chromosome, and the
+#'   results are stacked, so the output does not line up with `sites`. The
+#'   pipeline only calls it on one chromosome at a time.
+#' @family allele balance model: estimates at candidate sites
+#' @keywords internal
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' sites <- x@gatk[somatic.candidate == TRUE][1:5, .(chr, pos)]
+#' compute_ab_given_sites_and_training_data(sites,
+#'     training.hsnps=get_training_sites_for_abmodel(x, region=NULL),
+#'     ab.fits=x@ab.fits, quiet=TRUE)
 compute_ab_given_sites_and_training_data <- function(sites, training.hsnps, ab.fits, quiet=FALSE)
 {
     # Splitting by chromosome is not for parallelization; the AB model
@@ -135,7 +238,32 @@ compute_ab_given_sites_and_training_data <- function(sites, training.hsnps, ab.f
 #
 # There are many reasons why this is not a particularly accurate model of our
 # data. Its results are only used in diagnostics.
+
+#' Correlation of read-count VAFs after binomial sampling
+#'
+#' A rough simulation of how sampling reads lowers the correlation between
+#' the VAFs of two SNPs: correlated pairs of latent normal values are
+#' transformed to allele balances in `[0, 1]`, reads are drawn binomially
+#' at the given depth, and the correlation of the observed VAFs is
+#' returned. [approx_abmodel_covariance()] inverts it to estimate the latent
+#' correlation from observed VAFs. For diagnostics only: it is not an
+#' accurate model of real data.
+#'
+#' The result is random; `n.samples=1e4` is still a little noisy,
+#' especially at low depth.
+#'
+#' @param cor Correlation of the latent normal values.
+#' @param depth Read depth at both SNPs.
+#' @param n.samples Number of simulated SNP pairs.
+#' @return The correlation of the simulated VAFs, a single number.
+#' @family allele balance model: estimates at candidate sites
+#' @keywords internal
+#' @template ai-note
 #' @export
+#' @examples
+#' set.seed(1)
+#' binomial_effect_on_correlation(0.8, depth=10)
+#' binomial_effect_on_correlation(0.8, depth=100)
 binomial_effect_on_correlation <- function(cor, depth, n.samples=1e4) {
     # latent variable in normal space
     # Note to self: mvnfast doesn't improve
@@ -159,7 +287,38 @@ binomial_effect_on_correlation <- function(cor, depth, n.samples=1e4) {
 #       bin.breaks defines the distance break points for this binning. 
 #       CAUTION: this function can fail if bin.breaks creates very
 #       small bins (in which there are few or no hSNP pairs).
+
+#' Empirical correlation of allele balance between neighboring SNPs
+#'
+#' A model-free check of the allele balance model: the correlation between
+#' the phased VAFs of adjacent training SNPs, by the distance between them.
+#' Used by the allele balance model diagnostics, which compare it with the
+#' fitted covariance ([K_func()]).
+#'
+#' Pairs of adjacent training SNPs are binned by distance. In each bin the
+#' observed VAF correlation is computed (`NA` with fewer than 3 complete
+#' pairs, and limited to `[-0.99, 0.99]`). Read sampling lowers observed
+#' correlations, so `corrected.cor` estimates the latent correlation by
+#' inverting [binomial_effect_on_correlation()] at the bin's mean depth of
+#' the first SNP of each pair. The correction is simulated, so results vary
+#' slightly between runs; it is slow-ish (a few seconds) because each
+#' distinct depth is simulated. Very narrow bins with few pairs can make it
+#' fail.
+#'
+#' @param object A [SCAN2][SCAN2-class] object with its `gatk` table.
+#' @param bin.breaks Distance breaks of the bins, in base pairs.
+#' @return A [data.table::data.table] with one row per chromosome and bin:
+#'   `bin`, `chr`, `n.pairs`, `n.complete.pairs`, `bin.min`, `bin.max`,
+#'   `mean.dist`, `max.dist`, `observed.cor`, `mean.dp` and
+#'   `corrected.cor`.
+#' @family allele balance model: estimates at candidate sites
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' set.seed(1)
+#' cors <- approx_abmodel_covariance(x)
+#' print(cors)
 approx_abmodel_covariance <- function(object, bin.breaks=10^(0:5)) {
     # Create a much smaller data.table (~50 Mb for humans) so copying won't be problematic
     tiny.gatk <- object@gatk[training.site == TRUE & muttype == 'snv', .(chr, pos, phased.dp=phased.hap1 + phased.hap2, phased.af=phased.hap1/(phased.hap1 + phased.hap2))]
@@ -239,7 +398,32 @@ approx_abmodel_covariance <- function(object, bin.breaks=10^(0:5)) {
 # by approximately 5-fold! Setting this as a global constant is critical!
 # XXX: ..but it would be nice if users could change it.
 ghd = fastGHQuad::gaussHermiteData(128)
+
+#' Probability of the number of alt reads given an allele balance estimate
+#'
+#' The probability of seeing `ys` alt reads out of `d` at a site whose
+#' allele balance is uncertain: the reads are binomial with probability
+#' `1/(factor*(1 + exp(-b)))`, and the logit allele balance `b` is normal
+#' with mean `gp.mu` and standard deviation `gp.sd` (from [infer_gp1()]).
+#' [mut_model_tables()] uses it for the mutation and artifact models.
+#'
+#' The integral over `b` has no closed form; it is computed by
+#' Gauss-Hermite quadrature with 128 nodes ([fastGHQuad::ghQuad()]).
+#'
+#' @param ys Numbers of alt reads.
+#' @param d Depth.
+#' @param gp.mu,gp.sd Mean and standard deviation of the logit allele
+#'   balance.
+#' @param factor Divides the VAF: 1 for a mutation on one haplotype, 2 or 4
+#'   for the artifact models.
+#' @return A numeric vector of probabilities, one per element of `ys`.
+#' @family mutation models and fdr
+#' @template ai-note
 #' @export
+#' @examples
+#' p <- dreads(0:10, d=10, gp.mu=0, gp.sd=0.5)
+#' round(p, 3)
+#' sum(p)
 dreads <- function(ys, d, gp.mu, gp.sd, factor=1) { #, ghd=gaussHermiteData(128)) {
     sapply(ys, function(y)
         ghQuad(function(x) {
@@ -257,7 +441,39 @@ dreads <- function(ys, d, gp.mu, gp.sd, factor=1) { #, ghd=gaussHermiteData(128)
 # However, the true mutation model assumes that gp.mu
 # has already been matched to the VAF (by #alt reads) of the somatic
 # candidate, so it is not symmetric.
+
+#' Read count distributions under the mutation and artifact models
+#'
+#' For a site with depth `dp`, returns the probability of each number of
+#' alt reads (0 to `dp`) under the three SCAN2 models (see [dreads()]).
+#'
+#' The models are:
+#'
+#' * `mut`: a true mutation on the haplotype with allele balance
+#'   `1/(1 + exp(-gp.mu))`, so its VAF follows the allele balance.
+#' * `pre`: an amplification artifact arising early (the "lysis" or
+#'   pre-amplification artifact), with VAF about half the allele balance of
+#'   either haplotype.
+#' * `mda`: an artifact arising during MDA amplification, with VAF about a
+#'   quarter of the allele balance of either haplotype.
+#'
+#' The artifact models average over the two haplotypes (`gp.mu` and
+#' `-gp.mu`), so they are symmetric in the sign of `gp.mu`. The mutation
+#' model is not: `gp.mu` should already be matched to the site's VAF (above
+#' or below 0.5), as the pipeline does.
+#'
+#' @param dp Depth at the site.
+#' @param gp.mu,gp.sd Mean and standard deviation of the logit allele
+#'   balance.
+#' @return A data.frame with `dp + 1` rows and columns `dps` (number of alt
+#'   reads), `mut`, `pre` and `mda` (probabilities; each column sums to 1).
+#' @family mutation models and fdr
+#' @template ai-note
 #' @export
+#' @examples
+#' tb <- mut_model_tables(dp=10, gp.mu=0.3, gp.sd=0.5)
+#' round(tb, 3)
+#' matplot(tb$dps, tb[, -1], type="l", lty=1, xlab="alt reads", ylab="probability")
 mut_model_tables <- function(dp, gp.mu, gp.sd) {
     dps=0:dp
     mut=dreads(dps, d=dp, gp.mu=gp.mu, gp.sd=gp.sd)
@@ -302,7 +518,40 @@ mut_model_tables <- function(dp, gp.mu, gp.sd) {
 # N.B.:
 # Since these distributions are not unimodal, we define "more
 # significant" as any event with lower probability.
+
+#' Model p-values and power at each site
+#'
+#' For each site, tests its alt read count against the mutation and
+#' artifact models of [mut_model_tables()]. Used by [compute_models()].
+#'
+#' The models are not unimodal, so "as or more extreme" means "as or less
+#' probable". For each artifact model, the p-value (alpha, the chance of
+#' calling an artifact) is the total probability, under the artifact model,
+#' of read counts no more probable than the one observed; beta (the power,
+#' the chance of calling a true mutation) is the probability of the same read
+#' counts under the mutation model. Together with the expected numbers of
+#' artifacts `N_A` and true mutations `N_T`, these give the false discovery
+#' rate `alpha N_A / (alpha N_A + beta N_T)`.
+#'
+#' `abc.pv` is the same p-value under the mutation model: a small value
+#' means the read count is inconsistent with the local allele balance (the
+#' allele balance consistency test). Computing the model tables is the most
+#' expensive part of genotyping.
+#'
+#' @param altreads,dp Alt read count and depth at each site.
+#' @param gp.mu,gp.sd Allele balance estimate at each site (see
+#'   [infer_gp1()]), with `gp.mu` matched to the site's VAF (negative if the
+#'   VAF is below 0.5).
+#' @param verbose If `TRUE`, show a progress bar.
+#' @return A data.frame with one row per site and columns `abc.pv`,
+#'   `lysis.pv`, `lysis.beta`, `mda.pv` and `mda.beta`.
+#' @family mutation models and fdr
+#' @keywords internal
+#' @template ai-note
 #' @export
+#' @examples
+#' compute_pvs_and_betas(altreads=c(5, 1, 3), dp=c(10, 20, 12),
+#'     gp.mu=c(0, 0.5, -1), gp.sd=c(0.5, 0.5, 1), verbose=FALSE)
 compute_pvs_and_betas <- function(altreads, dp, gp.mu, gp.sd, verbose=TRUE) {
     progressr::with_progress({
         p <- progressr::progressor(along=1:(length(dp)/100))
@@ -331,7 +580,21 @@ compute_pvs_and_betas <- function(altreads, dp, gp.mu, gp.sd, verbose=TRUE) {
 }
 
 
+#' Count allele frequencies in equal-width bins
+#'
+#' Counts VAFs in `bins` equal-width bins over `[0, 1]`. Bins are closed on
+#' the right, `(0, 1/bins]`, `(1/bins, 2/bins]` and so on, and a VAF of 0
+#' goes in the first bin. Used by [fcontrol()].
+#'
+#' @param afs Numeric vector of VAFs in `[0, 1]`.
+#' @param bins Number of bins.
+#' @return An integer vector of `bins` counts, named by the bin midpoints.
+#' @family mutation models and fdr
+#' @keywords internal
+#' @template ai-note
 #' @export
+#' @examples
+#' bin_afs(c(0, 0.04, 0.05, 0.5, 0.51, 1), bins=4)
 bin_afs <- function(afs, bins=20) {
     sq <- seq(0, 1, 1/bins)
     x <- findInterval(afs, sq, left.open=TRUE)
@@ -348,7 +611,45 @@ bin_afs <- function(afs, bins=20) {
 # WARNING! this is the *callable somatic burden*. if you want an
 # estimate of the total somatic burden genome-wide, there is
 # another function for that provides a better estimate!
+
+#' Bounds on the number of true mutations among candidates
+#'
+#' A heuristic estimate of how many of the somatic candidates in a depth
+#' class can be true mutations, from their VAF distribution. True
+#' mutations should have VAFs distributed like germline het SNPs, so a
+#' number of true mutations `N` is plausible if `N` VAFs drawn from the
+#' germline distribution usually fit under the candidates' VAF histogram in
+#' every bin. Used by [fcontrol()].
+#'
+#' For each `N` from 1 to 100, and `n.subpops` values from 101 to `max.s`,
+#' 1000 multinomial draws are simulated and the fraction that fit is
+#' recorded. The minimum is the largest `N` that fits in at least
+#' `1 - (1 - rough.interval)/2` of draws, and the maximum the largest that
+#' fits in at least `(1 - rough.interval)/2`. This is not a confidence
+#' interval. The result is random: set a seed for reproducible results.
+#'
+#' This is the burden among candidates (the callable burden), not a
+#' genome-wide estimate; see [compute_mutburden()] for that.
+#'
+#' @param fc A list with `g`, germline VAF bin counts, and `s`, candidate
+#'   VAF bin counts (see [bin_afs()]).
+#' @param min.s Not used.
+#' @param max.s Largest number of true mutations considered (exclusive).
+#' @param n.subpops Number of values above 100 tried.
+#' @param display Not used.
+#' @param rough.interval Width of the rough interval.
+#' @return A named numeric vector: `min` and `max` numbers of true mutations.
+#'   0 if no number fits (e.g. the germline and candidate VAFs do not
+#'   overlap).
+#' @family mutation models and fdr
+#' @keywords internal
+#' @template ai-note
 #' @export
+#' @examples
+#' set.seed(1)
+#' g <- c(1, 5, 20, 40, 20, 5, 1) * 10   # germline VAFs: centered on 0.5
+#' s <- c(30, 20, 10, 8, 4, 1, 0)       # candidates: mostly low VAF artifacts
+#' estimate_somatic_burden(list(g=g, s=s), max.s=sum(s), n.subpops=10)
 estimate_somatic_burden <- function(fc, min.s=1, max.s=5000, n.subpops=10, display=FALSE, rough.interval=0.99) {
     sim <- function(n.muts, g, s, n.samples=1000, diagnose=FALSE) {
         n.pass <- .colSums(rmultinom(n=n.samples, size=n.muts, prob=g) <= s, m=length(g), n=n.samples)
@@ -383,7 +684,42 @@ estimate_somatic_burden <- function(fc, min.s=1, max.s=5000, n.subpops=10, displ
 
 # {germ,som}.df need only have columns named dp and af
 # estimate the population component of FDR
+
+#' Expected true mutations and artifacts by VAF in one depth class
+#'
+#' Estimates the population part of the FDR for candidates of one depth:
+#' bounds on the number of true mutations among the candidates
+#' ([estimate_somatic_burden()]) and, for each bound, the expected numbers
+#' of true mutations (`nt`) and artifacts (`na`) in each VAF bin. Used by
+#' [compute_fdr_prior_data_for_candidates()].
+#'
+#' True mutations are spread over the VAF bins like the germline het SNPs;
+#' artifacts are the remaining candidates. Both are at least `eps`, so that
+#' the FDR is never exactly 0; the value is arbitrary.
+#'
+#' @param germ.df,som.df Data.frames of germline het SNPs and somatic
+#'   candidates with columns `af` and `dp`. Germline VAFs of 0 and `NA` VAFs
+#'   are dropped.
+#' @param bins Number of VAF bins.
+#' @param rough.interval Passed to [estimate_somatic_burden()].
+#' @param eps Minimum of `nt` and `na`.
+#' @param quiet If `FALSE`, print the depth and the bounds.
+#' @return A list with `est.somatic.burden` (`min` and `max`), `binmids`
+#'   (VAF bin midpoints), `g` and `s` (germline and candidate counts per
+#'   bin) and `pops`: a list with elements `min` and `max`, each a matrix
+#'   with columns `nt` and `na` and one row per bin. If there are no germline
+#'   SNPs, the burden is `c(0, 0)` and `pops` is `NULL`.
+#' @family mutation models and fdr
+#' @keywords internal
+#' @template ai-note
 #' @export
+#' @examples
+#' set.seed(1)
+#' germ <- data.frame(dp=20, af=rbinom(2000, 20, 0.5) / 20)
+#' som <- data.frame(dp=20, af=c(rbinom(100, 20, 0.5), rbinom(400, 20, 0.1)) / 20)
+#' fc <- fcontrol(germ, som, bins=10)
+#' fc$est.somatic.burden
+#' fc$pops$max
 fcontrol <- function(germ.df, som.df, bins=20, rough.interval=0.99, eps=0.1, quiet=FALSE) {
     germ.afs <- germ.df$af[!is.na(germ.df$af) & germ.df$af > 0]
     som.afs <- som.df$af[!is.na(som.df$af)]
@@ -427,7 +763,55 @@ fcontrol <- function(germ.df, som.df, bins=20, rough.interval=0.99, eps=0.1, qui
 }
 
 
+#' FDR prior tables from candidate and germline VAFs
+#'
+#' Builds the tables of expected true mutations (`N_T`) and artifacts
+#' (`N_A`) by VAF and depth that the FDR heuristic uses as priors. Used by
+#' [compute_fdr_prior_data()]; the tables are then looked up for each site
+#' by [estimate_fdr_priors()].
+#'
+#' Candidates and germline het SNPs are split by single cell depth: one
+#' class per depth from 0 to the 80th percentile of germline depths
+#' (`max.dp`), and one class for all higher depths. In each class,
+#' [fcontrol()] bounds the number of true mutations and spreads them over
+#' VAF bins; the maximum bound is used. `burden` sums the bounds over depth
+#' classes: an estimate of the number of true mutations among the
+#' candidates.
+#'
+#' The `ghet.loo` tables are for scoring germline het SNPs as if each were
+#' a candidate (leave-one-out): they add 1 to every class's burden and
+#' every candidate count, a shortcut that is right for any single site.
+#'
+#' The simulations are random; `random.seed` makes them reproducible. In
+#' legacy mode the depth classes run one after another with the
+#' Mersenne-Twister generator, as in the original SCAN2; otherwise they run
+#' in parallel with [future.apply::future_lapply()].
+#'
+#' @param candidates,hsnps [data.table::data.table]s of somatic candidates
+#'   and germline het SNPs with columns `af` and `dp`.
+#' @param bins Number of VAF bins.
+#' @param random.seed Random seed.
+#' @param quiet If `FALSE`, report progress.
+#' @param eps Minimum expected count (see [fcontrol()]).
+#' @param legacy If `TRUE`, reproduce the original SCAN2's random numbers.
+#' @return A list with `bins`, `max.dp`, `fcs` (the [fcontrol()] result of
+#'   each depth class), `candidates.used`, `hsnps.used`, `burden` (integer
+#'   minimum and maximum), `eps`, `b.vec` (maximum burden per class), `g.tab`
+#'   and `s.tab` (germline and candidate counts, VAF bins by depth class),
+#'   `nt.tab` and `na.tab` (see [make_nt_tab()]), `ghet.loo.nt.tab`,
+#'   `ghet.loo.na.tab` and `mode` (`"legacy"` or `"new"`). Stops if there are
+#'   candidates but no germline SNPs.
+#' @family mutation models and fdr
+#' @keywords internal
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' hsnps <- x@gatk[training.site == TRUE & muttype == "snv", .(af, dp)]
+#' cands <- x@gatk[somatic.candidate == TRUE & muttype == "snv", .(af, dp)]
+#' pd <- compute_fdr_prior_data_for_candidates(cands, hsnps, quiet=TRUE)
+#' pd$burden
+#' dim(pd$nt.tab)   # 20 VAF bins by depths 0 .. max.dp, and > max.dp
 compute_fdr_prior_data_for_candidates <- function(candidates, hsnps, bins=20, random.seed=0, quiet=FALSE, eps=0.1, legacy=FALSE)
 {
     if (nrow(hsnps) == 0 && nrow(candidates) > 0)
@@ -548,7 +932,32 @@ compute_fdr_prior_data_for_candidates <- function(candidates, hsnps, bins=20, ra
         mode=ifelse(legacy, 'legacy', 'new'))
 }
 
+#' Tables of expected true mutations and artifacts
+#'
+#' `make_nt_tab()` returns the expected number of true mutations (`N_T`) in
+#' each VAF bin and depth class: the class's burden (`b.vec`) spread over
+#' VAF bins in proportion to the germline het SNPs. `make_na_tab()` returns
+#' the expected number of artifacts (`N_A`): the candidates in each bin
+#' minus `N_T`. Used by [compute_fdr_prior_data_for_candidates()].
+#'
+#' All values are at least `eps`. A depth class with no candidates or no
+#' germline SNPs gets `eps` in every bin.
+#'
+#' @param prior.data A list with `bins`, `eps`, `b.vec` (burden per depth
+#'   class), `g.tab` and `s.tab` (germline and candidate counts, VAF bins by
+#'   depth class), as returned by [compute_fdr_prior_data_for_candidates()].
+#' @return A matrix with one row per VAF bin and one column per depth class.
+#' @family mutation models and fdr
+#' @keywords internal
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' pd <- x@fdr.prior.data$snv
+#' nt <- make_nt_tab(pd)
+#' na <- make_na_tab(pd)
+#' nt[, 11:13]
+#' na[, 11:13]
 make_nt_tab <- function(prior.data) {
     sapply(seq_along(prior.data$b.vec), function(i) {
         S <- sum(prior.data$s.tab[,i])
@@ -563,6 +972,7 @@ make_nt_tab <- function(prior.data) {
     })
 }
 
+#' @rdname make_nt_tab
 #' @export
 make_na_tab <- function(prior.data) {
     nt.tab <- make_nt_tab(prior.data)
@@ -602,7 +1012,31 @@ estimate_fdr_priors_old <- function(candidates, prior.data)
 
 # New implementation of above using tables rather than loops
 # Update: try not to pass the whole @gatk table to avoid memory duplication
+
+#' Look up FDR priors for sites
+#'
+#' Returns the expected numbers of true mutations (`nt`) and artifacts
+#' (`na`) for each site, from the tables made by
+#' [compute_fdr_prior_data_for_candidates()], according to the site's VAF
+#' bin and depth class. Used by [compute_fdr()].
+#'
+#' Sites with depth 0 or VAF 0 go in the first VAF bin, and depths above
+#' `max.dp` in the last depth class.
+#'
+#' @param dp,af Depth and VAF of each site.
+#' @param prior.data FDR prior data for one mutation type, as in
+#'   `object@fdr.prior.data$snv`.
+#' @param use.ghet.loo If `TRUE`, use the leave-one-out tables, for germline
+#'   het SNPs scored as if they were candidates.
+#' @return A list with numeric vectors `nt` and `na`, one value per site.
+#' @family mutation models and fdr
+#' @keywords internal
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' estimate_fdr_priors(dp=c(0, 10, 40), af=c(0, 0.2, 0.5),
+#'     prior.data=x@fdr.prior.data$snv)
 estimate_fdr_priors <- function(dp, af, prior.data, use.ghet.loo=FALSE)
 {
     # Assign each candidate mutation to a (VAF, DP) bin
@@ -623,7 +1057,29 @@ estimate_fdr_priors <- function(dp, af, prior.data, use.ghet.loo=FALSE)
 
 
 # Finds the (alpha, beta, FDR) that minimizes FDR
+
+#' Lowest FDR at which a site would be called
+#'
+#' Given a site's p-value and the (alpha, beta) of a series of calling
+#' thresholds, returns the lowest FDR, `alpha N_A / (alpha N_A + beta N_T)`,
+#' among the thresholds at which the site would be called (alpha at least
+#' the p-value). Used by [compute_fdr_legacy()].
+#'
+#' A threshold with alpha 1, beta 0 and FDR 1 is always included, so the
+#' result is at most 1. A threshold with `alpha*na + beta*nt` of 0 has FDR
+#' 0.
+#'
+#' @param pv The site's p-value.
+#' @param alphas,betas Alpha and beta of each threshold.
+#' @param nt,na Expected numbers of true mutations and artifacts (see
+#'   [estimate_fdr_priors()]).
+#' @return The minimum FDR, a single number.
+#' @family mutation models and fdr
+#' @keywords internal
+#' @template ai-note
 #' @export
+#' @examples
+#' min_fdr(pv=0.01, alphas=c(0.001, 0.01, 0.1), betas=c(0.2, 0.5, 0.9), nt=5, na=50)
 min_fdr <- function(pv, alphas, betas, nt, na) {
     x <- data.frame(alpha=alphas, beta=betas, 
         fdr=ifelse(alphas*na + betas*nt > 0,
@@ -639,7 +1095,40 @@ min_fdr <- function(pv, alphas, betas, nt, na) {
 # be fully calculated to find the min. FDR.
 # Unlike the real legacy code, the alphas and betas corresponding to
 # the minimum FDR are not reported.
+
+#' FDR of each site, as in legacy SCAN2
+#'
+#' For each site, the lowest FDR at which it would be called under each
+#' artifact model, as computed by the original SCAN2. Used by
+#' [compute_fdr()] in legacy mode.
+#'
+#' For each site the model tables ([mut_model_tables()]) are computed and
+#' the read counts are ordered from least to most probable under the
+#' artifact model. Each cut-off along that order is a calling threshold,
+#' with alpha the cumulative artifact probability and beta the cumulative
+#' mutation probability; [min_fdr()] gives the lowest FDR among thresholds
+#' that call the site. This needs the full tables, so it is slower than the
+#' current method. Unlike the original code, the alpha and beta at the
+#' minimum are not returned. Sites run in parallel with
+#' [future.apply::future_mapply()].
+#'
+#' @inheritParams compute_pvs_and_betas
+#' @param nt,na Expected numbers of true mutations and artifacts at each
+#'   site (see [estimate_fdr_priors()]).
+#' @return A list with numeric vectors `lysis.fdr` and `mda.fdr`, one value
+#'   per site (empty if there are no sites).
+#' @family mutation models and fdr
+#' @keywords internal
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' cand <- x@gatk[somatic.candidate == TRUE & muttype == "snv"][1:3]
+#' # Match the sign of gp.mu to the VAF, as the pipeline does
+#' gp.mu <- ifelse(cand$af < 0.5, -abs(cand$gp.mu), abs(cand$gp.mu))
+#' compute_fdr_legacy(cand$scalt, cand$dp, gp.mu, cand$gp.sd, cand$nt, cand$na,
+#'     verbose=FALSE)
+#' cand[, .(lysis.fdr, mda.fdr)]
 compute_fdr_legacy <- function(altreads, dp, gp.mu, gp.sd, nt, na, verbose=TRUE) {
     if (length(dp) == 0)
         return(list(lysis.fdr=numeric(0), mda.fdr=numeric(0)))
@@ -672,7 +1161,47 @@ compute_fdr_legacy <- function(altreads, dp, gp.mu, gp.sd, nt, na, verbose=TRUE)
 }
 
 
+#' Resample germline SNPs to match somatic candidates' spacing
+#'
+#' Chooses a subset of germline het SNPs whose distances to the nearest
+#' other SNP are distributed like the distances from somatic candidates to
+#' their nearest SNP. Sensitivity estimated on this subset is not inflated
+#' by germline SNPs being closer to other SNPs (and so having better allele
+#' balance estimates) than candidates. Used by
+#' [gatk_resample_training_sites()].
+#'
+#' Distances are compared on a log10 scale with [get_distance_distn()]
+#' (10 bp to 100 kb). Each SNP is kept with probability `ds / (M * dh)`
+#' (rejection sampling), where `ds` and `dh` are the probabilities of its
+#' distance bin among candidates and among SNPs. Larger `M` keeps fewer
+#' SNPs; the result matches the candidates' distribution well only if
+#' `ds / dh` is at most `M`. Somatic candidates are used rather than random
+#' positions because they share the alignability of real sites.
+#'
+#' @param sites A data.frame of somatic candidates with columns `chr` and
+#'   `pos`.
+#' @param hsnps A data.frame of germline het SNPs with columns `chr` and
+#'   `pos`, sorted by chromosome and position.
+#' @param M Rejection sampling constant.
+#' @param seed Random seed.
+#' @return A list with `selection`, a data.frame with one row per SNP (in
+#'   the order of `hsnps`) and columns `dist` (distance to the nearest SNP),
+#'   `ds`, `dh`, `u` (the uniform random number) and `keep` (logical); and
+#'   `dist.s` and `dist.h`, the two distance histograms. If either input has
+#'   no rows, `selection` has no rows and the histograms are `NULL`.
+#' @family allele balance model: estimates at candidate sites
+#' @keywords internal
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' hsnps <- x@gatk[training.site == TRUE & muttype == "snv"]
+#' cands <- x@gatk[somatic.candidate == TRUE & muttype == "snv"]
+#' r <- resample_germline(cands, hsnps, M=20)
+#' sum(r$selection$keep)
+#' plot(r$dist.h$mids, r$dist.h$density, type="h", xlab="log10 distance",
+#'     ylab="probability")
+#' points(r$dist.s$mids, r$dist.s$density, col=2)
 resample_germline <- function(sites, hsnps, M=50, seed=0) {
     # Short circuit here if 0 sites given. Try to replicate the data structure that
     # would be generated below to some extent.

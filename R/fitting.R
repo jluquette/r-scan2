@@ -1,6 +1,68 @@
 # n.tiles - if NULL, then downsampling is not performed (uses full set of
 #           hSNP training sites).
+
+#' Fit the allele balance model on one chromosome
+#'
+#' Fits the parameters of the Gaussian process that models allele balance
+#' along one chromosome of a single cell, from the phased germline het SNPs
+#' (training sites) in the integrated table. This is the allele balance
+#' model fitting step of the SCAN2 pipeline; the fits of all chromosomes
+#' become the `ab.fits` slot of a [SCAN2][SCAN2-class] object.
+#'
+#' The model: at each training SNP the reads on haplotype 1 are binomial
+#' with probability `1/(1 + exp(-B))`, where the latent allele balance `B`
+#' along the chromosome is a Gaussian process with covariance [K_func()],
+#' the sum of two squared exponential kernels with parameters `a`, `b`, `c`
+#' and `d`. The parameters are fit by a refined random search: random
+#' parameter sets in the current ranges are scored by an approximate
+#' log-likelihood ([abmodel_refine_parameter_space()]), the ranges are
+#' shrunk to those of the best sets, and this is repeated `refine.n.steps`
+#' times. Training SNPs are first downsampled to `n.tiles` runs of
+#' `hsnp.tilesize` consecutive SNPs ([abmodel_downsample_hsnps()]), which
+#' cuts runtime more than 10-fold with very similar results.
+#'
+#' Only one chromosome is read at a time, which saves memory in genomes
+#' with many SNPs (e.g. crossbred mice).
+#'
+#' @param path Path to the integrated table.
+#' @param sc.sample Name of the single cell.
+#' @param chrom Chromosome to fit.
+#' @param genome.seqinfo The genome's [GenomeInfoDb::Seqinfo], which must
+#'   contain `chrom`.
+#' @param n.chunks Number of chunks of random parameter sets per step; the
+#'   chunks run in parallel with [future.apply::future_lapply()].
+#' @param n.logp.samples.per.chunk Number of random parameter sets per
+#'   chunk.
+#' @param hsnp.tilesize Number of consecutive SNPs per tile, and per block
+#'   of the likelihood approximation.
+#' @param n.tiles Number of tiles to keep, or `NULL` to use all training
+#'   SNPs.
+#' @param refine.n.steps Number of refinement steps.
+#' @param refine.top.n Number of best parameter sets that set the ranges
+#'   of the next step.
+#' @param logp.samples.per.step Not used.
+#' @param hsnp.tile.downsample.seed Random seed for choosing tiles.
+#' @param alim,blim,clim,dlim Starting ranges of `a` and `c`, and of
+#'   `log10(b)` and `log10(d)` (b and d are in base pairs).
+#' @return A list of the settings (`n.chunks`, `n.logp.samples.per.chunk`,
+#'   `n.tiles`, `hsnp.tilesize`, `n.steps`, `top.n`), `refine.records` (the
+#'   result of [abmodel_refine_parameter_space()] at each step) and `fit`: a
+#'   one-row data.frame of the best parameters `a`, `b`, `c`, `d` and their
+#'   `logp`. Stops if `chrom` is not in `genome.seqinfo`.
+#' @family allele balance model: gaussian process fitting
+#' @keywords internal
+#' @template ai-note
 #' @export
+#' @examples
+#' if (nzchar(Sys.which("tabix"))) {
+#'     x <- example_scan2()
+#'     path <- system.file("extdata", "legacy_tiny_integrated_table.tab.gz", package="scan2")
+#'     # Far fewer samples and steps than a real fit, to run quickly
+#'     fit <- abmodel_fit_one_chrom(path, sc.sample="h25", chrom="22",
+#'         genome.seqinfo=x@genome.seqinfo, n.logp.samples.per.chunk=100,
+#'         n.tiles=5, refine.n.steps=2)
+#'     fit$fit
+#' }
 abmodel_fit_one_chrom <- function(path, sc.sample, chrom, genome.seqinfo,
     n.chunks=1, n.logp.samples.per.chunk=20000,  # this default implies no parallelization
     hsnp.tilesize=100, n.tiles=250,
@@ -50,7 +112,34 @@ abmodel_fit_one_chrom <- function(path, sc.sample, chrom, genome.seqinfo,
 
 # As name suggests, a random sample is taken here. Must expose a seed so
 # results are reproducible.
+
+#' Downsample training SNPs to random tiles
+#'
+#' Splits the training SNPs, in order, into tiles of `hsnp.tilesize`
+#' consecutive SNPs and keeps `n.tiles` tiles chosen at random. Used by
+#' [abmodel_fit_one_chrom()] to make fitting faster while keeping runs of
+#' neighboring SNPs, which carry the information on correlation.
+#'
+#' @param hsnps A [data.table::data.table] of training SNPs, sorted by
+#'   position.
+#' @param hsnp.tilesize Number of SNPs per tile. The last tile may be
+#'   shorter.
+#' @param n.tiles Number of tiles to keep; all if there are fewer. `NULL`
+#'   skips downsampling.
+#' @param seed Random seed, for reproducible results.
+#' @param verbose If `TRUE`, print the numbers of SNPs and tiles before and
+#'   after.
+#' @return The kept rows of `hsnps`, in order, with a column `tile.id`
+#'   added. `hsnps` unchanged if `n.tiles` is `NULL`.
+#' @family allele balance model: gaussian process fitting
+#' @keywords internal
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' hsnps <- x@gatk[training.site == TRUE & muttype == "snv"]
+#' kept <- abmodel_downsample_hsnps(hsnps, hsnp.tilesize=100, n.tiles=3)
+#' table(kept$tile.id)
 abmodel_downsample_hsnps <- function(hsnps, hsnp.tilesize=100, n.tiles=250, seed=1, verbose=TRUE) {
     if (is.null(n.tiles)) {
         if (verbose) cat('skipping downsampling; n.tiles=NULL\n')
@@ -72,7 +161,43 @@ abmodel_downsample_hsnps <- function(hsnps, hsnp.tilesize=100, n.tiles=250, seed
 
 # Default values for a/b/c/dlim correspond to the pre-refinment
 # parameter space usually searched.
+
+#' One refinement step of the allele balance model fit
+#'
+#' Scores random parameter sets drawn from the current ranges
+#' ([abmodel_sample()]) and returns them with new, narrower ranges spanning
+#' the `top.n` best ([abmodel_shrink_parameter_space()]). Called repeatedly
+#' by [abmodel_fit_one_chrom()].
+#'
+#' The `n.chunks` chunks run in parallel with
+#' [future.apply::future_lapply()], with reproducible random numbers
+#' (`future.seed=0`). The log-likelihood is approximated in blocks of
+#' `hsnp.tilesize` consecutive SNPs (see [abmodel_approx_logp()]).
+#'
+#' @param hsnps A [data.table::data.table] of training SNPs on one
+#'   chromosome, sorted by position, with columns `pos`, `phased.hap1` and
+#'   `phased.hap2`.
+#' @param n.chunks Number of chunks of parameter sets.
+#' @param n.logp.samples.per.chunk Number of parameter sets per chunk.
+#' @param top.n Number of best sets used for the new ranges.
+#' @param hsnp.tilesize Number of SNPs per block of the likelihood
+#'   approximation.
+#' @param alim,blim,clim,dlim Current ranges of `a`, `log10(b)`, `c` and
+#'   `log10(d)`.
+#' @return A list with `logp.samples`, a data.frame of all parameter sets
+#'   (`a`, `b`, `c`, `d`, `logp`) sorted from best to worst, and
+#'   `new.param.space`, a 2-row matrix of new ranges (see
+#'   [abmodel_shrink_parameter_space()]). Prints the current ranges.
+#' @family allele balance model: gaussian process fitting
+#' @keywords internal
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' hsnps <- x@gatk[training.site == TRUE & muttype == "snv"]
+#' step <- abmodel_refine_parameter_space(hsnps, n.logp.samples.per.chunk=50, top.n=10)
+#' head(step$logp.samples, 3)
+#' step$new.param.space
 abmodel_refine_parameter_space <-
     function(hsnps, n.chunks=1, n.logp.samples.per.chunk=20000, top.n=50, hsnp.tilesize=100,
     alim=c(-7, 2), blim=c(2, 4), clim=c(-7, 2), dlim=c(2, 6))
@@ -107,7 +232,32 @@ abmodel_refine_parameter_space <-
 }
 
 
+#' New parameter ranges from the best parameter sets
+#'
+#' Returns the range of each allele balance model parameter among the
+#' `top.n` parameter sets with the highest log-likelihood: the search space
+#' of the next refinement step in [abmodel_fit_one_chrom()].
+#'
+#' The two kernel components of [K_func()] are interchangeable, so each set
+#' is first written with `b < d` (swapping `(a, b)` with `(c, d)` where
+#' needed): the first component is always the shorter-range one.
+#'
+#' @param logp.samples A data.frame with columns `a`, `b`, `c`, `d` and
+#'   `logp`, in that order, as from [abmodel_sample()].
+#' @param top.n Number of best sets to use.
+#' @return A 2-row matrix with columns `a`, `b`, `c` and `d`: minimum and
+#'   maximum of `a` and `c`, and of `log10(b)` and `log10(d)`.
+#' @family allele balance model: gaussian process fitting
+#' @keywords internal
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' hsnps <- x@gatk[training.site == TRUE & muttype == "snv"]
+#' ctx <- abmodel_approx_ctx(x=hsnps$pos, y=hsnps$phased.hap1,
+#'     d=hsnps$phased.hap1 + hsnps$phased.hap2)
+#' samples <- abmodel_sample(n=20, ctx=ctx, seed=1)
+#' abmodel_shrink_parameter_space(samples, top.n=5)
 abmodel_shrink_parameter_space <- function(logp.samples, top.n=50) {
     dn <- dimnames(logp.samples)
     logp.samples <- as.matrix(logp.samples)
@@ -130,6 +280,7 @@ abmodel_shrink_parameter_space <- function(logp.samples, top.n=50) {
 
 # Allocate all necessary vectors for the C fitting code.
 # Trying to avoid memory copying since these matrices can be large.
+#' @rdname abmodel_approx_logp
 #' @export
 abmodel_approx_ctx <- function(x, y, d, hsnp.chunksize=100) {
     n <- hsnp.chunksize
@@ -155,7 +306,52 @@ abmodel_approx_ctx <- function(x, y, d, hsnp.chunksize=100) {
 # (or y or d) returns, among other things, the mode of the Laplace
 # approx.
 # USE THIS WITH CAUTION!
+
+#' Approximate log-likelihood of the allele balance model
+#'
+#' `abmodel_approx_logp()` returns the approximate log-likelihood of the
+#' training SNPs' haplotype read counts under the allele balance model with
+#' parameters `a`, `b`, `c` and `d` (see [abmodel_fit_one_chrom()]). It runs
+#' in compiled code. `abmodel_approx_ctx()` allocates the data and working
+#' memory it needs.
+#'
+#' The likelihood integrates over the latent allele balance with a Laplace
+#' approximation. To keep the matrices small, the SNPs are split into
+#' consecutive blocks of `hsnp.chunksize` and the block log-likelihoods are
+#' summed, ignoring correlation between blocks.
+#'
+#' The working vectors in `ctx` are overwritten in place and, after a call,
+#' hold the results for the last block, including the mode of the Laplace
+#' approximation in `ctx$B`. With `hsnp.chunksize` at least the number of
+#' SNPs there is one block, and [alg3_2_2()] can use that mode. Use with
+#' caution: because `ctx` is changed in place, copies of it share the
+#' buffers.
+#'
+#' @param x Positions of the training SNPs, sorted.
+#' @param y Read counts on haplotype 1.
+#' @param hsnp.chunksize Number of SNPs per block.
+#' @param a,b,c,d Model parameters (see [K_func()]). In `abmodel_approx_ctx()`,
+#'   `d` is instead the total read count (depth) of each SNP.
+#' @param ctx Data and working memory from `abmodel_approx_ctx()`.
+#' @param max.it Maximum number of Newton iterations to find the mode.
+#' @param verbose If `TRUE`, the compiled code prints details.
+#' @return `abmodel_approx_logp()`: the approximate log-likelihood, a single
+#'   number.
+#'
+#'   `abmodel_approx_ctx()`: a list of `hsnp.chunksize` (integer), `x`, `y`,
+#'   `d` and zeroed working vectors `U`, `V`, `B`, `sqrtW` (length
+#'   `hsnp.chunksize`) and `K`, `A` (length `hsnp.chunksize^2`).
+#' @family allele balance model: gaussian process fitting
+#' @keywords internal
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' hsnps <- x@gatk[training.site == TRUE & muttype == "snv"]
+#' ctx <- abmodel_approx_ctx(x=hsnps$pos, y=hsnps$phased.hap1,
+#'     d=hsnps$phased.hap1 + hsnps$phased.hap2, hsnp.chunksize=100)
+#' fit <- x@ab.fits
+#' abmodel_approx_logp(a=fit$a, b=fit$b, c=fit$c, d=fit$d, ctx=ctx)
 abmodel_approx_logp <- function(a, b, c, d, ctx,
     max.it=50L, verbose=FALSE) {
     result <- .Call(C_laplace_approx_chunk_cpu,
@@ -171,7 +367,35 @@ abmodel_approx_logp <- function(a, b, c, d, ctx,
 # if seed=NULL, don't set it. this assumes that the caller is properly
 # setting the seed to be both: (1) different between parallelized chunks and
 # (2) reproducible
+
+#' Score random allele balance model parameters
+#'
+#' Draws `n` random parameter sets and computes the approximate
+#' log-likelihood of each with [abmodel_approx_logp()]. `a` and `c` are
+#' uniform in their ranges; `b` and `d` are log-uniform (their ranges are
+#' given in log10 base pairs).
+#'
+#' @param n Number of parameter sets.
+#' @param alim,blim,clim,dlim Ranges of `a`, `log10(b)`, `c` and
+#'   `log10(d)`.
+#' @param ctx Data and working memory from [abmodel_approx_ctx()].
+#' @param seed Random seed, or `NULL` to leave the random number generator
+#'   alone; then the caller must make the seed reproducible and different
+#'   between parallel chunks.
+#' @param max.it Maximum number of Newton iterations per likelihood.
+#' @param verbose Passed to [abmodel_approx_logp()].
+#' @return A data.frame with `n` rows and columns `a`, `b`, `c`, `d` and
+#'   `logp`, unsorted.
+#' @family allele balance model: gaussian process fitting
+#' @keywords internal
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' hsnps <- x@gatk[training.site == TRUE & muttype == "snv"]
+#' ctx <- abmodel_approx_ctx(x=hsnps$pos, y=hsnps$phased.hap1,
+#'     d=hsnps$phased.hap1 + hsnps$phased.hap2)
+#' abmodel_sample(n=5, ctx=ctx, seed=1)
 abmodel_sample <- function(n=1000, alim=c(-7,2), blim=c(2,4), clim=c(-7,2), dlim=c(2,6),
     ctx, seed=0, max.it=50, verbose=FALSE) {
 
@@ -193,14 +417,70 @@ abmodel_sample <- function(n=1000, alim=c(-7,2), blim=c(2,4), clim=c(-7,2), dlim
 
 
 # must match the kernel function in src/laplace.c
+
+#' Covariance function of the allele balance model
+#'
+#' The covariance between the latent allele balance at positions `x` and
+#' `y`: the sum of two squared exponential kernels,
+#' `exp(a - (x - y)^2 / b^2) + exp(c - (x - y)^2 / d^2)`. `exp(a)` and
+#' `exp(c)` are the variances of the two components and `b` and `d` (in base
+#' pairs) their length scales.
+#'
+#' It matches the kernel in the compiled fitting code.
+#'
+#' @param x,y Positions (vectors are recycled).
+#' @param a,b,c,d Model parameters, as in the `ab.fits` slot of a
+#'   [SCAN2][SCAN2-class] object.
+#' @return A numeric vector of covariances.
+#' @family allele balance model: gaussian process fitting
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' fit <- x@ab.fits
+#' # Covariance with a site at 0, from 0 to 50 kb away
+#' d <- seq(0, 50000, by=1000)
+#' plot(d, K_func(d, 0, fit$a, fit$b, fit$c, fit$d), type="l",
+#'     xlab="distance (bp)", ylab="covariance")
 K_func <- function(x, y, a, b, c, d) exp(a - (x - y)^2 / b^2) + exp(c - (x-y)^2 / d^2)
 
 # From Rasmussen & Williams 2006.  Calculates the conditional distn of
 # the latent GP given the observed points without inverting K.  Since
 # the latent GP is MVN, "computing the distribution" only requires
 # solving for the mean and covariance.
+
+#' Predict the allele balance at new positions
+#'
+#' Given the Laplace approximation fitted at the training SNPs, returns the
+#' approximate Gaussian distribution of the latent allele balance at the new
+#' positions `Xnew`: its mean and covariance. It follows Rasmussen and
+#' Williams (2006), *Gaussian Processes for Machine Learning*, which avoids
+#' inverting the covariance matrix. Used by [infer_gp_block()].
+#'
+#' Call [abmodel_approx_logp()] on `ctx` first, with one block covering all
+#' SNPs, so that `ctx$B` holds the mode. The logistic function is computed in
+#' a numerically safer form that cannot overflow, though it still rounds to
+#' 0 or 1 at extreme values.
+#'
+#' @param a,b,c,d Model parameters (see [K_func()]).
+#' @param ctx Data and working memory from [abmodel_approx_ctx()], after
+#'   [abmodel_approx_logp()].
+#' @param Xnew Positions at which to predict.
+#' @return A list with `mean`, a one-column matrix of means, and `cov`, the
+#'   covariance matrix, on the logit scale (allele balance is
+#'   `1/(1 + exp(-mean))`). Stops if any value is `NA`.
+#' @family allele balance model: gaussian process fitting
+#' @keywords internal
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' fit <- x@ab.fits
+#' hsnps <- x@gatk[training.site == TRUE & muttype == "snv"][1:150]
+#' ctx <- abmodel_approx_ctx(x=hsnps$pos, y=hsnps$phased.hap1,
+#'     d=hsnps$phased.hap1 + hsnps$phased.hap2, hsnp.chunksize=nrow(hsnps))
+#' abmodel_approx_logp(fit$a, fit$b, fit$c, fit$d, ctx)
+#' alg3_2_2(fit$a, fit$b, fit$c, fit$d, ctx, Xnew=hsnps$pos[75] + c(-500, 500))
 alg3_2_2 <- function(a, b, c, d, ctx, Xnew) {
     # (Using my notation): this conditional distribution is B|Y,X,D.
     # Approximated by the Laplace method, B|Y,X,D ~ MVN(mode, covmat).
@@ -264,6 +544,7 @@ alg3_2_2 <- function(a, b, c, d, ctx, Xnew) {
 # on B*|Y*, the balances at the candidate variant sites.
 # returns the mean and variance of the GP at the candidate sites.
     # WARNING: THIS IS ONLY GUARANTEED TO WORK WHEN ssnvs IS A SINGLE ROW
+#' @rdname infer_gp1
 #' @export
 infer_gp_block <- function(ssnvs, fit, hsnps, ctx, flank=1e5, max.hsnps=150, verbose=FALSE) {
     a <- fit$a
@@ -322,6 +603,7 @@ infer_gp_block <- function(ssnvs, fit, hsnps, ctx, flank=1e5, max.hsnps=150, ver
 #           for each spikein snp, AB is estimated by temporarily leaving
 #           the single hsnp out of the training set.
 #           WARNING: spikein is only meant to be used with chunk=1!
+#' @rdname infer_gp1
 #' @export
 infer_gp <- function(ssnvs, fit, hsnps, chunk=2500, flank=1e5, max.hsnps=150,
     verbose=FALSE, spikein=FALSE) {
@@ -378,7 +660,60 @@ infer_gp <- function(ssnvs, fit, hsnps, chunk=2500, flank=1e5, max.hsnps=150,
 # 2. Compute efficiency. infer_gp_block requires matrix inversion, which is
 #    >O(n^2), so it is beneficial to make each matrix as small as possible
 #    without sacrificing accuracy.
+
+#' Estimate allele balance at candidate sites
+#'
+#' Estimates the local allele balance at each site from the nearby training
+#' SNPs and the fitted allele balance model. `infer_gp1()` is the form used
+#' by the SCAN2 pipeline (through
+#' [compute_ab_given_sites_and_training_data()]). `infer_gp()` is an older
+#' form that processes sites in chunks; `infer_gp_block()` estimates one
+#' site.
+#'
+#' For each site, the training SNPs within `flank` bases, at most
+#' `max.hsnps` on each side, are used: the Laplace approximation is fitted to
+#' them ([abmodel_approx_logp()]) and the allele balance predicted at the
+#' site ([alg3_2_2()]). SNPs farther away carry essentially no information
+#' after whole-genome amplification, and small windows keep the matrix
+#' operations fast.
+#'
+#' A site that is itself a training SNP is estimated with that SNP left out
+#' (leave-one-out), so that germline SNPs can be scored like somatic
+#' candidates, e.g. to estimate sensitivity. `infer_gp1()` always does this;
+#' `infer_gp()` only with `spikein=TRUE`, which needs `chunk=1`.
+#' `infer_gp_block()` is only guaranteed to be correct for a single site.
+#'
+#' @param ssnvs A data.frame of sites on one chromosome with a column `pos`.
+#' @param fit The model parameters for that chromosome: a one-row
+#'   data.frame with columns `a`, `b`, `c` and `d`, e.g. a row of the
+#'   `ab.fits` slot of a [SCAN2][SCAN2-class] object.
+#' @param hsnps Training SNPs on the same chromosome, sorted by position,
+#'   with columns `pos`, `phased.hap1` and `phased.hap2`.
+#' @param ctx Working memory from [abmodel_approx_ctx()] with
+#'   `hsnp.chunksize` at least `2*max.hsnps + 1`.
+#' @param chunk Number of sites per chunk.
+#' @param flank Maximum distance of the training SNPs used, in base pairs.
+#' @param max.hsnps Maximum number of training SNPs used on each side.
+#' @param verbose If `TRUE`, report progress (`infer_gp1()` shows a progress
+#'   bar).
+#' @param spikein If `TRUE`, leave out sites that are training SNPs.
+#' @return The mean `gp.mu` and standard deviation `gp.sd` of the latent
+#'   allele balance at each site, on the logit scale: the allele balance is
+#'   `1/(1 + exp(-gp.mu))`. `infer_gp1()` returns a matrix with one row per
+#'   site; `infer_gp()` and `infer_gp_block()` return a data.frame.
+#' @family allele balance model: gaussian process fitting
+#' @template ai-note
 #' @export
+#' @examples
+#' x <- example_scan2()
+#' hsnps <- x@gatk[training.site == TRUE & muttype == "snv"]
+#' sites <- x@gatk[somatic.candidate == TRUE & muttype == "snv"][1:3, .(chr, pos)]
+#' infer_gp1(sites, fit=x@ab.fits, hsnps=hsnps)
+#' infer_gp(sites, fit=x@ab.fits, hsnps=hsnps, chunk=1)
+#' infer_gp_block(sites[1], fit=x@ab.fits, hsnps=hsnps,
+#'     ctx=abmodel_approx_ctx(c(), c(), c(), hsnp.chunksize=310))
+#' # A training SNP is estimated without itself
+#' infer_gp1(hsnps[100], fit=x@ab.fits, hsnps=hsnps)
 infer_gp1 <- function(ssnvs, fit, hsnps, flank=1e5, max.hsnps=150,
     verbose=FALSE)
 {

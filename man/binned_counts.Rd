@@ -69,7 +69,9 @@ Use it to look for copy number changes; \code{\link[=plot_binned_counts]{plot_bi
 }
 \details{
 The single cell's binned counts are collapsed 100-fold, GC corrected and
-segmented (see \code{\link[=summarize_binned_counts]{summarize_binned_counts()}}). \code{type} picks the column:
+segmented (see \code{\link[=summarize_binned_counts]{summarize_binned_counts()}}). The SCAN2 pipeline makes 1 kb
+input bins, so the collapsed bins are typically 100 kb. \code{type} picks the
+column:
 \itemize{
 \item \code{"count"}: read count in the bin.
 \item \code{"ratio"}: count relative to the mean.
@@ -112,6 +114,7 @@ Other scan2 object data access:
 \code{\link[=dptab]{dptab()}},
 \code{\link[=gc_bias]{gc_bias()}},
 \code{\link[=mapd]{mapd()}},
+\code{\link[=mean_coverage]{mean_coverage()}},
 \code{\link[=mnv]{mnv()}},
 \code{\link[=mutburden]{mutburden()}},
 \code{\link[=mutsig]{mutsig()}},

@@ -71,6 +71,7 @@ Other scan2 object data access:
 \code{\link[=dp_distn]{dp_distn()}},
 \code{\link[=dptab]{dptab()}},
 \code{\link[=gc_bias]{gc_bias()}},
+\code{\link[=mean_coverage]{mean_coverage()}},
 \code{\link[=mnv]{mnv()}},
 \code{\link[=mutburden]{mutburden()}},
 \code{\link[=mutsig]{mutsig()}},
