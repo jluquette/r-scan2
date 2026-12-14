@@ -63,11 +63,12 @@ jobs:
           rm -f src/*.o src/*.so
           git diff --exit-code -- man NAMESPACE
 
-      # Undocumented functions are WARNINGs until the documentation phase,
-      # so only ERRORs fail the build for now.
+      # WARNINGs fail the build. NOTEs do not: the remaining NOTE (the
+      # undefined match.fdr() in plot_fdr() and the data() generic masking
+      # utils::data) is on the bug list for Phase 8.
       - uses: r-lib/actions/check-r-package@v2
         with:
           args: 'c("--no-manual", "--as-cran")'
           build_args: 'c("--no-build-vignettes")'
-          error-on: '"error"'
+          error-on: '"warning"'
           upload-snapshots: true

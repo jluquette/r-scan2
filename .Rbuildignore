@@ -9,3 +9,6 @@
 ^\.git$
 ^\.gitignore$
 ^man-roxygen$
+^_pkgdown\.yml$
+^docs$
+^pkgdown$

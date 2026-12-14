@@ -1,0 +1,39 @@
+# Build the pkgdown site so that broken help pages, examples or reference
+# sections fail CI. The site is not deployed.
+name: pkgdown
+
+on:
+  push:
+    branches: [main, modernize]
+  pull_request:
+  workflow_dispatch:
+
+permissions: read-all
+
+jobs:
+  pkgdown:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tabix and bedtools
+        run: sudo apt-get update && sudo apt-get install -y tabix bedtools
+
+      - uses: r-lib/actions/setup-pandoc@v2
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          # qs (Suggests; reads pre-2.0 summaries) is archived on CRAN.
+          extra-packages: any::pkgdown, local::., qs=?ignore
+          needs: website
+          dependencies: '"hard"'
+
+      - name: Build site
+        run: pkgdown::build_site(new_process = FALSE, install = FALSE)
+        shell: Rscript {0}
