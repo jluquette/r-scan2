@@ -302,3 +302,48 @@ test_output <- function(pipeline.output,
 
     invisible(do.call(rbind, unname(results)))
 }
+
+
+# Cache for example_scan2(): R CMD check runs all examples in one R session,
+# so the ~40 s build happens once rather than once per help page.
+.example_cache <- new.env(parent=emptyenv())
+
+#' Small SCAN2 objects for examples
+#'
+#' Runs the full SCAN2 analysis on the tiny test data shipped with scan2
+#' (2 Mb of chromosome 22 from the legacy test set, hs37d5) and returns the
+#' result. Help page examples use it so that they run on real output.
+#'
+#' The first call takes about 40 seconds on one core; later calls in the same
+#' R session return the cached objects. Console output and the warnings that
+#' tiny data causes (e.g. mutation burdens that cannot be estimated reliably
+#' from 2 Mb) are suppressed. The data are far too small for any scientific
+#' use.
+#'
+#' @param summary If `TRUE`, return the [summary.SCAN2][summary.SCAN2-class]
+#'   of the object instead of the object.
+#' @return A [SCAN2][SCAN2-class] object, or its summary.
+#' @seealso [testpipe()], which builds the same object and checks it.
+#' @family testing
+#' @template ai-note
+#' @export
+#' @examples
+#' \donttest{
+#' x <- example_scan2()
+#' x
+#' }
+example_scan2 <- function(summary=FALSE) {
+    if (is.null(.example_cache$object)) {
+        utils::capture.output(
+            .example_cache$object <- suppressWarnings(
+                testpipe(test.data='legacy_tiny', legacy=FALSE, n.cores=1,
+                    rebuild.integrated.table=FALSE)))
+    }
+    if (!summary)
+        return(.example_cache$object)
+    if (is.null(.example_cache$summary)) {
+        utils::capture.output(
+            .example_cache$summary <- suppressWarnings(summary(.example_cache$object)))
+    }
+    .example_cache$summary
+}
