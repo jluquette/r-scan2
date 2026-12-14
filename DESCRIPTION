@@ -9,6 +9,7 @@ License: file LICENSE
 URL: https://github.com/jluquette/r-scan2
 BugReports: https://github.com/jluquette/r-scan2/issues
 Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
 Depends:
     R (>= 4.1),
     data.table,
