@@ -1467,7 +1467,9 @@ setMethod("gc_bias", "list", function(x) {
 #' Use it to look for copy number changes; [plot_binned_counts()] plots it.
 #'
 #' The single cell's binned counts are collapsed 100-fold, GC corrected and
-#' segmented (see [summarize_binned_counts()]). `type` picks the column:
+#' segmented (see [summarize_binned_counts()]). The SCAN2 pipeline makes 1 kb
+#' input bins, so the collapsed bins are typically 100 kb. `type` picks the
+#' column:
 #' * `"count"`: read count in the bin.
 #' * `"ratio"`: count relative to the mean.
 #' * `"ratio.gcnorm"`: ratio after GC correction.

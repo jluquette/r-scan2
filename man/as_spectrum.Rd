@@ -46,6 +46,7 @@ head(as_spectrum(f, eps=0.1))
 }
 \seealso{
 Other mutation signatures and signature-based rescue:
+\code{\link[=get_3mer]{get_3mer()}},
 \code{\link[=sbs96]{sbs96()}}
 }
 \concept{mutation signatures and signature-based rescue}

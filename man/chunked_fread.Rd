@@ -46,6 +46,9 @@ chunked_fread(header="chr\tpos", data=character(0))
 }
 \seealso{
 Other reading input tables:
+\code{\link[=annotate_gatk_counts]{annotate_gatk_counts()}},
+\code{\link[=gatk_resample_training_sites]{gatk_resample_training_sites()}},
+\code{\link[=read_gatk_1sample]{read_gatk_1sample()}},
 \code{\link[=read_tabix_header]{read_tabix_header()}}
 }
 \concept{reading input tables}

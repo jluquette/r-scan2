@@ -141,4 +141,8 @@ x <- example_scan2()
 write_vcf(x, file="h25.vcf", config=list(ref="/path/to/hs37d5.fa"))
 }
 }
+\seealso{
+Other file writing:
+\code{\link[=write_integrated_table]{write_integrated_table()}}
+}
 \concept{file writing}

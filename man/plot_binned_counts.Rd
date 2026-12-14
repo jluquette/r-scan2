@@ -69,8 +69,9 @@ for \code{type} (\code{garvin.ratio.gcnorm.ploidy} for \code{"cnv"}) and optiona
 Called to draw a plot; the return value is not meaningful.
 }
 \description{
-Plots a cell's read depth in large (about 100 kb, variable width) bins
-along the genome, chromosome by chromosome, with the segmented integer
+Plots a cell's read depth in large, variable-width bins along the genome
+(typically 100 kb for output from the SCAN2 pipeline; see
+\code{\link[=binned_counts]{binned_counts()}}), chromosome by chromosome, with the segmented integer
 copy number in red. These plots are meant to judge amplification
 quality, not to call somatic copy number changes.
 }

@@ -96,6 +96,9 @@ if (nzchar(Sys.which("tabix"))) {
 }
 \seealso{
 Other reading input tables:
-\code{\link[=chunked_fread]{chunked_fread()}}
+\code{\link[=annotate_gatk_counts]{annotate_gatk_counts()}},
+\code{\link[=chunked_fread]{chunked_fread()}},
+\code{\link[=gatk_resample_training_sites]{gatk_resample_training_sites()}},
+\code{\link[=read_gatk_1sample]{read_gatk_1sample()}}
 }
 \concept{reading input tables}

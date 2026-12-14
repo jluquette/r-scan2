@@ -562,7 +562,8 @@ plot_fdr <- function(fc, dps=c(10,20,30,60,100,200), target.fdr=0.1, div=2) {
 #'   for SNVs (used to fit the AB model), open for indels;
 #' * sequencing depth as vertical lines in the bottom fifth of the plot, with
 #'   the maximum depth printed and a dotted line at depth 30;
-#' * red lines at AB/2 and (1-AB)/2;
+#' * the lysis (pre-amplification) artifact model, one red line per
+#'   haplotype, at AB/2 and (1-AB)/2;
 #' * the target site's VAF as a green cross, and with
 #'   `show.all.candidates=TRUE` all other somatic candidates in red.
 #'
@@ -1512,8 +1513,9 @@ helper_plot_gc_bias <- function(gc.bias, binned.counts, separate=FALSE, max.nrow
 
 #' Plot binned read depth and copy number along the genome
 #'
-#' Plots a cell's read depth in large (about 100 kb, variable width) bins
-#' along the genome, chromosome by chromosome, with the segmented integer
+#' Plots a cell's read depth in large, variable-width bins along the genome
+#' (typically 100 kb for output from the SCAN2 pipeline; see
+#' [binned_counts()]), chromosome by chromosome, with the segmented integer
 #' copy number in red. These plots are meant to judge amplification
 #' quality, not to call somatic copy number changes.
 #'

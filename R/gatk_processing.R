@@ -6,6 +6,7 @@ gatk.meta.cols <- c(
     refnt='character',
     altnt='character'
 )
+#' @rdname read_table_1sample
 #' @export
 read_gatk_1sample <- function(path, sample.id, region=NULL, quiet=FALSE) {
     read_table_1sample(path=path, sample.id=sample.id, region=region,
@@ -42,6 +43,7 @@ integrated.table.meta.cols <- c(
     somatic.candidate='logical',
     resampled.training.site='logical'
 )
+#' @rdname read_table_1sample
 #' @export
 read_integrated_table_1sample <- function(path, sample.id, region=NULL, quiet=FALSE) {
     read_table_1sample(path=path, sample.id=sample.id, region=region,
@@ -59,7 +61,48 @@ read_integrated_table_1sample <- function(path, sample.id, region=NULL, quiet=FA
 # region can be a GRanges object with a single interval to read only
 # a subset of the GATK table. The table is tabix indexed, so this can
 # be done quickly.
+
+#' Read the columns of one sample from a multi-sample table
+#'
+#' Reads a tabix-indexed table with one block of columns per sample, keeping
+#' only the site columns and the three columns of one sample. This keeps
+#' memory low in projects with tens to hundreds of cells.
+#' `read_gatk_1sample()` reads a raw GATK table (as made by the SCAN2
+#' pipeline from HaplotypeCaller output); `read_integrated_table_1sample()`
+#' reads the integrated table made by [make_integrated_table()].
+#'
+#' The table's first `length(meta.cols)` columns are site columns. Each
+#' sample then has three columns: its genotype string, named by the sample,
+#' followed by its ref and alt read counts. The raw GATK table has 5 site
+#' columns (`chr`, `pos`, `dbsnp`, `refnt`, `altnt`); the integrated table
+#' has 28, from `chr` to `resampled.training.site`. Reading a `region` needs
+#' the `tabix` command line tool; without a region the whole file is read
+#' with `gunzip`.
+#'
+#' @param path Path to the bgzipped, tabix-indexed table.
+#' @param sample.id Name of the sample whose columns are read.
+#' @param meta.cols Named character vector of the site columns' types (as
+#'   for `colClasses`), in file order.
+#' @param region A [GenomicRanges::GRanges] with a single interval to read,
+#'   or `NULL` for the whole file.
+#' @param quiet If `FALSE`, print which columns are read.
+#' @return A [data.table::data.table] of the site columns, then the sample's
+#'   genotype column (named `sample.id`) and its read counts `scref` and
+#'   `scalt`.
+#' @family reading input tables
+#' @keywords internal
+#' @template ai-note
 #' @export
+#' @examples
+#' if (nzchar(Sys.which("tabix"))) {
+#'     f <- function(name) system.file("extdata", name, package="scan2")
+#'     region <- GenomicRanges::GRanges("22", IRanges::IRanges(30000000, 30100000))
+#'     print(read_gatk_1sample(f("legacy_tiny_mmq60.tab.gz"), sample.id="h25",
+#'         region=region, quiet=TRUE))
+#'     tab <- read_integrated_table_1sample(f("legacy_tiny_integrated_table.tab.gz"),
+#'         sample.id="h25", region=region, quiet=TRUE)
+#'     names(tab)
+#' }
 read_table_1sample <- function(path, sample.id, meta.cols, region=NULL, quiet=FALSE) {
     if (!quiet) cat("Importing GATK table..\n")
 
@@ -123,6 +166,7 @@ read_table_1sample <- function(path, sample.id, meta.cols, region=NULL, quiet=FA
 #          from other tissues).
 #
 # only `gatk.meta` is modified (by reference).
+#' @rdname annotate_gatk
 #' @export
 annotate_gatk_counts <- function(gatk.meta, gatk, bulk.sample, sc.samples, legacy=FALSE, quiet=FALSE) {
     col.strings <- colnames(gatk)
@@ -181,7 +225,126 @@ annotate_gatk_counts <- function(gatk.meta, gatk, bulk.sample, sc.samples, legac
 #
 # This can be slow with add.mutsig, particularly for indels. Best used
 # on chunked data.
+
+#' Annotate a raw GATK table for the integrated table
+#'
+#' These functions add the site annotations of the integrated table, one
+#' step each, to the site columns of a raw GATK table. They are the steps of
+#' [make_integrated_table()], run in this order on each chunk of the genome:
+#'
+#' 1. `annotate_gatk_counts()`: bulk genotype and read counts, and the total
+#'    single cell read counts.
+#' 2. `annotate_gatk()`: mutation type and mutation signature channel.
+#' 3. `annotate_gatk_lowmq()`: bulk alt reads at low mapping quality.
+#' 4. `annotate_gatk_phasing()`: phased genotype and germline training sites.
+#' 5. `annotate_gatk_panel()`: cross-sample panel counts.
+#' 6. `annotate_gatk_candidate_loci()`: somatic candidate sites.
+#'
+#' All modify the site table `gatk.meta` (or `gatk`) by reference.
+#'
+#' `annotate_gatk_counts()` takes the bulk's genotype, ref and alt counts
+#' from its sample columns and adds `bulk.gt`, `bref`, `balt`, `bulk.dp`,
+#' `bulk.af` and `bulk.binom.prob`, the one-sided binomial probability of so
+#' few bulk alt reads at 50% VAF (small for a mosaic in the bulk). It then
+#' sums ref and alt reads over the single cells into `tref` and `talt`, and
+#' counts cells with any alt read in `tcells`. With `legacy=TRUE`, as in
+#' SCAN-SNV, every sample but the bulk counts as a single cell, which
+#' misbehaves when extra cells or bulks were genotyped together.
+#'
+#' `annotate_gatk()` sets the table's key to `chr`, `pos`, `refnt`,
+#' `altnt` (which sorts it), adds `muttype` (`"snv"` if both alleles are one
+#' base, else `"indel"`) and, if `add.mutsig`, `mutsig`: the SBS96 channel
+#' of SNVs ([get_3mer()]) and the ID83 channel of indels (from
+#' SigProfilerMatrixGenerator). Mutation signatures need the genome's
+#' BSgenome package, SigProfilerMatrixGenerator and much memory, and are
+#' slow for indels.
+#'
+#' `annotate_gatk_lowmq()` adds `balt.lowmq`, the bulk alt read count from a
+#' GATK table made with a low minimum mapping quality. Sites not in that
+#' table get `NA`.
+#'
+#' `annotate_gatk_phasing()` adds `phased.gt` from a phasing table and
+#' `training.site`: germline SNPs that train the allele balance model.
+#' These are the phased hets (`0|1`, `1|0`) on diploid chromosomes and
+#' phased homozygous sites (`1|1`) on haploid chromosomes, with a bulk
+#' genotype. The join assumes phasing was restricted to biallelic sites.
+#'
+#' `annotate_gatk_panel()` joins the cross-sample panel's `nalleles`,
+#' `unique.donors`, `unique.cells`, `unique.bulks`, `max.out`, `sum.out` and
+#' `sum.bulk` by chromosome and position only, since sites that are
+#' biallelic in one sample are often multiallelic across many. Without a
+#' panel, all are 0, which cannot occur in real panel data.
+#'
+#' `annotate_gatk_candidate_loci()` adds `somatic.candidate`, for sites that
+#' pass the filters that do not depend on a particular single cell. In
+#' `"new"` mode a candidate has, for its mutation type, at most `max.bulk.alt`
+#' bulk alt reads (also at low mapping quality), bulk depth at least
+#' `min.bulk.dp`, `bulk.af` and `bulk.binom.prob` at most their maximums, a
+#' bulk genotype of `0/0` unless the bulk filters allow bulk support, at
+#' least 2 alt reads across single cells, no dbSNP ID, and no phasing
+#' information (so population SNPs missing from dbSNP are excluded). In
+#' `"legacy"` mode, as in the original SCAN2: at most `max.bulk.alt` bulk alt
+#' reads, bulk genotype `0/0`, no dbSNP ID and at least 2 alt reads.
+#'
+#' @param gatk.meta The site columns of a GATK table (a
+#'   [data.table::data.table]).
+#' @param gatk For `annotate_gatk_counts()`, the sample columns of the same
+#'   GATK table, three per sample (genotype, ref, alt). For the other
+#'   functions, the site table being annotated.
+#' @param bulk.sample Name of the matched bulk sample.
+#' @param sc.samples Names of the single cells analyzed.
+#' @param legacy If `TRUE`, count all samples but the bulk as single cells.
+#' @param quiet If `FALSE`, report the columns selected or lines read.
+#' @param genome.string Genome: `"hs37d5"`, `"hg38"` or `"mm10"`.
+#' @param add.mutsig If `TRUE`, add the `mutsig` column.
+#' @param path Path to the low mapping quality GATK table.
+#' @param bulk Name of the bulk sample in that table.
+#' @param region A [GenomicRanges::GRanges] with a single interval to read.
+#'   `annotate_gatk_panel()` also accepts `NULL` for the whole file.
+#' @param phasing.path Path to the bgzipped, tabix-indexed phasing table,
+#'   with 5 columns: chromosome (named `chr`), position, ref, alt and phased
+#'   genotype (`0|1`, `1|0`, `1|1` or `./.`).
+#' @param haploid.chroms Names of the chromosomes that are haploid in this
+#'   individual (see [haploid_chroms()]).
+#' @param panel.path Path to the bgzipped, tabix-indexed cross-sample panel,
+#'   or `NULL`.
+#' @param snv.min.bulk.dp,indel.min.bulk.dp Minimum bulk depth.
+#' @param snv.max.bulk.alt,indel.max.bulk.alt Maximum bulk alt reads.
+#' @param snv.max.bulk.af,indel.max.bulk.af Maximum bulk VAF (1 disables the
+#'   filter).
+#' @param snv.max.bulk.binom.prob,indel.max.bulk.binom.prob Maximum
+#'   `bulk.binom.prob` (1 disables the filter).
+#' @param mode `"new"` or `"legacy"` candidate definition.
+#' @return All are called for their side effect on the site table.
+#'   `annotate_gatk_counts()`, `annotate_gatk_phasing()` and
+#'   `annotate_gatk_candidate_loci()` return it; the others return it or
+#'   `NULL` invisibly. `annotate_gatk_phasing()` stops if the phasing table
+#'   does not have 5 columns or has other genotypes.
+#' @family reading input tables
+#' @keywords internal
+#' @template ai-note
 #' @export
+#' @examples
+#' if (nzchar(Sys.which("tabix"))) {
+#'     f <- function(...) system.file("extdata", paste0("legacy_tiny_", ...), package="scan2")
+#'     region <- GenomicRanges::GRanges("22", IRanges::IRanges(30000000, 31999999))
+#'     gatk <- read_tabix_data(f("mmq60.tab.gz"), region=region,
+#'         colClasses=list(character=c("chr", "refnt", "altnt"), integer="pos"))
+#'     sites <- gatk[, 1:5]
+#'     samples <- gatk[, -(1:5)]
+#'     annotate_gatk_counts(sites, samples, bulk.sample="hunamp", sc.samples="h25", quiet=TRUE)
+#'     annotate_gatk(sites, genome.string="hs37d5", add.mutsig=FALSE)
+#'     annotate_gatk_lowmq(sites, path=f("mmq1.tab.gz"), bulk="hunamp", region=region, quiet=TRUE)
+#'     annotate_gatk_phasing(sites, phasing.path=f("phase_info.tab.gz"), region=region,
+#'         haploid.chroms=NULL, quiet=TRUE)
+#'     annotate_gatk_panel(sites, panel.path=f("cross_sample_panel.tab.gz"), region=region,
+#'         quiet=TRUE)
+#'     annotate_gatk_candidate_loci(sites,
+#'         snv.min.bulk.dp=11, snv.max.bulk.alt=0, snv.max.bulk.af=1, snv.max.bulk.binom.prob=1,
+#'         indel.min.bulk.dp=11, indel.max.bulk.alt=0, indel.max.bulk.af=1,
+#'         indel.max.bulk.binom.prob=1)
+#'     sites[, .N, by=.(muttype, training.site, somatic.candidate)]
+#' }
 annotate_gatk <- function(gatk, genome.string, add.mutsig=TRUE) {
     data.table::setkey(gatk, chr, pos, refnt, altnt)
 
@@ -210,6 +373,7 @@ annotate_gatk <- function(gatk, genome.string, add.mutsig=TRUE) {
 
 
 # 'gatk' is a data.table to be modified by reference
+#' @rdname annotate_gatk
 #' @export
 annotate_gatk_lowmq <- function(gatk, path, bulk, region, quiet=FALSE) {
     lowmq <- read_gatk_1sample(path, sample.id=bulk, region=region, quiet=quiet)
@@ -232,6 +396,7 @@ annotate_gatk_lowmq <- function(gatk, path, bulk, region, quiet=FALSE) {
 # To annotate phasing status (phased.hap1, phased.hap2) the estimated
 # phase needs to be joined to a single cell table with alt and ref read
 # counts. Based on phase, (alt,ref) maps to either (hap1,hap2) or (hap2,hap1).
+#' @rdname annotate_gatk
 #' @export
 annotate_gatk_phasing <- function(gatk, phasing.path, region, haploid.chroms, quiet=FALSE) {
     phase.data <- read_tabix_data(path=phasing.path, region=region, quiet=quiet,
@@ -264,6 +429,7 @@ annotate_gatk_phasing <- function(gatk, phasing.path, region, haploid.chroms, qu
 # not throw off filters) will be joined. this is easily discernable from
 # real data since unique.donors can never be <1 for any non-ref site in
 # this sample (the donor would include this one).
+#' @rdname annotate_gatk
 #' @export
 annotate_gatk_panel <- function(gatk, panel.path, region=NULL, quiet=FALSE) {
     if (!is.null(panel.path)) {
@@ -302,6 +468,7 @@ annotate_gatk_panel <- function(gatk, panel.path, region=NULL, quiet=FALSE) {
 #
 # Any filter not dependent on specific single cell info (e.g., min.bulk.dp)
 # should be applied here.
+#' @rdname annotate_gatk
 #' @export
 annotate_gatk_candidate_loci <- function(gatk, snv.min.bulk.dp, snv.max.bulk.alt, snv.max.bulk.af, snv.max.bulk.binom.prob, indel.min.bulk.dp, indel.max.bulk.alt, indel.max.bulk.af, indel.max.bulk.binom.prob, mode=c('new', 'legacy'))
 {
@@ -366,7 +533,47 @@ annotate_gatk_candidate_loci <- function(gatk, snv.min.bulk.dp, snv.max.bulk.alt
 #      CIGAR op filters (indel ops) is actually incorrect either way.
 # In any case, this likely has a relatively insignificant effect so we are leaving it as
 # it was in legacy calling for now.
+
+#' Choose the resampled germline training sites
+#'
+#' Selects, for SNVs and indels separately, a subset of germline training
+#' sites whose distances to the nearest other training site match the
+#' distances of somatic candidates to their nearest training site (see
+#' [resample_germline()]), and marks them in a `resampled.training.site`
+#' column. The SCAN2 pipeline runs this once on the whole integrated table
+#' (in [make_integrated_table()]) so that every cell uses the same set.
+#' Resampled sites are used to estimate sensitivity and as the null sites of
+#' the CIGAR filters.
+#'
+#' Training sites close to other training sites get better allele balance
+#' estimates than typical somatic candidates, so using all of them would
+#' overestimate sensitivity. As in legacy SCAN2, indels are resampled
+#' against germline indel training sites, although the allele balance model
+#' is fit only to SNPs; the effect is likely small.
+#'
+#' @param gatk The integrated table: a [data.table::data.table] with all
+#'   site columns of the integrated table except `resampled.training.site`,
+#'   then the sample columns. Modified by reference.
+#' @param M Rejection sampling constant; larger values keep fewer sites. See
+#'   [resample_germline()].
+#' @param seed Random seed, for reproducible selection.
+#' @return A list with elements `snv` and `indel`, each the result of
+#'   [resample_germline()]. `gatk` gains the logical column
+#'   `resampled.training.site` (`FALSE` for non-training sites), moved to
+#'   the end of the site columns.
+#' @family reading input tables
+#' @keywords internal
+#' @template ai-note
 #' @export
+#' @examples
+#' if (nzchar(Sys.which("tabix"))) {
+#'     path <- system.file("extdata", "legacy_tiny_integrated_table.tab.gz", package="scan2")
+#'     inttab <- read_tabix_data(path)
+#'     inttab[, resampled.training.site := NULL]   # choose them again
+#'     details <- gatk_resample_training_sites(inttab, M=20, seed=0)
+#'     print(inttab[training.site == TRUE, table(muttype, resampled.training.site)])
+#'     head(details$snv$selection)
+#' }
 gatk_resample_training_sites <- function(gatk, M=20, seed=0) {
     ret <- list()
 
@@ -399,7 +606,36 @@ gatk_resample_training_sites <- function(gatk, M=20, seed=0) {
 
 # Write, bgzip and tabix index the integrated table
 # 'out.tab' is TEMPORARY. The final file is out.tab.gz.
+
+#' Write the integrated table
+#'
+#' Writes the integrated table made by [make_integrated_table()] as a
+#' tab-separated file, compresses it with bgzip and indexes it with tabix,
+#' so that it can be read by region.
+#'
+#' The header line starts with `#` so that tabix skips it. The uncompressed
+#' file `out.tab` is left in place.
+#'
+#' @param inttab The integrated table, a [data.table::data.table] whose
+#'   first two columns are chromosome and position.
+#' @param out.tab Path for the uncompressed table.
+#' @param out.tab.gz Path for the compressed table. Note that the default is
+#'   the fixed name `"out.tab.gz"` in the working directory, not `out.tab`
+#'   with `.gz` added.
+#' @param overwrite If `FALSE`, stop if either output file exists.
+#' @return The path of the tabix index (`out.tab.gz` with `.tbi` added), as
+#'   returned by [Rsamtools::indexTabix()].
+#' @family file writing
+#' @keywords internal
+#' @template ai-note
 #' @export
+#' @examples
+#' if (nzchar(Sys.which("tabix"))) {
+#'     path <- system.file("extdata", "legacy_tiny_integrated_table.tab.gz", package="scan2")
+#'     inttab <- read_tabix_data(path)
+#'     out <- tempfile(fileext=".tab")
+#'     write_integrated_table(inttab, out.tab=out, out.tab.gz=paste0(out, ".gz"))
+#' }
 write_integrated_table <- function(inttab, out.tab,
     out.tab.gz=paste0('out.tab', '.gz'), overwrite=FALSE)
 {
