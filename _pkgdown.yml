@@ -1,0 +1,74 @@
+template:
+  bootstrap: 5
+
+reference:
+- title: SCAN2 objects
+  desc: >
+    Build a SCAN2 object for one single cell and run the pipeline steps
+    on it.
+  contents:
+  - 'has_concept("scan2 objects: building and pipeline steps")'
+- title: Running the pipeline
+  desc: Entry points used by the SCAN2 Snakemake pipeline.
+  contents:
+  - 'has_concept("pipeline entry points")'
+- title: Data access
+  desc: Get calls, tables and model fits out of SCAN2 objects.
+  contents:
+  - 'has_concept("scan2 object data access")'
+- title: Printing
+  contents:
+  - 'has_concept("printing")'
+- title: Summary objects
+  desc: Small summaries of SCAN2 objects, for analyses of many cells.
+  contents:
+  - 'has_concept("summary objects")'
+- title: Plotting
+  contents:
+  - 'has_concept("plotting")'
+- title: Sensitivity and mutation burden
+  contents:
+  - 'has_concept("sensitivity and mutation burden")'
+- title: Mutation signatures and signature-based rescue
+  contents:
+  - 'has_concept("mutation signatures and signature-based rescue")'
+- title: Parameter sweeps
+  desc: See how calls and burdens change with calling parameters.
+  contents:
+  - 'has_concept("parameter sweeps")'
+- title: Shared mutations
+  contents:
+  - 'has_concept("shared mutations")'
+- title: Permutations
+  contents:
+  - 'has_concept("permutations")'
+- title: Allele balance model, Gaussian process fitting
+  contents:
+  - 'has_concept("allele balance model: gaussian process fitting")'
+- title: Allele balance model, estimates at candidate sites
+  contents:
+  - 'has_concept("allele balance model: estimates at candidate sites")'
+- title: Mutation models and FDR
+  contents:
+  - 'has_concept("mutation models and fdr")'
+- title: CIGAR filters
+  contents:
+  - 'has_concept("cigar filters")'
+- title: Depth and callable regions
+  contents:
+  - 'has_concept("depth and callable regions")'
+- title: Copy number (binned counts)
+  contents:
+  - 'has_concept("copy number (binned counts)")'
+- title: Genomes and regions
+  contents:
+  - 'has_concept("genomes and regions")'
+- title: Reading input tables
+  contents:
+  - 'has_concept("reading input tables")'
+- title: Writing files
+  contents:
+  - 'has_concept("file writing")'
+- title: Testing
+  contents:
+  - 'has_concept("testing")'
