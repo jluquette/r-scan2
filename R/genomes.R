@@ -90,7 +90,10 @@ get_gbp_by_genome <- function(object) {
 #' @param genome Genome string: one of `"hs37d5"`, `"hg38"` or `"mm10"`.
 #' @param update If `TRUE`, fetch the Seqinfo again from NCBI or UCSC and
 #'   overwrite the copy in the installed scan2 package. Needs internet access
-#'   and write access to the package's installation directory.
+#'   and write access to the package's installation directory. This is
+#'   intended: it lets an installation pick up current Seqinfo when another
+#'   Bioconductor package has been updated and no longer matches the copy
+#'   shipped with scan2.
 #' @return A [GenomeInfoDb::Seqinfo] object.
 #' @family genomes and regions
 #' @template ai-note

@@ -14,7 +14,10 @@ genome_string_to_seqinfo_object(
 
 \item{update}{If \code{TRUE}, fetch the Seqinfo again from NCBI or UCSC and
 overwrite the copy in the installed scan2 package. Needs internet access
-and write access to the package's installation directory.}
+and write access to the package's installation directory. This is
+intended: it lets an installation pick up current Seqinfo when another
+Bioconductor package has been updated and no longer matches the copy
+shipped with scan2.}
 }
 \value{
 A \link[GenomeInfoDb:Seqinfo]{GenomeInfoDb::Seqinfo} object.
