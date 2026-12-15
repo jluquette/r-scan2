@@ -15,7 +15,6 @@ abmodel_fit_one_chrom(
   n.tiles = 250,
   refine.n.steps = 4,
   refine.top.n = 50,
-  logp.samples.per.step = 20000,
   hsnp.tile.downsample.seed = 1,
   alim = c(-7, 2),
   blim = c(2, 4),
@@ -49,8 +48,6 @@ SNPs.}
 
 \item{refine.top.n}{Number of best parameter sets that set the ranges
 of the next step.}
-
-\item{logp.samples.per.step}{Not used.}
 
 \item{hsnp.tile.downsample.seed}{Random seed for choosing tiles.}
 

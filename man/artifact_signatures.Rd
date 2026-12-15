@@ -17,9 +17,7 @@ Named numeric vectors of channel probabilities that sum to 1:
 
 Other signatures can be given to \code{\link[=mutsig_rescue]{mutsig_rescue()}} in the same format, as
 made by \code{as_spectrum(sbs96(x))} or \code{as_spectrum(id83(x))} (see
-\code{\link[=as_spectrum]{as_spectrum()}}).
-Load them with \code{utils::data()}: scan2's own \code{\link[=data]{data()}} generic, for SCAN2
-objects, hides \code{utils::data()} once scan2 is attached.
+\code{\link[=as_spectrum]{as_spectrum()}}). Load them with \code{\link[utils:data]{utils::data()}}.
 }
 \source{
 Luquette et al. 2022.
@@ -35,9 +33,9 @@ from the scan2 source code and its comments, and reviewed by the package
 author.
 }
 \examples{
-utils::data(snv.artifact.signature.v3)
+data(snv.artifact.signature.v3)
 head(sort(snv.artifact.signature.v3, decreasing=TRUE))
-utils::data(indel.artifact.signature.v1)
+data(indel.artifact.signature.v1)
 sum(indel.artifact.signature.v1)
 }
 \seealso{

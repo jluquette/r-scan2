@@ -4,6 +4,7 @@
 \alias{training}
 \alias{training,SCAN2-method}
 \alias{training,summary.SCAN2-method}
+\alias{training,list-method}
 \alias{helper_training}
 \title{Germline heterozygous sites used to train the allele balance model}
 \usage{
@@ -13,23 +14,24 @@ training(object, muttype = c("both", "snv", "indel"))
 
 \S4method{training}{summary.SCAN2}(object, muttype = c("both", "snv", "indel"))
 
-helper_training(data, single.cell, muttype = c("both", "snv", "indel"))
+\S4method{training}{list}(object, muttype = c("both", "snv", "indel"))
+
+helper_training(data, muttype = c("both", "snv", "indel"))
 }
 \arguments{
 \item{object}{A \link[=SCAN2-class]{SCAN2} or
-\link[=summary.SCAN2-class]{summary.SCAN2} object.}
+\link[=summary.SCAN2-class]{summary.SCAN2} object, or a non-empty list of
+either.}
 
 \item{muttype}{Which site type to return: \code{"both"}, \code{"snv"} or
 \code{"indel"}.}
 
 \item{data}{A data.table of sites with columns \code{training.site} and
 \code{muttype}.}
-
-\item{single.cell}{Unused.}
 }
 \value{
 A data.table with one row per training site, with all columns of
-\code{\link[=data]{data()}}.
+\code{\link[=dat]{dat()}}.
 }
 \description{
 Returns the training sites: germline heterozygous SNPs (hSNPs) and indels
@@ -37,9 +39,10 @@ Returns the training sites: germline heterozygous SNPs (hSNPs) and indels
 hSNPs, and resampled training sites are used to estimate sensitivity.
 }
 \details{
-Training sites are the rows of \code{\link[=data]{data()}} with \code{training.site == TRUE}.
+Training sites are the rows of \code{\link[=dat]{dat()}} with \code{training.site == TRUE}.
 Germline indels are marked as training sites but are not used to fit the
-allele balance model. There is no list method.
+allele balance model. For a list, the sites of all cells are stacked;
+the \code{sample} column tells them apart.
 
 \code{helper_training()} does the selection on a plain table.
 }
@@ -63,7 +66,7 @@ Other scan2 object data access:
 \code{\link[=binned_counts]{binned_counts()}},
 \code{\link[=callstats]{callstats()}},
 \code{\link[=config]{config()}},
-\code{\link[=data]{data()}},
+\code{\link[=dat]{dat()}},
 \code{\link[=dp_distn]{dp_distn()}},
 \code{\link[=dptab]{dptab()}},
 \code{\link[=gc_bias]{gc_bias()}},

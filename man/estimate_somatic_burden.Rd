@@ -6,10 +6,8 @@
 \usage{
 estimate_somatic_burden(
   fc,
-  min.s = 1,
   max.s = 5000,
   n.subpops = 10,
-  display = FALSE,
   rough.interval = 0.99
 )
 }
@@ -17,13 +15,9 @@ estimate_somatic_burden(
 \item{fc}{A list with \code{g}, germline VAF bin counts, and \code{s}, candidate
 VAF bin counts (see \code{\link[=bin_afs]{bin_afs()}}).}
 
-\item{min.s}{Not used.}
-
 \item{max.s}{Largest number of true mutations considered (exclusive).}
 
 \item{n.subpops}{Number of values above 100 tried.}
-
-\item{display}{Not used.}
 
 \item{rough.interval}{Width of the rough interval.}
 }

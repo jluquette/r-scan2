@@ -213,7 +213,7 @@ setMethod("mean_coverage", "summary.SCAN2", function(x, include.sex.chroms=FALSE
 #' @rdname mean_coverage
 setMethod("mean_coverage", "list", function(x, include.sex.chroms=FALSE) {
     check_scan2_list(x)
-    do.call(rbind, lapply(setNames(x, name(x)), mean_coverage))
+    do.call(rbind, lapply(setNames(x, name(x)), mean_coverage, include.sex.chroms=include.sex.chroms))
 })
 
 #' @rdname mean_coverage

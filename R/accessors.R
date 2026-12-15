@@ -268,15 +268,17 @@ setMethod("target_fdr", "list", function(x) {
 #' By default only the autosomal table is returned. The sex chromosome tables
 #' are stored separately and are added when `include.sex.chroms=TRUE`.
 #' Summary objects store the tables compressed; they are decompressed on
-#' access. There is no list method.
+#' access. For a list, the tables are returned in a named list, one per
+#' cell, because their sizes can differ.
 #'
 #' @param x A [SCAN2][SCAN2-class] or [summary.SCAN2][summary.SCAN2-class]
-#'   object with a depth profile.
+#'   object with a depth profile, or a non-empty list of either.
 #' @param include.sex.chroms If `TRUE`, add the counts for the sex
 #'   chromosomes to the autosomal table.
 #' @return A numeric matrix (a `table` for `SCAN2` objects) of position
 #'   counts. When `include.sex.chroms=TRUE` but the object has no sex
-#'   chromosome tables, an empty numeric vector.
+#'   chromosome tables, an empty numeric vector. For a list, a list of these
+#'   named by cell.
 #' @family scan2 object data access
 #' @template ai-note
 #' @export
@@ -303,6 +305,12 @@ setMethod("dptab", "summary.SCAN2", function(x, include.sex.chroms=FALSE) {
     dptab
 })
 
+#' @rdname dptab
+setMethod("dptab", "list", function(x, include.sex.chroms=FALSE) {
+    check_scan2_list(x)
+    lapply(setNames(x, name(x)), dptab, include.sex.chroms=include.sex.chroms)
+})
+
 
 #' Number of base pairs with enough depth to call mutations
 #'
@@ -322,9 +330,9 @@ setMethod("dptab", "summary.SCAN2", function(x, include.sex.chroms=FALSE) {
 #' `helper_analyzable_basepairs()` does the counting on a depth table and a
 #' list of static filter parameters.
 #'
-#' @param x For `analyzable_basepairs()`: a [SCAN2][SCAN2-class] object, a
+#' @param x A [SCAN2][SCAN2-class] object, a
 #'   [summary.SCAN2][summary.SCAN2-class] object, or a non-empty list of
-#'   either. For `helper_analyzable_basepairs()`: unused.
+#'   either.
 #' @param include.sex.chroms If `TRUE`, include the sex chromosomes. By
 #'   default only autosomes are counted.
 #' @param dptab A depth table as returned by [dptab()]: rows are single cell
@@ -351,12 +359,12 @@ setMethod("dptab", "summary.SCAN2", function(x, include.sex.chroms=FALSE) {
 setGeneric("analyzable_basepairs", function(x, include.sex.chroms=FALSE) standardGeneric("analyzable_basepairs"))
 #' @rdname analyzable_basepairs
 setMethod("analyzable_basepairs", "SCAN2", function(x, include.sex.chroms=FALSE) {
-    helper_analyzable_basepairs(x, dptab=dptab(x, include.sex.chroms=include.sex.chroms), sfps=x@static.filter.params)
+    helper_analyzable_basepairs(dptab=dptab(x, include.sex.chroms=include.sex.chroms), sfps=x@static.filter.params)
 })
 
 #' @rdname analyzable_basepairs
 setMethod("analyzable_basepairs", "summary.SCAN2", function(x, include.sex.chroms=FALSE) {
-    helper_analyzable_basepairs(x, dptab=dptab(x, include.sex.chroms=include.sex.chroms), sfps=x@static.filters$params)
+    helper_analyzable_basepairs(dptab=dptab(x, include.sex.chroms=include.sex.chroms), sfps=x@static.filters$params)
 })
 
 #' @rdname analyzable_basepairs
@@ -367,7 +375,7 @@ setMethod("analyzable_basepairs", "list", function(x, include.sex.chroms=FALSE) 
 
 #' @rdname analyzable_basepairs
 #' @export
-helper_analyzable_basepairs <- function(x, dptab, sfps) {
+helper_analyzable_basepairs <- function(dptab, sfps) {
     sfp <- sfps$snv
     if (sfp$min.sc.dp == 0)
         warning('minimum single cell depth for SNV calling set to 0, analyzable basepairs may be > bulk accessible basepairs')
@@ -597,7 +605,7 @@ helper_ab_fits <- function(ab.params, single.cell, type=c('chromosome', 'mean'),
 #'
 #' For a [SCAN2][SCAN2-class] object this is the whole `@gatk` table, and
 #' `type="filtered"` changes nothing. A [summary.SCAN2][summary.SCAN2-class]
-#' object keeps only a subset of sites, compressed, and `data()`
+#' object keeps only a subset of sites, compressed, and `dat()`
 #' decompresses it, which takes a moment.
 #'
 #' `type="shared"` returns fewer columns, enough to look for mutations
@@ -607,13 +615,17 @@ helper_ab_fits <- function(ab.params, single.cell, type=c('chromosome', 'mean'),
 #' `training.pass`. For a summary object it also adds the larger set of
 #' sites kept for this purpose, without duplicates, sorted by position.
 #'
-#' When scan2 is attached, this generic masks [utils::data()]; call
-#' `utils::data()` to load package datasets.
+#' Before version 2.0 this accessor was called `data()`. It was renamed
+#' because that name masked [utils::data()].
 #'
-#' `helper_data()` does the column selection on a plain table.
+#' For a list, the tables of all cells are stacked; the `sample` column
+#' tells them apart. With full SCAN2 objects this table is very large.
+#'
+#' `helper_dat()` does the column selection on a plain table.
 #'
 #' @param object A [SCAN2][SCAN2-class] or
-#'   [summary.SCAN2][summary.SCAN2-class] object.
+#'   [summary.SCAN2][summary.SCAN2-class] object, or a non-empty list of
+#'   either.
 #' @param type `"filtered"` for all columns, or `"shared"` for the reduced
 #'   columns (and, for summaries, extra sites) described in Details.
 #' @param add.sample.column If `TRUE`, add a first column `sample` with the
@@ -629,29 +641,29 @@ helper_ab_fits <- function(ab.params, single.cell, type=c('chromosome', 'mean'),
 #' @export
 #' @examples
 #' x <- example_scan2()
-#' d <- data(x)
+#' d <- dat(x)
 #' dim(d)
 #' head(d[, .(sample, chr, pos, refnt, altnt, muttype, af, dp, pass)])
 #'
 #' s <- example_scan2(summary=TRUE)
-#' head(data(s, type="shared"))
-setGeneric("data", function(object, type=c('filtered', 'shared'), add.sample.column=TRUE) standardGeneric("data"))
-#' @rdname data
-setMethod("data", "SCAN2", function(object, type=c('filtered', 'shared'), add.sample.column=TRUE) {
-    helper_data(object@gatk, single.cell=name(object), type=type, add.sample.column=add.sample.column)
+#' head(dat(s, type="shared"))
+setGeneric("dat", function(object, type=c('filtered', 'shared'), add.sample.column=TRUE) standardGeneric("dat"))
+#' @rdname dat
+setMethod("dat", "SCAN2", function(object, type=c('filtered', 'shared'), add.sample.column=TRUE) {
+    helper_dat(object@gatk, single.cell=name(object), type=type, add.sample.column=add.sample.column)
 })
 
-#' @rdname data
-setMethod("data", "summary.SCAN2", function(object, type=c('filtered', 'shared'), add.sample.column=TRUE) {
+#' @rdname dat
+setMethod("dat", "summary.SCAN2", function(object, type=c('filtered', 'shared'), add.sample.column=TRUE) {
     type <- match.arg(type)
 
-    ret <- helper_data(decompress_dt(object@gatk), single.cell=name(object), type=type, add.sample.column=add.sample.column)
+    ret <- helper_dat(decompress_dt(object@gatk), single.cell=name(object), type=type, add.sample.column=add.sample.column)
     if (type == 'shared') {
         ordered.chroms <- ret[!duplicated(chr),chr]
         # N.B. for type=shared, the number of columns taken from GATK is a subset.
-        # This is already handled by helper_data(type), so the rbind below succeeds.
+        # This is already handled by helper_dat(type), so the rbind below succeeds.
         ret <- rbind(ret,
-            helper_data(decompress_dt(object@gatk.shared), single.cell=name(object), type=type, add.sample.column=add.sample.column))
+            helper_dat(decompress_dt(object@gatk.shared), single.cell=name(object), type=type, add.sample.column=add.sample.column))
         # remove duplicate rows and sort table
         ret <- ret[!duplicated(paste(chr, pos, refnt, altnt))]
         ret[, chr := factor(chr, levels=ordered.chroms, ordered=TRUE)]
@@ -661,9 +673,15 @@ setMethod("data", "summary.SCAN2", function(object, type=c('filtered', 'shared')
     ret
 })
 
-#' @rdname data
+#' @rdname dat
+setMethod("dat", "list", function(object, type=c('filtered', 'shared'), add.sample.column=TRUE) {
+    check_scan2_list(object)
+    rbindlist(lapply(object, dat, type=type, add.sample.column=add.sample.column), fill=TRUE)
+})
+
+#' @rdname dat
 #' @export
-helper_data <- function(tab, single.cell, type=c('filtered', 'shared'), add.sample.column=TRUE) {
+helper_dat <- function(tab, single.cell, type=c('filtered', 'shared'), add.sample.column=TRUE) {
     type <- match.arg(type)
     if (type == 'filtered') {
         if (add.sample.column)
@@ -701,7 +719,7 @@ helper_data <- function(tab, single.cell, type=c('filtered', 'shared'), add.samp
 #' @param passtype `"vafbased"`, `"rescued"` or `"any"`; see Details.
 #' @param combine.mnv If `TRUE`, merge adjacent SNV calls into MNVs.
 #' @return A data.table with one row per call: a `sample` column followed by
-#'   all columns of [data()]. If there are no calls, a table with 0 rows and
+#'   all columns of [dat()]. If there are no calls, a table with 0 rows and
 #'   the same columns.
 #' @family scan2 object data access
 #' @template ai-note
@@ -721,14 +739,14 @@ setMethod("passing", "SCAN2", function(x, muttype=c('both', 'snv', 'indel'), pas
         mt <-c('snv', 'indel')
     passtype <- match.arg(passtype)
 
-    # Don't add the sample column to the ENTIRE @gatk table in data(), instead
+    # Don't add the sample column to the ENTIRE @gatk table in dat(), instead
     # add it after filtering down to only pass=TRUE sites.
     if (passtype == 'vafbased')
-        ret <- data(x, add.sample.column=FALSE)[pass == TRUE & muttype %in% mt]
+        ret <- dat(x, add.sample.column=FALSE)[pass == TRUE & muttype %in% mt]
     else if (passtype == 'rescued')
-        ret <- data(x, add.sample.column=FALSE)[rescue == TRUE & muttype %in% mt]
+        ret <- dat(x, add.sample.column=FALSE)[rescue == TRUE & muttype %in% mt]
     else if (passtype == 'any')
-        ret <- data(x, add.sample.column=FALSE)[pass == TRUE | rescue == TRUE & muttype %in% mt]
+        ret <- dat(x, add.sample.column=FALSE)[pass == TRUE | rescue == TRUE & muttype %in% mt]
     
     zero.rows <- nrow(ret) == 0
 
@@ -764,7 +782,7 @@ setMethod("passing", "summary.SCAN2", function(x, muttype=c('both', 'snv', 'inde
     else if (passtype == 'any')
         ret <- x@gatk.calls[pass == TRUE | rescue == TRUE & muttype %in% mt]
 
-    # see data(SCAN2) above for why this is done
+    # see dat(SCAN2) above for why this is done
     zero.rows <- nrow(ret) == 0
     if (!zero.rows && combine.mnv && 'snv' %in% mt)
         ret <- helper_combine_mnv(ret)
@@ -855,8 +873,8 @@ setMethod("rescued", "list", function(x, muttype=c('both', 'snv', 'indel'))
 setGeneric("rescue_candidates", function(x, muttype=c('both', 'snv', 'indel')) standardGeneric("rescue_candidates"))
 #' @rdname rescue_candidates
 setMethod("rescue_candidates", "SCAN2", function(x, muttype=c('both', 'snv', 'indel')) {
-    ret <- helper_rescue_candidates(data(x, add.sample.column=FALSE), muttype=muttype)
-    # see data(SCAN2) above for why this is done
+    ret <- helper_rescue_candidates(dat(x, add.sample.column=FALSE), muttype=muttype)
+    # see dat(SCAN2) above for why this is done
     zero.rows <- nrow(ret) == 0
     ret <- data.table(sample=name(x), ret)
     if (zero.rows)
@@ -925,7 +943,7 @@ setMethod("all_calls", "list", function(x, muttype=c('both', 'snv', 'indel'))
 #'   (2024). It is more sensitive than `"calls"` because only one cell needs
 #'   to call the mutation, but it only finds 2-way sharing.
 #'
-#' The classifier decompresses [data()] with `type="shared"` for every
+#' The classifier decompresses [dat()] with `type="shared"` for every
 #' object at once: about 20 MB per summary object and about 500 MB per full
 #' `SCAN2` object, plus about 1 GB while comparing a pair. Prefer summary
 #' objects, and use fewer than about 25 full objects.
@@ -968,10 +986,10 @@ setMethod("shared", 'list', function(x, muttype=c('both', 'snv', 'indel'), metho
         # Uncompress everything once and take a small subset of the columns.
         # For summary.SCAN2 objects, typically ~20 Mb of RAM per object, easily scalable to 100s of objects.
         # For SCAN2 objects, typically ~500 Mb of RAM per object, so limit analyses to <25 objects.
-        # Note that the inner loop creates approx. 2 data() copies at a time, so ~1 Gb of temp
+        # Note that the inner loop creates approx. 2 dat() copies at a time, so ~1 Gb of temp
         # memory usage per comparison.
         datas <- lapply(x, function(object) {
-            ret <- data(object, type='shared')[muttype %in% allowed.muttypes]
+            ret <- dat(object, type='shared')[muttype %in% allowed.muttypes]
             # index tables once to avoid rekeying by merge() O(N^2) times
             # shared_classifier() requires that setindex() has been called
             setindex(ret, chr, pos, refnt, altnt)
@@ -997,21 +1015,22 @@ setMethod("shared", 'list', function(x, muttype=c('both', 'snv', 'indel'), metho
 #' (hIndels) whose phase is known. The allele balance model is trained on the
 #' hSNPs, and resampled training sites are used to estimate sensitivity.
 #'
-#' Training sites are the rows of [data()] with `training.site == TRUE`.
+#' Training sites are the rows of [dat()] with `training.site == TRUE`.
 #' Germline indels are marked as training sites but are not used to fit the
-#' allele balance model. There is no list method.
+#' allele balance model. For a list, the sites of all cells are stacked;
+#' the `sample` column tells them apart.
 #'
 #' `helper_training()` does the selection on a plain table.
 #'
 #' @param object A [SCAN2][SCAN2-class] or
-#'   [summary.SCAN2][summary.SCAN2-class] object.
+#'   [summary.SCAN2][summary.SCAN2-class] object, or a non-empty list of
+#'   either.
 #' @param muttype Which site type to return: `"both"`, `"snv"` or
 #'   `"indel"`.
 #' @param data A data.table of sites with columns `training.site` and
 #'   `muttype`.
-#' @param single.cell Unused.
 #' @return A data.table with one row per training site, with all columns of
-#'   [data()].
+#'   [dat()].
 #' @family scan2 object data access
 #' @template ai-note
 #' @export
@@ -1023,17 +1042,23 @@ setMethod("shared", 'list', function(x, muttype=c('both', 'snv', 'indel'), metho
 setGeneric("training", function(object, muttype=c('both', 'snv', 'indel')) standardGeneric("training"))
 #' @rdname training
 setMethod("training", "SCAN2", function(object, muttype=c('both', 'snv', 'indel')) {
-    helper_training(data=data(object), muttype=muttype, single.cell=name(object))
+    helper_training(data=dat(object), muttype=muttype)
 })
 
 #' @rdname training
 setMethod("training", "summary.SCAN2", function(object, muttype=c('both', 'snv', 'indel')) {
-    helper_training(data=data(object), muttype=muttype, single.cell=name(object))
+    helper_training(data=dat(object), muttype=muttype)
+})
+
+#' @rdname training
+setMethod("training", "list", function(object, muttype=c('both', 'snv', 'indel')) {
+    check_scan2_list(object)
+    rbindlist(lapply(object, training, muttype=muttype), fill=TRUE)
 })
 
 #' @rdname training
 #' @export
-helper_training <- function(data, single.cell, muttype=c('both', 'snv', 'indel')) {
+helper_training <- function(data, muttype=c('both', 'snv', 'indel')) {
     mt <- match.arg(muttype)
 
     if (mt == 'both')
@@ -1695,7 +1720,7 @@ setMethod("mnv", "list", function(x, max.read.diff=2) {
 #' @export
 helper_mnv <- function(tab, max.read.diff=2, return.rowids=FALSE, nearest.by.sample='sample' %in% colnames(tab)) {
     # nearest.by.sample: Try for a sane default: when applied to multi-sample tables
-    #   internally (e.g., passing(list) or data(list)), helper_mnv() is called on each
+    #   internally (e.g., passing(list) or dat(list)), helper_mnv() is called on each
     #   sample individually, so compute_nearest(by.sample=TRUE) is fine. But if a user
     #   calls helper_mnv() on their own list of mutations, the list could already be
     #   multi-sample. Automate this by detecting a column named 'sample'.

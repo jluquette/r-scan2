@@ -4,7 +4,7 @@
 \alias{cigar_get_null_sites}
 \title{Null sites for the CIGAR filters}
 \usage{
-cigar_get_null_sites(object, path = NULL, legacy = TRUE, quiet = FALSE)
+cigar_get_null_sites(object, path = NULL, legacy = TRUE)
 }
 \arguments{
 \item{object}{A \link[=SCAN2-class]{SCAN2} object on which \code{\link[=add_cigar_data]{add_cigar_data()}}
@@ -15,8 +15,6 @@ has been run. Not used if \code{path} is given.}
 
 \item{legacy}{If \code{TRUE}, use only resampled training sites; otherwise
 all training sites.}
-
-\item{quiet}{Not used.}
 }
 \value{
 A \link[data.table:data.table]{data.table::data.table} of null sites. From \code{object}, the

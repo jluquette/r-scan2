@@ -121,7 +121,6 @@ get_training_sites_for_abmodel_by_range <- function(region, integrated.table.pat
 #' }
 get_training_sites_for_abmodel <- function(object, region,
     integrated.table.path=object@integrated.table.path,
-    seqinfo=genome_string_to_seqinfo_object(object@genome.string),
     quiet=FALSE)
 {
     # if this is a chunked object, extend hSNPs up/downstream so that full info is available at edges
@@ -589,10 +588,8 @@ bin_afs <- function(afs, bins=20) {
 #'
 #' @param fc A list with `g`, germline VAF bin counts, and `s`, candidate
 #'   VAF bin counts (see [bin_afs()]).
-#' @param min.s Not used.
 #' @param max.s Largest number of true mutations considered (exclusive).
 #' @param n.subpops Number of values above 100 tried.
-#' @param display Not used.
 #' @param rough.interval Width of the rough interval.
 #' @return A named numeric vector: `min` and `max` numbers of true mutations.
 #'   0 if no number fits (e.g. the germline and candidate VAFs do not
@@ -606,7 +603,7 @@ bin_afs <- function(afs, bins=20) {
 #' g <- c(1, 5, 20, 40, 20, 5, 1) * 10   # germline VAFs: centered on 0.5
 #' s <- c(30, 20, 10, 8, 4, 1, 0)       # candidates: mostly low VAF artifacts
 #' estimate_somatic_burden(list(g=g, s=s), max.s=sum(s), n.subpops=10)
-estimate_somatic_burden <- function(fc, min.s=1, max.s=5000, n.subpops=10, display=FALSE, rough.interval=0.99) {
+estimate_somatic_burden <- function(fc, max.s=5000, n.subpops=10, rough.interval=0.99) {
     # WARNING! this is the *callable somatic burden*. if you want an
     # estimate of the total somatic burden genome-wide, there is
     # another function for that provides a better estimate!
@@ -696,7 +693,7 @@ fcontrol <- function(germ.df, som.df, bins=20, rough.interval=0.99, eps=0.1, qui
 
     # returns (lower, upper) bound estimates
     approx.ns <- estimate_somatic_burden(fc=list(g=g, s=s),
-        min.s=1, max.s=sum(s), n.subpops=min(sum(s), 100),
+        max.s=sum(s), n.subpops=min(sum(s), 100),
         rough.interval=rough.interval)
 
     if (!quiet) {

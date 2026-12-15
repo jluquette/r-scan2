@@ -197,6 +197,7 @@ make_summary_scan2 <- function(object, preserve.object=TRUE, quiet=FALSE) {
         call.mutations.and.mutburden=summarize_call_mutations_and_mutburden(object, preserve.object=preserve.object, quiet=quiet),
         mutsig.rescue=summarize_mutsig_rescue(object, quiet=quiet)
     )
+    summary.object
 }
 
 setValidity("summary.SCAN2", function(object) {

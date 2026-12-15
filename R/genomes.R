@@ -2,7 +2,7 @@
 #'
 #' The size of the genome that mutation burdens are extrapolated to: the
 #' total length of the reference minus chrX, chrY and chrM, times two. It is
-#' the default `gbp.per.genome` of [compute_mutburden()].
+#' the default `dna.content.gbp` of [compute_mutburden()].
 #'
 #' The sizes are fixed constants from the UCSC genome size statistics: hg19
 #' (93 contigs, used for hs37d5), hg38 (455 contigs, including alternate

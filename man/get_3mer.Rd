@@ -10,8 +10,7 @@ get_3mer(
   pos,
   refnt,
   altnt,
-  genome = BSgenome.Hsapiens.1000genomes.hs37d5::BSgenome.Hsapiens.1000genomes.hs37d5,
-  verbose = FALSE
+  genome = BSgenome.Hsapiens.1000genomes.hs37d5::BSgenome.Hsapiens.1000genomes.hs37d5
 )
 }
 \arguments{
@@ -24,8 +23,6 @@ and alternate base, used when \code{df} is missing.}
 \item{genome}{A \link[BSgenome:BSgenome]{BSgenome::BSgenome} object whose chromosome names match
 \code{chr} (see \code{\link[=genome_string_to_bsgenome_object]{genome_string_to_bsgenome_object()}}). The default needs
 the BSgenome.Hsapiens.1000genomes.hs37d5 package.}
-
-\item{verbose}{Not used.}
 }
 \value{
 An ordered factor with the 96 SBS96 channels as levels (see

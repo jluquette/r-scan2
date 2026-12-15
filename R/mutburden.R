@@ -21,7 +21,7 @@
 #' * `callable.bp` is the number of bases in that single cell depth group
 #'   with bulk depth at least `min.bulk.dp`, from the depth table;
 #' * the rate per haploid Gbp is `callable.burden / callable.bp * 1e9 /
-#'   copy.number`, and `burden` is that rate times `haploid.gbp`.
+#'   copy.number`, and `burden` is that rate times `dna.content.gbp`.
 #'
 #' Only resampled training sites are used for sensitivity because germline
 #' hets are, on average, closer to other hets than somatic candidates are,
@@ -52,10 +52,9 @@
 #'
 #' @param object A [SCAN2][SCAN2-class] object on which [call_mutations()]
 #'   and [digest_depth_profile()] have been run.
-#' @param gbp.per.genome Size, in billions of base pairs, of the genome to
+#' @param dna.content.gbp Size, in billions of base pairs, of the genome to
 #'   extrapolate autosomal burdens to. Defaults to the diploid autosomal size
 #'   from [get_gbp_by_genome()].
-#' @param quiet Not used.
 #' @param germline A [data.table::data.table] of resampled germline training
 #'   sites with columns `dp` (single cell depth), `bulk.dp` and
 #'   `training.pass` (whether the site would be called).
@@ -68,8 +67,9 @@
 #'   single cell depths and columns bulk depths, both starting at 0, as
 #'   made by [digest_depth_2sample()].
 #' @param copy.number Number of copies of the chromosomes (2 for autosomes).
-#' @param haploid.gbp Size of the region to extrapolate to, in billions of
-#'   base pairs.
+#' @param dna.content.gbp DNA content to extrapolate to, in billions of base
+#'   pairs: the region's length times `copy.number`, so the burden is per
+#'   cell.
 #' @return `compute_mutburden()` returns `object` with its `mutburden` slot
 #'   set: a list with elements `snv` and `indel`, each a list of
 #'   `pre.genotyping.burden` (the upper bound on true mutations among the
@@ -105,11 +105,11 @@
 #' som <- data.table::data.table(dp=rpois(50, 30), bulk.dp=40, pass=TRUE)
 #' dptab <- matrix(1e6, nrow=101, ncol=101, dimnames=list(0:100, 0:100))
 #' sfp <- list(min.bulk.dp=11, max.bulk.alt=0, max.bulk.af=1, max.bulk.binom.prob=1)
-#' compute_mutburden_helper(germ, som, sfp, dptab, copy.number=2, haploid.gbp=5.845)
-setGeneric("compute_mutburden", function(object, gbp.per.genome=get_gbp_by_genome(object), quiet=FALSE)
+#' compute_mutburden_helper(germ, som, sfp, dptab, copy.number=2, dna.content.gbp=5.845)
+setGeneric("compute_mutburden", function(object, dna.content.gbp=get_gbp_by_genome(object))
         standardGeneric("compute_mutburden"))
 #' @rdname compute_mutburden
-setMethod("compute_mutburden", "SCAN2", function(object, gbp.per.genome=get_gbp_by_genome(object), quiet=FALSE) {
+setMethod("compute_mutburden", "SCAN2", function(object, dna.content.gbp=get_gbp_by_genome(object)) {
     # Mutation burdens for autosomes and sex chromosomes are computed
     # separately since it is unclear whether sex chromosomes should
     # have the same mutation rate as autosomes. E.g., the sequestration
@@ -137,7 +137,7 @@ setMethod("compute_mutburden", "SCAN2", function(object, gbp.per.genome=get_gbp_
             sfp=object@static.filter.params[[mt]],
             dptab=object@depth.profile$dptab,
             copy.number=2,
-            haploid.gbp=gbp.per.genome)   # gbp.per.genome() is already in haploid gbp
+            dna.content.gbp=dna.content.gbp)   # both autosome copies: the burden is per cell
 
         # sex chromosome burden
         # each sex chromosome is analyzed separately. for females, there is a ploidy
@@ -155,8 +155,8 @@ setMethod("compute_mutburden", "SCAN2", function(object, gbp.per.genome=get_gbp_
                 sfp=object@static.filter.params[[mt]],
                 dptab=object@depth.profile$dptabs.sex[[sex.chrom]],
                 copy.number=sex.copy.number,
-                # the seqinfo object length is not adjusted for diploid/haploid status
-                haploid.gbp=sex.copy.number * seqlengths(object@genome.seqinfo[sex.chrom])/1e9)
+                # seqlengths are for one copy; multiply by the copies in this cell
+                dna.content.gbp=sex.copy.number * seqlengths(object@genome.seqinfo[sex.chrom])/1e9)
         }), sex.chrom.names)
 
         # Add the estimate based only on comparing VAF distns of germline
@@ -175,7 +175,7 @@ setMethod("compute_mutburden", "SCAN2", function(object, gbp.per.genome=get_gbp_
 
 #' @rdname compute_mutburden
 #' @export
-compute_mutburden_helper <- function(germline, somatic, sfp, dptab, copy.number, haploid.gbp) {
+compute_mutburden_helper <- function(germline, somatic, sfp, dptab, copy.number, dna.content.gbp) {
     # SCAN2 somatic calling sensitivity changes with sequencing depth. This
     # mutation burden calculation takes a very rough, trimmed mean approach to
     # limit the extent of depth-driven differences in sensitivity. To do this,
@@ -275,7 +275,7 @@ compute_mutburden_helper <- function(germline, somatic, sfp, dptab, copy.number,
     ret$copy.number <- copy.number
     # dividing by copy.number (i.e., 2 for autosomes) converts the rate to haploid gb. 
     ret$rate.per.gb <- ret$callable.burden / ret$callable.bp * 1e9/copy.number
-    ret$burden <- ret$rate.per.gb * haploid.gbp
+    ret$burden <- ret$rate.per.gb * dna.content.gbp
     ret$somatic.sens <- sum(ret$ncalls) / ret$burden
 
     ret$unsupported.filters <- sfp$max.bulk.alt > 0 |

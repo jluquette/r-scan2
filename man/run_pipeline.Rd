@@ -33,8 +33,8 @@ run_pipeline(
   gc.content.bins,
   ab.ests.and.models.path = NULL,
   excess.cigar.scores.path = NULL,
-  abmodel.covs = NULL,
-  depth.covs = NULL,
+  abmodel.covs,
+  depth.covs,
   grs.for.parallelization = analysis_set_tiling_for_parallelization(object),
   report.mem = TRUE,
   verbose = TRUE
@@ -79,8 +79,7 @@ binned read counts of the cell and the bulk and the GC content of the
 bins (see \code{\link[=read_binned_counts]{read_binned_counts()}}).}
 
 \item{abmodel.covs, depth.covs}{Paths to the AB model and depth covariate
-tables of the sensitivity windows (see \code{\link[=add_sensitivity_covariates]{add_sensitivity_covariates()}}).
-Required despite the \code{NULL} defaults.}
+tables of the sensitivity windows (see \code{\link[=add_sensitivity_covariates]{add_sensitivity_covariates()}}).}
 }
 \value{
 The analyzed \link[=SCAN2-class]{SCAN2} object. \code{run_chunked_pipeline()}

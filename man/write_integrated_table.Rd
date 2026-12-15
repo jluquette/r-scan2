@@ -7,7 +7,7 @@
 write_integrated_table(
   inttab,
   out.tab,
-  out.tab.gz = paste0("out.tab", ".gz"),
+  out.tab.gz = paste0(out.tab, ".gz"),
   overwrite = FALSE
 )
 }
@@ -17,8 +17,7 @@ first two columns are chromosome and position.}
 
 \item{out.tab}{Path for the uncompressed table.}
 
-\item{out.tab.gz}{Path for the compressed table. Note that the default is
-the fixed name \code{"out.tab.gz"} in the working directory, not \code{out.tab}
+\item{out.tab.gz}{Path for the compressed table; by default \code{out.tab}
 with \code{.gz} added.}
 
 \item{overwrite}{If \code{FALSE}, stop if either output file exists.}

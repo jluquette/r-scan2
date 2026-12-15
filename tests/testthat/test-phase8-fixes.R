@@ -127,3 +127,40 @@ test_that("binned count ratios plot copy number 0 without NaN warnings", {
 test_that("canonical MAPD plot works for one cell", {
     expect_no_error(with_null_device(helper_plot_mapd(c(cell1=0.12), type="canonical")))
 })
+
+test_that("dat() replaces data() and no longer masks utils::data()", {
+    expect_false(exists("data", envir=asNamespace("scan2"), inherits=FALSE))
+    s <- example_scan2(summary=TRUE)
+    expect_s3_class(dat(s), "data.table")
+    expect_true(exists("dat", envir=asNamespace("scan2"), inherits=FALSE))
+})
+
+test_that("dat(), training() and dptab() have list methods", {
+    s <- example_scan2(summary=TRUE)
+    l <- list(s, s)
+    expect_equal(nrow(dat(l)), 2*nrow(dat(s)))
+    expect_equal(nrow(dat(l, type="shared")), 2*nrow(dat(s, type="shared")))
+    expect_equal(nrow(training(l, muttype="snv")), 2*nrow(training(s, muttype="snv")))
+    tabs <- dptab(l)
+    expect_length(tabs, 2)
+    expect_equal(tabs[[1]], dptab(s))
+})
+
+test_that("mean_coverage() passes include.sex.chroms on for lists", {
+    s <- example_scan2(summary=TRUE)
+    local_mocked_bindings(
+        dptab=function(x, include.sex.chroms=FALSE) include.sex.chroms,
+        helper_mean_coverage=function(x, dptab) dptab)
+    expect_true(mean_coverage(list(s), include.sex.chroms=TRUE)[[1]])
+})
+
+test_that("write_integrated_table() names the compressed table after out.tab", {
+    expect_identical(formals(write_integrated_table)$out.tab.gz, quote(paste0(out.tab, '.gz')))
+})
+
+test_that("functions that returned through an assignment now return visibly", {
+    last_expr <- function(f) { b <- body(f); b[[length(b)]] }
+    expect_identical(last_expr(make_summary_scan2), as.name("summary.object"))
+    expect_false(identical(last_expr(process_binned_counts)[[1]], as.name("<-")))
+    expect_false(identical(last_expr(make_permuted_mutations)[[1]], as.name("<-")))
+})

@@ -13,7 +13,7 @@ compute_filter_reasons(
 }
 \arguments{
 \item{gatk}{A \link[data.table:data.table]{data.table::data.table} of sites with the test, FDR and
-\code{pass} columns, such as \code{data(x)} for a \link[=SCAN2-class]{SCAN2} object \code{x}.
+\code{pass} columns, such as \code{dat(x)} for a \link[=SCAN2-class]{SCAN2} object \code{x}.
 The \code{RESCUE} label is used only if a \code{rescue} column exists.}
 
 \item{target.fdr}{Target FDR to compare \code{lysis.fdr} and \code{mda.fdr} with.}
@@ -74,8 +74,8 @@ author.
 }
 \examples{
 x <- example_scan2()
-compute_filter_reasons(data(x)[1:5], target.fdr=0.01)
-compute_filter_reasons(data(x)[1:5], target.fdr=0.01, simple.filters=TRUE)
+compute_filter_reasons(dat(x)[1:5], target.fdr=0.01)
+compute_filter_reasons(dat(x)[1:5], target.fdr=0.01, simple.filters=TRUE)
 names(compute_filter_reasons(return.filter.descriptions=TRUE))
 }
 \seealso{

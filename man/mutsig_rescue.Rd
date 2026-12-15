@@ -11,7 +11,6 @@ mutsig_rescue(
   artifact.sigs = list(snv = utils::data(snv.artifact.signature.v3), indel =
     utils::data(indel.artifact.signature.v1)),
   true.sig = NULL,
-  quiet = FALSE,
   report.mem = TRUE
 )
 }
@@ -38,8 +37,6 @@ al. 2022, shipped as data sets.}
 \item{true.sig}{Optional list with elements \code{snv} and \code{indel} of true
 signatures (as from \code{as_spectrum(sbs96(...))}); normally computed from
 the calls.}
-
-\item{quiet}{Not used.}
 
 \item{report.mem}{Passed to \code{\link[=perfcheck]{perfcheck()}}.}
 }

@@ -73,7 +73,7 @@ elements are all \code{SCAN2} or all \code{summary.SCAN2} objects.}
 }
 \value{
 A data.table with one row per call: a \code{sample} column followed by
-all columns of \code{\link[=data]{data()}}. If there are no calls, a table with 0 rows and
+all columns of \code{\link[=dat]{dat()}}. If there are no calls, a table with 0 rows and
 the same columns.
 }
 \description{
@@ -117,7 +117,7 @@ Other scan2 object data access:
 \code{\link[=binned_counts]{binned_counts()}},
 \code{\link[=callstats]{callstats()}},
 \code{\link[=config]{config()}},
-\code{\link[=data]{data()}},
+\code{\link[=dat]{dat()}},
 \code{\link[=dp_distn]{dp_distn()}},
 \code{\link[=dptab]{dptab()}},
 \code{\link[=gc_bias]{gc_bias()}},

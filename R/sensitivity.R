@@ -107,9 +107,6 @@ DEPRECATED_compute_spatial_sensitivity_depth <- function(single.cell.id, bulk.id
 #' @param ab.fits AB model parameter fits for the cell (as read by
 #'   [add_ab_fits()]).
 #' @param integrated.table.path Path to the tabix-indexed integrated table.
-#' @param genome.string Genome string. Not used.
-#' @param sens.tilewidth Window width. Not used; the windows come from
-#'   `grs.for.sens`.
 #' @param grs.for.sens [GenomicRanges::GRanges] of windows at which to
 #'   estimate AB, generated outside this function. Must match the windows of
 #'   the depth covariates.
@@ -134,9 +131,8 @@ DEPRECATED_compute_spatial_sensitivity_depth <- function(single.cell.id, bulk.id
 #'     grs.for.sens=windows)
 #' }
 compute_spatial_sensitivity_abmodel <- function(
-    single.cell.id, ab.fits, integrated.table.path, genome.string, sens.tilewidth=1e3,
+    single.cell.id, ab.fits, integrated.table.path,
     grs.for.sens,  # no longer suggest a default. these bins are externally generated
-    #grs.for.sens=genome_string_to_tiling(genome.string, tilewidth=sens.tilewidth, group='auto'),
     grs.for.parallelization=analysis_set_tiling_for_parallelization_helper(regions=GenomicRanges::reduce(grs.for.sens), total.tiles=10),
     quiet=TRUE, report.mem=TRUE)
 {

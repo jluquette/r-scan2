@@ -7,7 +7,7 @@
 reduce_table(gatk, target.fdr)
 }
 \arguments{
-\item{gatk}{A \link[data.table:data.table]{data.table::data.table} of sites, such as \code{data(x)} for a
+\item{gatk}{A \link[data.table:data.table]{data.table::data.table} of sites, such as \code{dat(x)} for a
 \link[=SCAN2-class]{SCAN2} object \code{x}, with the static filter, FDR and test
 columns.}
 
@@ -34,7 +34,7 @@ author.
 }
 \examples{
 x <- example_scan2()
-r <- reduce_table(data(x), target.fdr=0.01)
+r <- reduce_table(dat(x), target.fdr=0.01)
 table(r$filter.reasons)
 }
 \seealso{

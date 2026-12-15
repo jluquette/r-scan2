@@ -37,7 +37,6 @@
 #' @param refine.n.steps Number of refinement steps.
 #' @param refine.top.n Number of best parameter sets that set the ranges
 #'   of the next step.
-#' @param logp.samples.per.step Not used.
 #' @param hsnp.tile.downsample.seed Random seed for choosing tiles.
 #' @param alim,blim,clim,dlim Starting ranges of `a` and `c`, and of
 #'   `log10(b)` and `log10(d)` (b and d are in base pairs).
@@ -64,7 +63,6 @@ abmodel_fit_one_chrom <- function(path, sc.sample, chrom, genome.seqinfo,
     n.chunks=1, n.logp.samples.per.chunk=20000,  # this default implies no parallelization
     hsnp.tilesize=100, n.tiles=250,
     refine.n.steps=4, refine.top.n=50,
-    logp.samples.per.step=20000,
     hsnp.tile.downsample.seed=1,
     alim=c(-7, 2), blim=c(2, 4), clim=c(-7, 2), dlim=c(2, 6))
 {

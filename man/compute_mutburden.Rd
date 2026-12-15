@@ -6,17 +6,9 @@
 \alias{compute_mutburden_helper}
 \title{Extrapolate genome-wide somatic mutation burdens}
 \usage{
-compute_mutburden(
-  object,
-  gbp.per.genome = get_gbp_by_genome(object),
-  quiet = FALSE
-)
+compute_mutburden(object, dna.content.gbp = get_gbp_by_genome(object))
 
-\S4method{compute_mutburden}{SCAN2}(
-  object,
-  gbp.per.genome = get_gbp_by_genome(object),
-  quiet = FALSE
-)
+\S4method{compute_mutburden}{SCAN2}(object, dna.content.gbp = get_gbp_by_genome(object))
 
 compute_mutburden_helper(
   germline,
@@ -24,18 +16,16 @@ compute_mutburden_helper(
   sfp,
   dptab,
   copy.number,
-  haploid.gbp
+  dna.content.gbp
 )
 }
 \arguments{
 \item{object}{A \link[=SCAN2-class]{SCAN2} object on which \code{\link[=call_mutations]{call_mutations()}}
 and \code{\link[=digest_depth_profile]{digest_depth_profile()}} have been run.}
 
-\item{gbp.per.genome}{Size, in billions of base pairs, of the genome to
-extrapolate autosomal burdens to. Defaults to the diploid autosomal size
-from \code{\link[=get_gbp_by_genome]{get_gbp_by_genome()}}.}
-
-\item{quiet}{Not used.}
+\item{dna.content.gbp}{DNA content to extrapolate to, in billions of base
+pairs: the region's length times \code{copy.number}, so the burden is per
+cell.}
 
 \item{germline}{A \link[data.table:data.table]{data.table::data.table} of resampled germline training
 sites with columns \code{dp} (single cell depth), \code{bulk.dp} and
@@ -53,9 +43,6 @@ single cell depths and columns bulk depths, both starting at 0, as
 made by \code{\link[=digest_depth_2sample]{digest_depth_2sample()}}.}
 
 \item{copy.number}{Number of copies of the chromosomes (2 for autosomes).}
-
-\item{haploid.gbp}{Size of the region to extrapolate to, in billions of
-base pairs.}
 }
 \value{
 \code{compute_mutburden()} returns \code{object} with its \code{mutburden} slot
@@ -98,7 +85,7 @@ depth at least \code{min.bulk.dp} that pass calling (\code{training.pass});
 that sensitivity;
 \item \code{callable.bp} is the number of bases in that single cell depth group
 with bulk depth at least \code{min.bulk.dp}, from the depth table;
-\item the rate per haploid Gbp is \code{callable.burden / callable.bp * 1e9 / copy.number}, and \code{burden} is that rate times \code{haploid.gbp}.
+\item the rate per haploid Gbp is \code{callable.burden / callable.bp * 1e9 / copy.number}, and \code{burden} is that rate times \code{dna.content.gbp}.
 }
 
 Only resampled training sites are used for sensitivity because germline
@@ -149,7 +136,7 @@ germ[, training.pass := runif(.N) < 0.4]
 som <- data.table::data.table(dp=rpois(50, 30), bulk.dp=40, pass=TRUE)
 dptab <- matrix(1e6, nrow=101, ncol=101, dimnames=list(0:100, 0:100))
 sfp <- list(min.bulk.dp=11, max.bulk.alt=0, max.bulk.af=1, max.bulk.binom.prob=1)
-compute_mutburden_helper(germ, som, sfp, dptab, copy.number=2, haploid.gbp=5.845)
+compute_mutburden_helper(germ, som, sfp, dptab, copy.number=2, dna.content.gbp=5.845)
 }
 \seealso{
 \code{\link[=mutburden]{mutburden()}} to read the estimates.

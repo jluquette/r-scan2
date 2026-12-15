@@ -73,7 +73,6 @@ test_tol <- function(a, b, msg, tolerance=1e-6, verbose=FALSE) {
 #' * `legacy_custom`: files given in `custom`.
 #'
 #' @param test.data Which test set to run, see Details.
-#' @param verbose Not used.
 #' @param custom For `test.data="legacy_custom"`: a list with `sc.sample`,
 #'   the single cell to analyze, and `path`, the directory holding the input
 #'   files (named like the shipped ones without the test set prefix, e.g.
@@ -109,7 +108,7 @@ test_tol <- function(a, b, msg, tolerance=1e-6, verbose=FALSE) {
 #' x <- testpipe("legacy_tiny", n.cores=1)
 #' test_output(x)
 #' }
-testpipe <- function(test.data=c('legacy_tiny', 'legacy_chr22', 'hg38_tiny', 'legacy_custom'), verbose=FALSE, custom=NULL, legacy=TRUE, n.cores=parallelly::availableCores(), rebuild.integrated.table=TRUE, report.mem=FALSE)
+testpipe <- function(test.data=c('legacy_tiny', 'legacy_chr22', 'hg38_tiny', 'legacy_custom'), custom=NULL, legacy=TRUE, n.cores=parallelly::availableCores(), rebuild.integrated.table=TRUE, report.mem=FALSE)
 {
     # hg38_tiny (chr22:30-32 Mb, hg38) has no original SCAN-SNV calls, so
     # test_output() cannot check it; it is tested against recorded baselines only

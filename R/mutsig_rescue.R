@@ -5,7 +5,7 @@
 #' keeps that definition the same everywhere in scan2.
 #'
 #' @param gatk A [data.table::data.table] of sites with columns `muttype`
-#'   and `pass`, such as `data(x)` for a [SCAN2][SCAN2-class] object `x`.
+#'   and `pass`, such as `dat(x)` for a [SCAN2][SCAN2-class] object `x`.
 #' @param muttype `"snv"` or `"indel"`.
 #' @return The rows of `gatk` with `muttype` equal to `muttype` and
 #'   `pass == TRUE` (possibly none).
@@ -14,7 +14,7 @@
 #' @export
 #' @examples
 #' x <- example_scan2()
-#' nrow(get_high_quality_mutations(data(x), muttype="snv"))  # none in the tiny example
+#' nrow(get_high_quality_mutations(dat(x), muttype="snv"))  # none in the tiny example
 get_high_quality_mutations <- function(gatk, muttype=c('snv', 'indel')) {
     mt <- match.arg(muttype)
     gatk[muttype == mt & pass == TRUE]
@@ -31,7 +31,7 @@ get_high_quality_mutations <- function(gatk, muttype=c('snv', 'indel')) {
 #' recommended target FDR is 1%. The filter reasons are computed by
 #' [compute_filter_reasons()] at `target.fdr`.
 #'
-#' @param gatk A [data.table::data.table] of sites, such as `data(x)` for a
+#' @param gatk A [data.table::data.table] of sites, such as `dat(x)` for a
 #'   [SCAN2][SCAN2-class] object `x`, with the static filter, FDR and test
 #'   columns.
 #' @param target.fdr Target FDR used to compute the filter reasons.
@@ -42,7 +42,7 @@ get_high_quality_mutations <- function(gatk, muttype=c('snv', 'indel')) {
 #' @export
 #' @examples
 #' x <- example_scan2()
-#' r <- reduce_table(data(x), target.fdr=0.01)
+#' r <- reduce_table(dat(x), target.fdr=0.01)
 #' table(r$filter.reasons)
 reduce_table <- function(gatk, target.fdr) {
     # Filtering with these criteria produces a very small table, so the
@@ -92,7 +92,7 @@ reduce_table <- function(gatk, target.fdr) {
 #' | `dbsnp` | In dbSNP: likely a germline variant missed in bulk |
 #'
 #' @param gatk A [data.table::data.table] of sites with the test, FDR and
-#'   `pass` columns, such as `data(x)` for a [SCAN2][SCAN2-class] object `x`.
+#'   `pass` columns, such as `dat(x)` for a [SCAN2][SCAN2-class] object `x`.
 #'   The `RESCUE` label is used only if a `rescue` column exists.
 #' @param target.fdr Target FDR to compare `lysis.fdr` and `mda.fdr` with.
 #' @param simple.filters If `TRUE`, give one label per site (fast); if
@@ -108,8 +108,8 @@ reduce_table <- function(gatk, target.fdr) {
 #' @export
 #' @examples
 #' x <- example_scan2()
-#' compute_filter_reasons(data(x)[1:5], target.fdr=0.01)
-#' compute_filter_reasons(data(x)[1:5], target.fdr=0.01, simple.filters=TRUE)
+#' compute_filter_reasons(dat(x)[1:5], target.fdr=0.01)
+#' compute_filter_reasons(dat(x)[1:5], target.fdr=0.01, simple.filters=TRUE)
 #' names(compute_filter_reasons(return.filter.descriptions=TRUE))
 compute_filter_reasons <- function(gatk, target.fdr, simple.filters=FALSE, return.filter.descriptions=FALSE) {
     # N.B. there are currently no reasons to separate SNVs and indels here
@@ -250,7 +250,7 @@ mutsig_rescue_one <- function(object, artifact.sig, true.sig,
 
     # All work in this function will be done on a copy of the object with a much, much
     # smaller GATK table.  Results will be joined back at the end.
-    tmpgatk <- reduce_table(data(object), target.fdr=target.fdr)
+    tmpgatk <- reduce_table(dat(object), target.fdr=target.fdr)
 
     sigtype <- if (mt == 'snv') sbs96 else id83
     mutsigs <- sigtype(tmpgatk[muttype == mt & filter.reasons == 'pre.amplification.artifact']$mutsig)
@@ -409,7 +409,7 @@ get_sig_score <- function(mutsigs, true.sig, artifact.sig, eps=0.001) {
 #' sig_homogeneity_test_vs_sig(obs, flat, n.samples=1000)  # does not fit: small
 sig_homogeneity_test <- function(object, true.sig, muttype=c('snv', 'indel')) {
     muttype <- match.arg(muttype)
-    true.muts <- get_high_quality_mutations(data(object), muttype=muttype)
+    true.muts <- get_high_quality_mutations(dat(object), muttype=muttype)
     if (muttype == 'snv')
         true.muts <- table(sbs96(true.muts$mutsig))
     if (muttype == 'indel')
