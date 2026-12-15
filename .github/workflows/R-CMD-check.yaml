@@ -27,6 +27,14 @@ jobs:
       _R_CHECK_FORCE_SUGGESTS_: false
       # Also test building the integrated tables from the raw test tables.
       SCAN2_TEST_REBUILD: true
+      # Pipeline workers for the tests. R CMD check caps detected cores at
+      # 2, so the default (all but one) would be 1. Results do not depend on
+      # the worker count (the tiling is fixed). Runners have 3-4 cores.
+      SCAN2_TEST_CORES: 3
+      # --as-cran runs the examples a second time with --run-donttest. The
+      # only \donttest example is example_scan2()'s, which every other
+      # example calls, so the second run (about 3 min) adds nothing.
+      _R_CHECK_DONTTEST_EXAMPLES_: false
     steps:
       - uses: actions/checkout@v4
 
