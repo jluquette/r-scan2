@@ -164,3 +164,40 @@ test_that("functions that returned through an assignment now return visibly", {
     expect_false(identical(last_expr(process_binned_counts)[[1]], as.name("<-")))
     expect_false(identical(last_expr(make_permuted_mutations)[[1]], as.name("<-")))
 })
+
+test_that("combine_permutations() warns about duplicate seeds", {
+    future::plan(future::sequential)
+    d <- withr::local_tempdir()
+    write_perm <- function(name, seed) {
+        permdata <- list(seeds.used=seed, muts=data.frame(sample=name, chr="22", stringsAsFactors=FALSE),
+            perms=list(data.frame(chr="22", pos=17000000L, mutsig="ACA:C>A", stringsAsFactors=FALSE)))
+        f <- file.path(d, paste0(name, ".rda"))
+        save(permdata, file=f)
+        f
+    }
+    files <- c(write_perm("a", 11), write_perm("b", 11))
+    expect_warning(capture.output(suppressMessages(
+        try(combine_permutations(files, genome.string="hs37d5", report.mem=FALSE), silent=TRUE))),
+        "duplicate seeds")
+    files <- c(write_perm("c", 11), write_perm("e", 12))
+    expect_no_warning(capture.output(suppressMessages(
+        try(combine_permutations(files, genome.string="hs37d5", report.mem=FALSE), silent=TRUE))),
+        message="duplicate seeds")
+})
+
+test_that("check_slots() names current functions", {
+    x <- new("SCAN2")
+    out <- capture.output(try(check_slots(x, c("gatk", "ab.estimates", "static.filter.params"), abort=TRUE), silent=TRUE))
+    expect_match(out, "read_integrated_table()", fixed=TRUE, all=FALSE)
+    expect_match(out, "compute_ab_estimates()", fixed=TRUE, all=FALSE)
+    expect_match(out, "compute_static_filters()", fixed=TRUE, all=FALSE)
+    expect_false(any(grepl("[a-z]\\.[a-z]+\\(\\)", out)))
+})
+
+test_that("the VCF header says ABC is a -log10 p-value", {
+    x <- run_testpipe("legacy_tiny", legacy=FALSE)
+    ref <- withr::local_tempfile(fileext=".fa")
+    writeLines("22\t51304566\t4\t60\t61", paste0(ref, ".fai"))
+    h <- helper_vcf_header(x, ref.genome=ref)
+    expect_match(grep("ID=ABC", h, value=TRUE), "-log10 p-value", fixed=TRUE)
+})

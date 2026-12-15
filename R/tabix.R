@@ -251,7 +251,7 @@ read_tabix_data <- function(path, header, region=NULL, colClasses=NULL, quiet=TR
             # XXX: This (and many other things that interact with region) only
             # works for a single genomic interval.
             if (length(chrs.in.region) > 1)
-                stop('read.tabix.data: multi-interval regions are not robustly supported. Some chromosomes in the requested region do not exist in the tabix file')
+                stop('read_tabix_data: multi-interval regions are not robustly supported. Some chromosomes in the requested region do not exist in the tabix file')
             else {
                 data <- c()
             }

@@ -188,13 +188,13 @@ adjust_phase <- function(pht, dist.cutoff=1e4, quiet=FALSE) {
     # N.B. with enough single cells, a method that harmonizes VAFs
     # for multiple cells simultaneously would perform accurate long
     # range phasing.
-    if (!quiet) cat("WARNING: adjust.phase is EXPERIMENTAL!\n")
+    if (!quiet) cat("WARNING: adjust_phase is EXPERIMENTAL!\n")
 
     pos <- pht$pos
     dp <- pht$phased.hap1 + pht$phased.hap2
     # copy will be overwritten as the loop below runs
     af <- pht$phased.hap1 / dp
-    cat(sprintf("adjust.phase: neighboring hSNP correlation before adjustment: %0.3f\n",
+    cat(sprintf("adjust_phase: neighboring hSNP correlation before adjustment: %0.3f\n",
         cor(af[-1], af[-nrow(pht)], use='complete.obs')))
 
     # this can't be by independently evaluating each site. after evaluation of one
@@ -215,7 +215,7 @@ adjust_phase <- function(pht, dist.cutoff=1e4, quiet=FALSE) {
              swapped)]
 
     if (!quiet) {
-        cat(sprintf("adjust.phase: neighboring hSNP correlation after adjustment: %0.3f\n",
+        cat(sprintf("adjust_phase: neighboring hSNP correlation after adjustment: %0.3f\n",
             cor(af[-1], af[-nrow(pht)], use='complete.obs')))
     }
 }

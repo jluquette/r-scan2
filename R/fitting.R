@@ -554,7 +554,7 @@ infer_gp_block <- function(ssnvs, fit, hsnps, ctx, flank=1e5, max.hsnps=150, ver
     if (verbose) {
         print(middle)
         print(window)
-        cat(sprintf("infer.gp.block: window=%d-%d, %d nearby hets\n",
+        cat(sprintf("infer_gp_block: window=%d-%d, %d nearby hets\n",
             min(d$pos), max(d$pos), nrow(d)))
         cat("positions:")
         print(ssnvs$pos)
@@ -588,9 +588,9 @@ infer_gp <- function(ssnvs, fit, hsnps, chunk=2500, flank=1e5, max.hsnps=150,
     if (verbose) cat(sprintf("mode=%s\n", ifelse(spikein, 'spikein', 'somatic')))
     if (spikein) {
         if (chunk != 1)
-            stop("infer.gp: can only run in spikein mode with chunk=1\n")
+            stop("infer_gp: can only run in spikein mode with chunk=1\n")
         ssnv.is.hsnp <- ssnvs$pos %in% hsnps$pos
-        cat("infer.gp: building ssnvs <-> hsnps map\n")
+        cat("infer_gp: building ssnvs <-> hsnps map\n")
         hsnp.map <- sapply(seq_len(nrow(ssnvs)), function(i) {
             if (!ssnv.is.hsnp[i]) NA
             else which(hsnps$pos == ssnvs$pos[i])
@@ -598,7 +598,7 @@ infer_gp <- function(ssnvs, fit, hsnps, chunk=2500, flank=1e5, max.hsnps=150,
         #if (length(hsnp.map) != nrow(ssnvs))
             #stop(sprintf("For spike-in mode, 'ssnvs' (%d rows) must be a subset of 'hsnps' (%d rows), but only %d hsnps are in ssnvs", nrow(ssnvs), nrow(hsnps), length(hsnp.map)))
         #ssnvs <- hsnps[ssnvs,,drop=FALSE]
-        cat(sprintf("infer.gp: performing %d leave-1-out hSNP AB estimations\n", nrow(ssnvs)))  
+        cat(sprintf("infer_gp: performing %d leave-1-out hSNP AB estimations\n", nrow(ssnvs)))  
     }
 
     nchunks <- ceiling(nrow(ssnvs)/chunk)
@@ -606,7 +606,7 @@ infer_gp <- function(ssnvs, fit, hsnps, chunk=2500, flank=1e5, max.hsnps=150,
     ctx <- abmodel_approx_ctx(c(), c(), c(), hsnp.chunksize=2*max.hsnps + 10)
     do.call(rbind, lapply(1:nchunks, function(i) {
         if (i %% 100 == 0)
-            cat(sprintf("infer.gp: progress: finished %d of %d sites (%0.1f%%)\n",
+            cat(sprintf("infer_gp: progress: finished %d of %d sites (%0.1f%%)\n",
                 i, nchunks, 100*i/nchunks))
         start <- 1 + (i-1)*chunk
         stop <- min(i*chunk, nrow(ssnvs))
@@ -695,12 +695,12 @@ infer_gp1 <- function(ssnvs, fit, hsnps, flank=1e5, max.hsnps=150,
     #    without sacrificing accuracy.
     ssnv.is.hsnp <- ssnvs$pos %in% hsnps$pos
     if (verbose) {
-        cat(sprintf("infer.gp: %d/%d loci scheduled for AB estimation are training hSNPs\n",
+        cat(sprintf("infer_gp: %d/%d loci scheduled for AB estimation are training hSNPs\n",
             sum(ssnv.is.hsnp), nrow(ssnvs)))
-        cat("infer.gp: using leave-1-out strategy for AB estimation at hSNPs\n")
+        cat("infer_gp: using leave-1-out strategy for AB estimation at hSNPs\n")
     }
 
-    if (verbose) cat("infer.gp: building ssnvs <-> hsnps map\n")
+    if (verbose) cat("infer_gp: building ssnvs <-> hsnps map\n")
     hsnp.map <- sapply(seq_len(nrow(ssnvs)), function(i) {
         if (!ssnv.is.hsnp[i]) NA
         else which(hsnps$pos == ssnvs$pos[i])
