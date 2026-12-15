@@ -201,3 +201,12 @@ test_that("the VCF header says ABC is a -log10 p-value", {
     h <- helper_vcf_header(x, ref.genome=ref)
     expect_match(grep("ID=ABC", h, value=TRUE), "-log10 p-value", fixed=TRUE)
 })
+
+test_that("compute_mapds() leaves its input unchanged", {
+    s <- example_scan2(summary=TRUE)
+    bc <- data.table::copy(s@binned.counts$sc)[, .(chr, start, end, count, GC)]
+    before <- data.table::copy(bc)
+    m <- compute_mapds(bc, nbins.max=4)
+    expect_identical(bc, before)
+    expect_equal(nrow(m), 3)
+})

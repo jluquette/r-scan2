@@ -582,7 +582,6 @@ setMethod("concat", signature="SCAN2", function(...) {
         ensure_same(args, 'static.filter.params', mt, 'exclude.dbsnp')
         ensure_same(args, 'static.filter.params', mt, 'cg.id.q')
         ensure_same(args, 'static.filter.params', mt, 'cg.hs.q')
-        ensure_same(args, 'static.filter.params', mt, 'disable.hs.filter')
     }
     ret@static.filter.params <- init@static.filter.params
 
