@@ -589,7 +589,6 @@ decompress_spatial_training <- function(comptab) {
 #' s <- example_scan2(summary=TRUE)
 #' summary(unapproxify(s@ab.distn$training.sites$af))
 approxify <- function(x, n.digits=3) {
-    # N.B. two-dimensional reductions can also be made by passing x with two columns.
     table(round(x, n.digits))
 }
 
