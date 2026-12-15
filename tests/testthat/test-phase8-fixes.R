@@ -42,6 +42,7 @@ test_that("load_summary() returns NULL with a warning for one non-summary file",
 })
 
 test_that("estimate_somatic_burden()'s diagnostic plot runs", {
+    skip_if_covr()  # reads function bodies, which covr rewrites
     # sim() is defined inside estimate_somatic_burden(); evaluate its definition
     stmts <- as.list(body(estimate_somatic_burden))[-1]
     is.sim <- vapply(stmts, function(st) is.call(st) && identical(st[[2]], as.name("sim")), logical(1))
@@ -159,6 +160,7 @@ test_that("write_integrated_table() names the compressed table after out.tab", {
 })
 
 test_that("functions that returned through an assignment now return visibly", {
+    skip_if_covr()  # reads function bodies, which covr rewrites
     last_expr <- function(f) { b <- body(f); b[[length(b)]] }
     expect_identical(last_expr(make_summary_scan2), as.name("summary.object"))
     expect_false(identical(last_expr(process_binned_counts)[[1]], as.name("<-")))
