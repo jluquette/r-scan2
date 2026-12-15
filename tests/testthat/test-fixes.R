@@ -128,8 +128,21 @@ test_that("VCF contig order covers every hs37d5 contig", {
     expect_false(anyDuplicated(contigs) > 0)
     expect_equal(contigs[1:25], c(1:22, "X", "Y", "MT"))
     expect_equal(contigs[84:86], c("GL000192.1", "NC_007605", "hs37d5"))
+    expect_equal(contigs[26:27], c("GL000207.1", "GL000226.1"))
     expect_equal(scan2:::genome_string_to_contigs("hg38"),
         GenomeInfoDb::seqnames(genome_string_to_seqinfo_object("hg38")))
+})
+
+test_that("write_vcf() sorts rows in hs37d5 contig order", {
+    s <- example_scan2(summary=TRUE)
+    gatktab <- data.table::copy(dat(s))
+    gatktab[1, chr := "hs37d5"]
+    gatktab[2, chr := "1"]
+    v <- write_vcf(s, file=NULL, gatktab=gatktab)
+    expect_false(anyNA(v$chr))
+    expect_equal(as.character(v$chr[1]), "1")
+    expect_equal(as.character(v$chr[nrow(v)]), "hs37d5")
+    expect_equal(levels(v$chr), scan2:::genome_string_to_contigs("hs37d5"))
 })
 
 test_that("permutation generation stops with a clear error", {
