@@ -41,7 +41,7 @@ local covariates. Points near the diagonal mean the model predicts well.
 Genomic windows (tiles, 1 kb by default) are grouped by predicted
 sensitivity, as in \code{\link[=assess_predicted_somatic_sensitivity]{assess_predicted_somatic_sensitivity()}}. Black is the
 major (more amplified) allele and red the minor allele. Only groups with
-more than \code{min.tiles} tiles are drawn: with about one germline het SNP
+at least \code{min.tiles} tiles are drawn: with about one germline het SNP
 per 1.5 kb in humans, 150 tiles of 1 kb hold roughly 100 hSNPs.
 
 A \link[=SCAN2-class]{SCAN2} object recomputes the assessment; a

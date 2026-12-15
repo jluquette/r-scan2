@@ -85,3 +85,45 @@ test_that("write_vcf() explains a missing reference", {
     x <- fresh_scan()
     expect_error(helper_vcf_header(x, ref.genome=NULL), "no 'ref' entry")
 })
+
+with_null_device <- function(code) {
+    pdf(NULL)
+    on.exit(dev.off(), add=TRUE)
+    force(code)
+}
+
+test_that("plot_region() works by chrom and position with unequal flanks", {
+    x <- run_testpipe("legacy_tiny", legacy=FALSE)
+    pos <- x@gatk[training.site == TRUE][10]$pos
+    expect_no_error(with_null_device(capture.output(
+        plot_region(x, chrom=x@gatk$chr[1], position=pos, upstream=2e4, downstream=1e4))))
+})
+
+test_that("plot_sbs96() titles unnamed input without error", {
+    expect_no_error(with_null_device(plot_sbs96(c("ACA:C>A", "ACA:C>A", "TCT:C>T"))))
+})
+
+test_that("plot_sensitivity_covs() on a SCAN2 object asks for covs", {
+    x <- run_testpipe("legacy_tiny", legacy=FALSE)
+    expect_error(plot_sensitivity_covs(x), "covs must be given")
+})
+
+test_that("target FDR plots draw one line per min.sc.dp and max.bulk.alt", {
+    tab <- data.table::CJ(min.sc.dp=c(6L, 10L), max.bulk.alt=0:1, target.fdr=c(0.001, 0.01, 0.1))
+    tab[, burden := seq_len(.N)]
+    with_null_device({
+        plot(1, xlim=c(0.001, 0.1), ylim=c(0, 12), log='x')
+        expect_equal(scan2:::lines_by_param_set(tab[, .(target.fdr, burden, min.sc.dp, max.bulk.alt)]), 4)
+        expect_no_error(helper_plot_mutburden(tab, selected.fdr=0.01))
+    })
+})
+
+test_that("binned count ratios plot copy number 0 without NaN warnings", {
+    bc <- data.table::data.table(chr=rep(c("1", "2"), each=5), ratio=c(1, 0.9, 1.1, 0.5, 0, 1, 1, 1.2, 0.8, 1),
+        garvin.seg.integer=c(2, 2, 2, 1, 0, 2, 2, 3, 2, 2))
+    expect_no_warning(with_null_device(helper_plot_binned_counts(bc, sample.name="c1", type="ratio")))
+})
+
+test_that("canonical MAPD plot works for one cell", {
+    expect_no_error(with_null_device(helper_plot_mapd(c(cell1=0.12), type="canonical")))
+})

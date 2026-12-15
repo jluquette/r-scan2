@@ -55,7 +55,7 @@ helper_plot_region(
   upstream = 50000,
   downstream = 50000,
   gp.extend = 1e+05,
-  n.gp.points = 250,
+  n.gp.points = 100,
   recompute = TRUE,
   show.all.candidates = FALSE
 )
