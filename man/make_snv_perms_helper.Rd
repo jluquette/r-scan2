@@ -3,12 +3,11 @@
 \name{make_snv_perms_helper}
 \alias{make_snv_perms_helper}
 \alias{make_indel_perms_helper}
-\title{Generate random SNV or indel sites with a given spectrum}
+\title{Generate random SNV or indel sites with a given spectrum (removed)}
 \usage{
 make_snv_perms_helper(
   muts,
   spectrum,
-  genome.object,
   genome.file,
   callable,
   seed,
@@ -18,12 +17,10 @@ make_snv_perms_helper(
 
 make_indel_perms_helper(
   spectrum,
-  genome.object,
   genome.file,
-  genome.string,
   callable,
   seed,
-  k = 1/10,
+  k = 1/50,
   quiet = FALSE
 )
 }
@@ -33,27 +30,20 @@ make_indel_perms_helper(
 
 \item{spectrum}{Table of mutation counts per channel to match.}
 
-\item{genome.object}{The \link[BSgenome:BSgenome]{BSgenome::BSgenome} of the genome, from
-\code{\link[=genome_string_to_bsgenome_object]{genome_string_to_bsgenome_object()}}.}
-
 \item{genome.file}{Path to a bedtools genome file.}
 
 \item{callable}{Path to a BED file of callable regions.}
 
 \item{seed}{Random seed for \verb{bedtools shuffle}.}
 
-\item{n.sample}{Number of random SNV sites to draw. Should be large,
-especially when many mutations are at CpGs.}
+\item{n.sample}{Number of random SNV sites to draw.}
 
 \item{quiet}{If \code{FALSE}, print progress and memory use.}
-
-\item{genome.string}{Genome string, for \code{\link[=classify_indels]{classify_indels()}}.}
 
 \item{k}{Scale of the number of random indels drawn.}
 }
 \value{
-The result of \code{\link[=select_perms]{select_perms()}}: a list with \code{k} and \code{perms}
-(with columns \code{chr}, \code{pos}, \code{refnt}, \code{altnt} and \code{mutsig}).
+Does not return: always an error.
 }
 \description{
 One round of permutation generation: draw many random sites in the
@@ -62,38 +52,14 @@ keep as many sets matching the spectrum as possible. \code{\link[=make_perms]{ma
 calls these repeatedly until it has enough sets.
 }
 \details{
-\code{make_snv_perms_helper()} draws \code{n.sample} positions with
-\code{\link[=bedtools_permute]{bedtools_permute()}}, looks up the reference base, drops \code{N} bases and
-bases that no input mutation starts from, and picks the alternate base at
-random with the input mutations' frequencies for that reference base. The
-SBS96 channel then comes from the trinucleotide context.
-
-\code{make_indel_perms_helper()} draws \code{16.5e6 * k} positions and makes three
-kinds of random indels: \code{10e6 * k} deletions and \code{0.5e6 * k} insertions
-of length \code{1 + NegBin(mu=3, size=100)} (inserted bases uniformly random),
-and \code{5e6 * k} insertions that repeat 1-5 following reference bases 1-4
-times, to enrich repeat insertions. Indels containing \code{N} are removed and
-the rest are classified into ID83 channels with \code{\link[=classify_indels]{classify_indels()}}.
-These sizes were tuned by hand to finish in reasonable time; with \code{k=3}
-about 100 of the rarest indel classes were obtained.
-
-Both then call \code{\link[=select_perms]{select_perms()}}. They need bedtools, and the indel
-helper also SigProfilerMatrixGenerator.
+Both now stop with an error. Making random mutations needs the reference
+sequence, and scan2 no longer depends on the BSgenome genome packages.
+Permutation generation is to be rewritten outside scan2.
 }
 \note{
 This help page was drafted with AI assistance (Claude, by Anthropic)
 from the scan2 source code and its comments, and reviewed by the package
 author.
-}
-\examples{
-\dontrun{
-# Needs bedtools, a BSgenome package and pipeline files
-g <- genome_string_to_bsgenome_object("hs37d5")
-snvs <- passing(example_scan2(), muttype="snv")
-make_snv_perms_helper(muts=snvs, spectrum=table(sbs96(snvs$mutsig)),
-    genome.object=g, genome.file="hs37d5.genome",
-    callable="callable_regions.bed", seed=1, n.sample=1e5)
-}
 }
 \seealso{
 Other permutations:

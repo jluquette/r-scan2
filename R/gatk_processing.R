@@ -221,11 +221,13 @@ annotate_gatk_counts <- function(gatk.meta, gatk, bulk.sample, sc.samples, legac
 #'
 #' `annotate_gatk()` sets the table's key to `chr`, `pos`, `refnt`,
 #' `altnt` (which sorts it), adds `muttype` (`"snv"` if both alleles are one
-#' base, else `"indel"`) and, if `add.mutsig`, `mutsig`: the SBS96 channel
-#' of SNVs ([get_3mer()]) and the ID83 channel of indels (from
-#' SigProfilerMatrixGenerator). Mutation signatures need the genome's
-#' BSgenome package, SigProfilerMatrixGenerator and much memory, and are
-#' slow for indels.
+#' base, else `"indel"`) and converts the table's `mutsig` column to scan2's
+#' labels, moving it after `muttype`. The raw GATK table must have `mutsig`
+#' as its sixth column, after `altnt`: the channels written by the
+#' [bcftools +mutsigs plugin](https://github.com/jluquette/bcftools-mutsigs),
+#' which match SigProfilerMatrixGenerator. SNVs get their SBS96 channel
+#' (`G[C>T]T` becomes `GCT:C>T`), indels their ID83 channel (`1_Del_C_0`
+#' becomes `1:Del:C:0`) and sites without one (`.`) get `NA`.
 #'
 #' `annotate_gatk_lowmq()` adds `balt.lowmq`, the bulk alt read count from a
 #' GATK table made with a low minimum mapping quality. Sites not in that
@@ -263,8 +265,6 @@ annotate_gatk_counts <- function(gatk.meta, gatk, bulk.sample, sc.samples, legac
 #' @param sc.samples Names of the single cells analyzed.
 #' @param legacy If `TRUE`, count all samples but the bulk as single cells.
 #' @param quiet If `FALSE`, report the columns selected or lines read.
-#' @param genome.string Genome: `"hs37d5"`, `"hg38"` or `"mm10"`.
-#' @param add.mutsig If `TRUE`, add the `mutsig` column.
 #' @param path Path to the low mapping quality GATK table.
 #' @param bulk Name of the bulk sample in that table.
 #' @param region A [GenomicRanges::GRanges] with a single interval to read.
@@ -298,10 +298,10 @@ annotate_gatk_counts <- function(gatk.meta, gatk, bulk.sample, sc.samples, legac
 #'     region <- GenomicRanges::GRanges("22", IRanges::IRanges(30000000, 31999999))
 #'     gatk <- read_tabix_data(f("mmq60.tab.gz"), region=region,
 #'         colClasses=list(character=c("chr", "refnt", "altnt"), integer="pos"))
-#'     sites <- gatk[, 1:5]
-#'     samples <- gatk[, -(1:5)]
+#'     sites <- gatk[, 1:6]
+#'     samples <- gatk[, -(1:6)]
 #'     annotate_gatk_counts(sites, samples, bulk.sample="hunamp", sc.samples="h25", quiet=TRUE)
-#'     annotate_gatk(sites, genome.string="hs37d5", add.mutsig=FALSE)
+#'     annotate_gatk(sites)
 #'     annotate_gatk_lowmq(sites, path=f("mmq1.tab.gz"), bulk="hunamp", region=region, quiet=TRUE)
 #'     annotate_gatk_phasing(sites, phasing.path=f("phase_info.tab.gz"), region=region,
 #'         haploid.chroms=NULL, quiet=TRUE)
@@ -313,30 +313,32 @@ annotate_gatk_counts <- function(gatk.meta, gatk, bulk.sample, sc.samples, legac
 #'         indel.max.bulk.binom.prob=1)
 #'     sites[, .N, by=.(muttype, training.site, somatic.candidate)]
 #' }
-annotate_gatk <- function(gatk, genome.string, add.mutsig=TRUE) {
+annotate_gatk <- function(gatk) {
+    if (!('mutsig' %in% colnames(gatk)))
+        stop("the GATK table has no mutsig column; annotate it with the bcftools +mutsigs plugin")
     data.table::setkey(gatk, chr, pos, refnt, altnt)
 
-    # Determine SNV/indel status and then annotate mutation signature channels
     gatk[, muttype := ifelse(nchar(refnt) == 1 & nchar(altnt) == 1, 'snv', 'indel')]
     # allow for fast selection of SNVs or indels
     setindex(gatk, muttype)
 
-    if (add.mutsig) {
-        # This is the only place in scan2 where BSgenome is necessary.
-        # This is important because BSgenome has several dependencies (in
-        # particular, rtracklayer) that uses ~350 MB of RAM over the other
-        # scan2 dependencies. This mem usage is multiplied when using
-        # library(future), plan(multicore) for parallelization so is quite
-        # significant.
-        #
-        # N.B. using the integrated table workflow, we should only ever
-        # have to annotate these values once.
-        gatk[muttype == 'snv',
-            mutsig := get_3mer(chr=chr, pos=pos, refnt=refnt, altnt=altnt,
-                               genome=genome_string_to_bsgenome_object(genome.string))]
-        chs <- classify_indels(gatk[muttype == 'indel'], genome.string=genome.string)
-        gatk[muttype == 'indel', mutsig := chs]
-    }
+    # Mutation signature channels come from the bcftools +mutsigs plugin, run
+    # by the pipeline on the GATK sites. Convert to scan2's labels and put the
+    # column after muttype, where the integrated table expects it.
+    gatk[, mutsig := mutsig_from_plugin(mutsig)]
+    data.table::setcolorder(gatk, c(setdiff(colnames(gatk), 'mutsig'), 'mutsig'))
+}
+
+
+# Convert bcftools +mutsigs channel labels to scan2's: SBS96 `G[C>T]T` ->
+# `GCT:C>T`, ID83 `1_Del_C_0` (the plugin's VCF spelling) -> `1:Del:C:0`,
+# `.` -> NA.
+mutsig_from_plugin <- function(x) {
+    x[x == '.'] <- NA
+    sbs <- grepl('[', x, fixed=TRUE)
+    x[sbs] <- paste0(substr(x[sbs], 1, 1), substr(x[sbs], 3, 3), substr(x[sbs], 7, 7), ':', substr(x[sbs], 3, 5))
+    x[!sbs] <- gsub('_', ':', x[!sbs], fixed=TRUE)
+    x
 }
 
 

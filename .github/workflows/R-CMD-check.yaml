@@ -23,9 +23,10 @@ jobs:
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
-      # Suggests include multi-GB BSgenome genome packages that the checks
-      # and the regression tests do not need.
+      # qs (Suggests) is archived on CRAN and not installed; see below.
       _R_CHECK_FORCE_SUGGESTS_: false
+      # Also test building the integrated tables from the raw test tables.
+      SCAN2_TEST_REBUILD: true
     steps:
       - uses: actions/checkout@v4
 

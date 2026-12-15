@@ -29,13 +29,10 @@ requirements:
     - r-base
     - openblas
     - htslib
-    - sigprofilermatrixgenerator>=1.2.17
-    - r-sigprofilermatrixgeneratorr>=1.2.13
     - r-fastghquad
     - r-yaml
     - r-pracma
     - r-data.table
-    - r-reticulate
     - r-RhpcBLASctl
     - r-progressr
     - r-future
@@ -46,23 +43,17 @@ requirements:
     - r-digest
     - r-viridis
     - bioconductor-dnacopy
-    - bioconductor-bsgenome
     - bioconductor-genomicranges
     - bioconductor-genomeinfodb
     - bioconductor-rsamtools
-    - bioconductor-bsgenome.hsapiens.1000genomes.hs37d5
   run:
-    - python
     - r-base
     - openblas
     - htslib
-    - sigprofilermatrixgenerator>=1.2.17
-    - r-sigprofilermatrixgeneratorr>=1.2.13
     - r-fastghquad
     - r-yaml
     - r-pracma
     - r-data.table
-    - r-reticulate
     - r-RhpcBLASctl
     - r-progressr
     - r-future
@@ -73,11 +64,9 @@ requirements:
     - r-digest
     - r-viridis
     - bioconductor-dnacopy
-    - bioconductor-bsgenome
     - bioconductor-genomicranges
     - bioconductor-genomeinfodb
     - bioconductor-rsamtools
-    - bioconductor-bsgenome.hsapiens.1000genomes.hs37d5
 
 test:
   commands:

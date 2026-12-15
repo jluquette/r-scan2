@@ -6,9 +6,7 @@
 #   SCAN2_TEST_CHR22   set to "true" to also run the legacy_chr22 tests
 #                      (about 2 minutes on 10 cores)
 #   SCAN2_TEST_REBUILD set to "true" to also test integrated table building
-#                      (needs the hs37d5 and UCSC hg38 BSgenomes and
-#                      SigProfilerMatrixGenerator with its GRCh37 and GRCh38
-#                      references; to run in CI from plan Phase 9)
+#                      (on in CI)
 
 # The legacy statistics lysis.fdr, mda.fdr and abc.pv depend on the platform:
 # they are chosen by exact comparisons of floating-point sums, and R

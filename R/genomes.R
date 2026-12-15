@@ -65,8 +65,10 @@ get_gbp_by_genome <- function(object) {
 #'
 #' The copies were fetched with `GenomeInfoDb::Seqinfo(genome=...)` using the
 #' assembly names GRCh37.p13 (for hs37d5), hg38 and mm10. They can differ
-#' slightly from the Seqinfo of a newer BSgenome package, because NCBI and
-#' UCSC do not update their records in step with Bioconductor.
+#' slightly from the Seqinfo of a BSgenome package, because NCBI and UCSC
+#' do not update their records in step with Bioconductor. In particular, the
+#' hs37d5 copy is the GRCh37.p13 assembly: it has the GRCh37 patch contigs
+#' but not hs37d5's unplaced contigs, EBV (NC_007605) or decoy (hs37d5).
 #'
 #' @param genome Genome string: one of `"hs37d5"`, `"hg38"` or `"mm10"`.
 #' @param update If `TRUE`, fetch the Seqinfo again from NCBI or UCSC and
@@ -117,52 +119,24 @@ genome_string_to_seqinfo_object <- function(genome=c('hs37d5', 'hg38', 'mm10'), 
 }
 
 
-#' BSgenome object for a supported genome
-#'
-#' Loads the BSgenome package for a genome and returns its genome object, for
-#' reading reference sequence.
-#'
-#' The BSgenome packages are large, so they are suggested rather than
-#' required dependencies: install the one for your genome with
-#' `BiocManager::install()`. Loading one takes a lot of memory, and with
-#' forked parallel workers that memory is used once per worker, so scan2
-#' uses [genome_string_to_seqinfo_object()] where sequence is not needed.
-#'
-#' @inheritParams genome_string_to_seqinfo_object
-#' @return A [BSgenome::BSgenome] object from the package:
-#'
-#'   | Genome | Package |
-#'   |---|---|
-#'   | hs37d5 | BSgenome.Hsapiens.1000genomes.hs37d5 |
-#'   | hg38 | BSgenome.Hsapiens.UCSC.hg38 |
-#'   | mm10 | BSgenome.Mmusculus.UCSC.mm10 |
-#'
-#'   An error naming the package if it is not installed.
-#' @family genomes and regions
-#' @template ai-note
-#' @export
-#' @examples
-#' if (requireNamespace("BSgenome.Hsapiens.1000genomes.hs37d5", quietly=TRUE)) {
-#'     g <- genome_string_to_bsgenome_object("hs37d5")
-#'     Biostrings::getSeq(g, "22", start=30000000, end=30000020)
-#' }
-genome_string_to_bsgenome_object <- function(genome=c('hs37d5', 'hg38', 'mm10')) {
+# Contig order for write_vcf(). It is the order of the genome's Seqinfo,
+# except for hs37d5: its Seqinfo is GRCh37.p13, which lacks hs37d5's
+# unplaced contigs, NC_007605 (EBV) and the hs37d5 decoy. These follow MT, in
+# the order of the hs37d5 reference (BSgenome.Hsapiens.1000genomes.hs37d5).
+genome_string_to_contigs <- function(genome=c('hs37d5', 'hg38', 'mm10')) {
     genome <- match.arg(genome)
-
-    # BSgenome packages are large and each is only needed for one genome, so
-    # they are Suggests: load the one requested and get its genome object.
-    pkg <- c(hs37d5='BSgenome.Hsapiens.1000genomes.hs37d5',
-             hg38='BSgenome.Hsapiens.UCSC.hg38',
-             mm10='BSgenome.Mmusculus.UCSC.mm10')[genome]
-    if (!is.na(pkg)) {
-        if (!requireNamespace(pkg, quietly=TRUE))
-            stop(sprintf("genome '%s' requires the Bioconductor package %s", genome, pkg))
-        genome <- getExportedValue(pkg, pkg)
-    } else {
-        # shouldn't be possible
-        stop('unsupported genome string')
+    contigs <- seqnames(genome_string_to_seqinfo_object(genome))
+    if (genome == 'hs37d5') {
+        contigs <- c(contigs[1:25],    # 1-22, X, Y, MT
+            paste0('GL000', c(207, 226, 229, 231, 210, 239, 235, 201, 247, 245,
+                197, 203, 246, 249, 196, 248, 244, 238, 202, 234, 232, 206,
+                240, 236, 241, 243, 242, 230, 237, 233, 204, 198, 208, 191,
+                227, 228, 214, 221, 209, 218, 220, 213, 211, 199, 217, 216,
+                215, 205, 219, 224, 223, 195, 212, 222, 200, 193, 194, 225,
+                192), '.1'),
+            'NC_007605', 'hs37d5')
     }
-    genome
+    contigs
 }
 
 

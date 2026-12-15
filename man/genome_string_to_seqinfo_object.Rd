@@ -29,8 +29,10 @@ copy distributed with scan2, so that no internet connection is needed.
 \details{
 The copies were fetched with \code{GenomeInfoDb::Seqinfo(genome=...)} using the
 assembly names GRCh37.p13 (for hs37d5), hg38 and mm10. They can differ
-slightly from the Seqinfo of a newer BSgenome package, because NCBI and
-UCSC do not update their records in step with Bioconductor.
+slightly from the Seqinfo of a BSgenome package, because NCBI and UCSC
+do not update their records in step with Bioconductor. In particular, the
+hs37d5 copy is the GRCh37.p13 assembly: it has the GRCh37 patch contigs
+but not hs37d5's unplaced contigs, EBV (NC_007605) or decoy (hs37d5).
 }
 \note{
 This help page was drafted with AI assistance (Claude, by Anthropic)
@@ -45,7 +47,6 @@ sqi[c("1", "22", "X")]
 Other genomes and regions:
 \code{\link[=analysis_set_tiling]{analysis_set_tiling()}},
 \code{\link[=analysis_set_tiling_for_parallelization]{analysis_set_tiling_for_parallelization()}},
-\code{\link[=genome_string_to_bsgenome_object]{genome_string_to_bsgenome_object()}},
 \code{\link[=genome_string_to_chroms]{genome_string_to_chroms()}},
 \code{\link[=genome_string_to_tiling]{genome_string_to_tiling()}},
 \code{\link[=get_gbp_by_genome]{get_gbp_by_genome()}},

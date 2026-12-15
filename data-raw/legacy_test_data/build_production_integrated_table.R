@@ -7,8 +7,7 @@
 #   Rscript data-raw/legacy_test_data/build_production_integrated_table.R <legacy_tiny|legacy_chr22> .
 #
 # Writes inst/extdata/<test set>_production_integrated_table.tab.gz (+ .tbi).
-# Building needs the hs37d5 BSgenome and SigProfilerMatrixGenerator (GRCh37);
-# shipping the result lets CI test production mode without them.
+# Shipping the result lets the tests run production mode without building it.
 args <- commandArgs(trailingOnly = TRUE)
 td <- args[1]
 extdata <- file.path(args[2], "inst", "extdata")

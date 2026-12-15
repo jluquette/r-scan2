@@ -52,7 +52,6 @@ whole genome.
 
 Other genomes and regions:
 \code{\link[=analysis_set_tiling_for_parallelization]{analysis_set_tiling_for_parallelization()}},
-\code{\link[=genome_string_to_bsgenome_object]{genome_string_to_bsgenome_object()}},
 \code{\link[=genome_string_to_chroms]{genome_string_to_chroms()}},
 \code{\link[=genome_string_to_seqinfo_object]{genome_string_to_seqinfo_object()}},
 \code{\link[=genome_string_to_tiling]{genome_string_to_tiling()}},
