@@ -162,9 +162,9 @@ compute_spatial_sensitivity_abmodel <- function(
                 seqinfo=seqinfo(grs.for.sens))
             gr2 <- grs.for.sens[IRanges::countOverlaps(grs.for.sens2, gr, minoverlap=1) > 0,]
 
-            pc <- perfcheck(paste('get.training.sites',i),
+            pc <- perfcheck(paste('get_training_sites_for_abmodel_by_range',i),
                     training.sites <- get_training_sites_for_abmodel_by_range(
-                        # N.B. get.training.sites.for.abmodel.by.rnage requires `region` to be
+                        # N.B. get_training_sites_for_abmodel_by_range requires `region` to be
                         # a GRanges with only
                         # one range in it. Cases arise in regular use where excluding ranges
                         # from grs.for.sens that do not *start* in gr can lead to disjoint
@@ -179,10 +179,10 @@ compute_spatial_sensitivity_abmodel <- function(
             p(class='sticky', amount=0, pc)
 
             if (nrow(training.sites) == 0) {
-                pc <- paste('skipping compute.ab', i, '(empty)')
+                pc <- paste('skipping compute_ab_given_sites_and_training_data', i, '(empty)')
                 ret <- NULL
             } else {
-                pc <- perfcheck(paste('compute.ab',i),
+                pc <- perfcheck(paste('compute_ab_given_sites_and_training_data',i),
                         ab <- compute_ab_given_sites_and_training_data(
                             sites=data.table(chr=as.character(seqnames(gr2)), pos=(end(gr2)+start(gr2)) / 2),
                             training.hsnps=training.sites,
@@ -371,7 +371,6 @@ assess_predicted_somatic_sensitivity <- function(object, muttype=c('snv', 'indel
 {
     # For assessing the model, need to use only the held-out tiles that were not
     # used for training.
-    # ntotal > 0 makes the comparison similar to genome-wide mean germline sens.
     stratify_tiles_by_somatic_sensitivity(
         data=object@spatial.sensitivity$data[hold.out == TRUE],
         muttype=muttype, alleletype=alleletype)

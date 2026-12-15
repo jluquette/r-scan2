@@ -1,7 +1,4 @@
 # The summary.SCAN2 class
-setClassUnion('null.or.GRanges', c('NULL', 'GRanges'))
-setClassUnion('null.or.character', c('NULL', 'character'))
-setClassUnion('null.or.list', c('NULL', 'list'))
 setClassUnion('null.or.dt', c('NULL', 'data.table'))
 setClassUnion('null.or.raw.or.dt', c('NULL', 'raw', 'data.table'))
 
@@ -299,7 +296,7 @@ decompress_dt <- function(x) {
                 "with the 'qs' package, which is not installed (qs was archived on CRAN).",
                 "Either install qs (e.g., conda install -c conda-forge r-qs) or re-create the",
                 "summary from the full SCAN2 object with SCAN2's scripts/summarize_object.R",
-                "(which calls make.summary.scan2())."))
+                "(which calls make_summary_scan2())."))
         return(qs::qdeserialize(x))
     }
 
@@ -1034,12 +1031,12 @@ summarize_call_mutations_and_mutburden <- function(object,
             param.string <- paste0(names(this.params), '=', this.params, collapse=' ')
 
             global.p(amount=0, class='sticky',
-                message=paste0('starting update.static.filter.params, param.string=', param.string))
+                message=paste0('starting update_static_filter_params, param.string=', param.string))
             object.copy <- update_static_filter_params(object.copy,
                 new.params=list(snv=this.params, indel=this.params), quiet=2)
 
             global.p(amount=0, class='sticky',
-                message=paste0('starting vary.target.fdr(', length(target.fdrs), '). param.string=', param.string))
+                message=paste0('starting vary_target_fdr(', length(target.fdrs), '). param.string=', param.string))
             ret <- vary_target_fdr(object.copy, target.fdrs=target.fdrs, make.copy=FALSE, progress=FALSE)
 
             global.p(amount=0, class='sticky', message=paste0('finished. param.string=', param.string))

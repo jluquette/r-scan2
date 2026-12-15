@@ -146,7 +146,7 @@ run_chunked_pipeline <- function(object, int.tab, abfits,
                     chunked.object <- add_ab_fits(chunked.object, path=abfits), report.mem=report.mem)
                 p(class='sticky', amount=0, pc)
 
-                pc <- perfcheck(paste0('compute.ab.estimates ', ifelse(!is.null(ab.ests.and.models.path), '(precomputed) ', ''), i),
+                pc <- perfcheck(paste0('compute_ab_estimates ', ifelse(!is.null(ab.ests.and.models.path), '(precomputed) ', ''), i),
                     chunked.object <- compute_ab_estimates(chunked.object, path=ab.ests.and.models.path, quiet=!verbose),
                     report.mem=report.mem)
                 p(class='sticky', amount=0, pc)
@@ -159,7 +159,7 @@ run_chunked_pipeline <- function(object, int.tab, abfits,
 
 
             if ('excess.cigar' %in% what.to.compute) {
-                pc <- perfcheck(paste('add.cigar.data ',i),
+                pc <- perfcheck(paste('add_cigar_data ',i),
                     chunked.object <- add_cigar_data(chunked.object, sccigars, bulkcigars, quiet=!verbose),
                     report.mem=report.mem)
                 p(class='sticky', amount=0, pc)
@@ -171,7 +171,7 @@ run_chunked_pipeline <- function(object, int.tab, abfits,
                 # n is the number of null sites. The new mode needs to approximate the
                 # 2-d CIGAR op probability space with a fixed N (e.g., of gaussians) to
                 # guarantee reasonable runtime.
-                pc <- perfcheck(paste('compute.excess.cigar.scores ', ifelse(!is.null(excess.cigar.scores.path), '(precomputed) ', ''), i),
+                pc <- perfcheck(paste('compute_excess_cigar_scores ', ifelse(!is.null(excess.cigar.scores.path), '(precomputed) ', ''), i),
                     chunked.object <- compute_excess_cigar_scores(object=chunked.object, null.path=trainingcigars, precomputed.path=excess.cigar.scores.path, legacy=TRUE, quiet=!verbose),
                     report.mem=report.mem)
                 p(class='sticky', amount=0, pc)
@@ -1168,7 +1168,7 @@ combine_permutations <- function(perm.files, genome.string, report.mem=TRUE) {
     })
     
     seed.info <- do.call(rbind, lapply(data, function(d) d$seed.info))
-    if (sum(duplicated(seed.info$seeds.used)) != 0)
+    if (sum(duplicated(seed.info$seed.used)) != 0)
         warning('detected duplicate seeds, there may be a problem in how you supplied seed.base to permtool.R!')
 
     perml <- lapply(data, function(d) d$perms)

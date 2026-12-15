@@ -440,19 +440,19 @@ check_slots <- function(object, slots, abort=TRUE) {
         if (is.null(slot(object, s))) {
             error.occurred = TRUE
             if (s == 'gatk')
-                cat("must import GATK read counts first (see: read.integrated.table())\n")
+                cat("must import GATK read counts first (see: read_integrated_table())\n")
             if (s == 'ab.fits')
-                cat('must import AB model parameters (see: add.ab.fits())\n')
+                cat('must import AB model parameters (see: add_ab_fits())\n')
             if (s == 'ab.estimates')
-                cat("must import allele balance model estimates first (see: add.ab.estimates())\n")
+                cat("must import allele balance model estimates first (see: compute_ab_estimates())\n")
             if (s == 'cigar.data')
-                cat("must import CIGAR data first (see: add.cigar.data())\n")
+                cat("must import CIGAR data first (see: add_cigar_data())\n")
             if (s == 'excess.cigar.scores')
-                cat("must compute excess CIGAR scores first (see: compute.excess.cigar.scores())\n")
+                cat("must compute excess CIGAR scores first (see: compute_excess_cigar_scores())\n")
             if (s == 'static.filter.params')
-                cat("must apply static site filters first (see: add.static.filters())\n")
+                cat("must apply static site filters first (see: compute_static_filters())\n")
             if (s == 'fdr.prior.data')
-                cat("must compute or import FDR priors first (see: compute.fdr.prior.data())\n")
+                cat("must compute or import FDR priors first (see: compute_fdr_prior_data())\n")
         }
     }
     if (error.occurred && abort)
@@ -909,13 +909,13 @@ setMethod("compute_ab_estimates", "SCAN2", function(object, path=NULL, quiet=FAL
         ab <- read_tabix_data(path=path, region=object@region, quiet=quiet)
         # Extra sanity test to ensure read-in data matches the table in this object
         if (nrow(ab) != nrow(object@gatk) || any(ab$chr != object@gatk$chr))
-            stop('AB estimates file', path, 'does not exactly match internal table chromosomes')
+            stop('AB estimates file ', path, ' does not exactly match internal table chromosomes')
         if (nrow(ab) != nrow(object@gatk) || any(ab$pos != object@gatk$pos))
-            stop('AB estimates file', path, 'does not exactly match internal table positions')
+            stop('AB estimates file ', path, ' does not exactly match internal table positions')
         if (nrow(ab) != nrow(object@gatk) || any(ab$refnt != object@gatk$refnt))
-            stop('AB estimates file', path, 'does not exactly match internal table refnt')
+            stop('AB estimates file ', path, ' does not exactly match internal table refnt')
         if (nrow(ab) != nrow(object@gatk) || any(ab$altnt != object@gatk$altnt))
-            stop('AB estimates file', path, 'does not exactly match internal table altnt')
+            stop('AB estimates file ', path, ' does not exactly match internal table altnt')
     }
 
     # Add an extra 'ab' column that transforms gp.mu (-Inf, Inf) -> [0, 1]
@@ -994,13 +994,13 @@ setMethod("compute_models", "SCAN2", function(object, path=NULL, verbose=TRUE)
         pvb <- read_tabix_data(path=path, region=object@region, quiet=!verbose)
         # Extra sanity test to ensure read-in data matches the table in this object
         if (nrow(pvb) != nrow(object@gatk) || any(pvb$chr != object@gatk$chr))
-            stop('model file', path, 'does not exactly match internal table chromosomes')
+            stop('model file ', path, ' does not exactly match internal table chromosomes')
         if (nrow(pvb) != nrow(object@gatk) || any(pvb$pos != object@gatk$pos))
-            stop('model file', path, 'does not exactly match internal table positions')
+            stop('model file ', path, ' does not exactly match internal table positions')
         if (nrow(pvb) != nrow(object@gatk) || any(pvb$refnt != object@gatk$refnt))
-            stop('model file', path, 'does not exactly match internal table refnt')
+            stop('model file ', path, ' does not exactly match internal table refnt')
         if (nrow(pvb) != nrow(object@gatk) || any(pvb$altnt != object@gatk$altnt))
-            stop('model file', path, 'does not exactly match internal table altnt')
+            stop('model file ', path, ' does not exactly match internal table altnt')
         pvb <- pvb[,.(abc.pv, lysis.pv, lysis.beta, mda.pv, mda.beta)]
     }
 
@@ -1061,11 +1061,11 @@ setMethod("compute_fdr_prior_data", "SCAN2", function(object, mode=c('legacy', '
     check_slots(object, c('gatk', 'static.filter.params'))
     # ALL candidates must be present for FDR estimation. So this function cannot be applied
     # to a chunked SCAN2 object (these are used for parallelization).
-    check_chunked(object, 'compute.fdr.prior must be called on a SCAN2 object containing all sites, not a chunked parallelized object')
+    check_chunked(object, 'compute_fdr_prior_data must be called on a SCAN2 object containing all sites, not a chunked parallelized object')
 
     mode <- match.arg(mode)
     if (!('static.filter' %in% colnames(object@gatk)))
-        stop('must compute static filters before running compute.fdr.prior.data')
+        stop('must compute static filters before running compute_fdr_prior_data')
 
     muttypes <- c('snv', 'indel')
     object@fdr.prior.data <- c(setNames(lapply(muttypes, function(mt) {

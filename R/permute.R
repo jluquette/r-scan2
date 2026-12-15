@@ -391,7 +391,7 @@ make_indel_perms_helper <- function(spectrum,
         cat(nrow(rind), '\n')
         print(table(is.na(d$mutsig)))
         print(d[is.na(d$mutsig),])
-        cat('memory after classify.indels:\n')
+        cat('memory after classify_indels:\n')
         print(gc())
     }
 
