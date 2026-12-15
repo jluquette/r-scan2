@@ -19,7 +19,7 @@ tabix_read_only_cols <- function(path, header, colClasses, region=NULL) {
     # tabix system call method. This is unfortunate since it'd be nice to
     # not have special behavior when region=NULL, but I suppose it can't
     # be avoided.
-    # tail - don't print the header line, ASSUMING it's only 1 line
+    # grep -v drops the header, whose lines start with '#'
     if (is.null(region)) {
         command <- paste('gunzip -c', shQuote(path), "| grep -v '^#'")
     } else {

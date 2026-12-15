@@ -231,10 +231,11 @@ compute_mapd <- function(ratios) {
 #' @rdname compute_mapd
 #' @export
 compute_mapds <- function(binned.counts, starting.width=1000, nbins.cum=2, nbins.max=1024) {
-    mapd1 <- compute_mapd(gc_correct(binned.counts)$ratio.gcnorm)
+    # gc_correct() adds columns by reference; work on a copy to leave the input unchanged
+    rebinned.counts <- copy(binned.counts)
+    mapd1 <- compute_mapd(gc_correct(rebinned.counts)$ratio.gcnorm)
     ret.df <- data.frame(binsize=starting.width, mapd=mapd1)
 
-    rebinned.counts <- copy(binned.counts)
     nbins <- cumprod(rep(nbins.cum,30))
     nbins <- nbins[nbins <= nbins.max]
     for (n in nbins) {
