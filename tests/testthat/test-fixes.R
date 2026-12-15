@@ -101,9 +101,53 @@ test_that("get.gbp.by.genome() warns for unsupported genomes", {
     expect_equal(gbp, -1)
 })
 
-test_that("a missing BSgenome package gives a clear error", {
-    skip_if(requireNamespace("BSgenome.Mmusculus.UCSC.mm10", quietly=TRUE), "mm10 installed")
-    expect_error(scan2:::genome_string_to_bsgenome_object("mm10"), "BSgenome.Mmusculus.UCSC.mm10")
+test_that("bcftools +mutsigs labels convert to scan2's", {
+    expect_equal(scan2:::mutsig_from_plugin(c("G[C>T]T", "A[T>G]C", "1_Del_C_0", "5_Ins_R_5",
+            "3_Del_M_1", "1:Del:T:5", ".", NA)),
+        c("GCT:C>T", "ATC:T>G", "1:Del:C:0", "5:Ins:R:5", "3:Del:M:1", "1:Del:T:5", NA, NA))
+    # every channel converts to a level of sbs96() or id83()
+    sbs <- levels(sbs96(c()))
+    plugin.sbs <- paste0(substr(sbs, 1, 1), "[", substr(sbs, 5, 7), "]", substr(sbs, 3, 3))
+    expect_equal(scan2:::mutsig_from_plugin(plugin.sbs), sbs)
+    id <- levels(id83(c()))
+    expect_equal(scan2:::mutsig_from_plugin(gsub(":", "_", id, fixed=TRUE)), id)
+})
+
+test_that("annotate_gatk() needs the mutsig column", {
+    gatk <- data.table::data.table(chr="22", pos=1L, dbsnp=".", refnt="A", altnt="C")
+    expect_error(annotate_gatk(gatk), "no mutsig column")
+    gatk[, mutsig := "A[T>G]C"]
+    annotate_gatk(gatk)
+    expect_equal(colnames(gatk), c("chr", "pos", "dbsnp", "refnt", "altnt", "muttype", "mutsig"))
+    expect_equal(gatk$mutsig, "ATC:T>G")
+})
+
+test_that("VCF contig order covers every hs37d5 contig", {
+    contigs <- scan2:::genome_string_to_contigs("hs37d5")
+    expect_length(contigs, 86)
+    expect_false(anyDuplicated(contigs) > 0)
+    expect_equal(contigs[1:25], c(1:22, "X", "Y", "MT"))
+    expect_equal(contigs[84:86], c("GL000192.1", "NC_007605", "hs37d5"))
+    expect_equal(contigs[26:27], c("GL000207.1", "GL000226.1"))
+    expect_equal(scan2:::genome_string_to_contigs("hg38"),
+        GenomeInfoDb::seqnames(genome_string_to_seqinfo_object("hg38")))
+})
+
+test_that("write_vcf() sorts rows in hs37d5 contig order", {
+    s <- example_scan2(summary=TRUE)
+    gatktab <- data.table::copy(dat(s))
+    gatktab[1, chr := "hs37d5"]
+    gatktab[2, chr := "1"]
+    v <- write_vcf(s, file=NULL, gatktab=gatktab)
+    expect_false(anyNA(v$chr))
+    expect_equal(as.character(v$chr[1]), "1")
+    expect_equal(as.character(v$chr[nrow(v)]), "hs37d5")
+    expect_equal(levels(v$chr), scan2:::genome_string_to_contigs("hs37d5"))
+})
+
+test_that("permutation generation stops with a clear error", {
+    expect_error(make_snv_perms_helper(), "rewritten outside scan2")
+    expect_error(make_indel_perms_helper(), "rewritten outside scan2")
 })
 
 test_that("summarizing mutation calls leaves the object unchanged when preserve.object=TRUE", {

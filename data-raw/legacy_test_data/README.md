@@ -33,6 +33,7 @@ Snakemake pipeline; the rule or script is named for each file.
 | `*_sc_binned_counts.tab.gz`, `*_bulk_binned_counts.tab.gz`, `*_gc_content_bins.tab.gz` | New | `run_pipeline()` inputs since b0ef0cb. SCAN2 rule `binned_counts_profile`; restricted to chr22 bins to keep the package small |
 | `*_depth_covariates.tab.gz` | New | Since 1bc5ce7 (2024-04). SCAN2 rules `samtoolsdepth_depth_profile_scatter`, `sensitivity_covariates_chrom_bed`, `sensitivity_depth_covariates_scatter` |
 | `*_abmodel_covariates.tab.gz` | New | Since 1bc5ce7. SCAN2 `snakemake/scripts/abmodel_covariates.R` |
+| `*_mmq60.tab.gz`, `*_mmq1.tab.gz` | Added `mutsig` as column 6 (plan Phase 9) | Signature channels now come from the bcftools +mutsigs plugin in the pipeline instead of BSgenome and SigProfilerMatrixGenerator in R. Labels identical to the old ones at every site. See `data-raw/mutsig_channels/add_mutsig_column.sh` (also used for `hg38_tiny`) |
 
 Binned counts, GC content and depth covariates cover all of chr22 (as SCAN2
 does for `config['chrs']`) and are identical for both test sets; a copy is

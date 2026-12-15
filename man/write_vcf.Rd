@@ -114,10 +114,10 @@ deviation), \code{ABC} (allele balance consistency, -log10 p-value), \code{PAA} 
 For the bulk, \code{GT} (phased when known), \code{DP}, \code{AD} and \code{AF}; the
 remaining fields are \code{.}. The header documents every field and filter.
 
-The header needs the reference FASTA index (\verb{<config$ref>.fai}) and the
-contig order needs the genome's BSgenome package (see
-\code{\link[=genome_string_to_bsgenome_object]{genome_string_to_bsgenome_object()}}). With \code{file=NULL} nothing is
-written and the header is not built, so no FASTA is needed.
+The header needs the reference FASTA index (\verb{<config$ref>.fai}). Rows are
+sorted in the genome's contig order (see
+\code{\link[=genome_string_to_seqinfo_object]{genome_string_to_seqinfo_object()}}). With \code{file=NULL} nothing is written
+and the header is not built, so no FASTA is needed.
 
 \code{helper_write_vcf()} writes a site table with a given header.
 \code{helper_vcf_header()} builds the header lines and
@@ -131,10 +131,8 @@ author.
 \examples{
 s <- example_scan2(summary=TRUE)
 helper_build_info_string(dat(s)[1:3])
-if (requireNamespace("BSgenome.Hsapiens.1000genomes.hs37d5", quietly=TRUE)) {
-    v <- write_vcf(s, file=NULL)
-    v[1:3, .(chr, pos, filter, info)]
-}
+v <- write_vcf(s, file=NULL)
+v[1:3, .(chr, pos, filter, info)]
 \dontrun{
 # Writing a file needs the reference FASTA and its .fai index
 x <- example_scan2()

@@ -1,9 +1,7 @@
 # hg38 test data (`inst/extdata/hg38_tiny_*`)
 
 `hg38_tiny` exercises the parts of the package that depend on the genome:
-the `hg38` genome object, `chr`-prefixed contig names, and the hg38 BSgenome
-and SigProfilerMatrixGenerator GRCh38 reference used to build integrated
-tables. It has the same cells and region size as `legacy_tiny`:
+the `hg38` genome object and `chr`-prefixed contig names. It has the same cells and region size as `legacy_tiny`:
 single cell **h25** (MDA), bulk **hunamp**, chr22:30-32 Mb.
 
 The data is meant for tests only. The reads were realigned without
@@ -44,6 +42,10 @@ has one donor. There are no original SCAN-SNV calls for hg38, so
    (production mode), on x86-64 like the baselines: `bulk.binom.prob`
    differs in the last bit on arm64, and the baseline tests compare the
    prebuilt tables' results exactly.
+6. **Signature channels.** `mutsig` was added to the `mmq60` and `mmq1`
+   tables as column 6 with `../mutsig_channels/add_mutsig_column.sh`
+   (bcftools +mutsigs), as the pipeline's `tablefy_sites` rule will. The
+   labels are identical to those the integrated tables were built with.
 
 | File | Pipeline output |
 |---|---|

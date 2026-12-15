@@ -23,7 +23,9 @@ sense; but the sex must be right, since 1|1 phased genotypes on haploid
 sex chromosomes are informative for training sites.}
 
 \item{mmq60.tab, mmq1.tab}{Paths to the tabix-indexed GATK tables of all
-samples at minimum mapping quality 60 and 1.}
+samples at minimum mapping quality 60 and 1. Their site columns are
+\code{chr}, \code{pos}, \code{dbsnp}, \code{refnt}, \code{altnt} and \code{mutsig}, the mutation
+signature channel from the bcftools +mutsigs plugin.}
 
 \item{phased.vcf}{Path to the tabix-indexed phasing table of germline
 SNPs.}
@@ -57,9 +59,9 @@ with per-sample counts, mutation type and signature channel, low mapping
 quality alt reads in bulk, phasing, the cross-sample panel and somatic
 candidate status (using the static filter parameters in \code{dummy.object}).
 After joining the chunks, germline training sites are resampled (see
-\code{gatk_resample_training_sites()}). Needs the BSgenome package of the
-genome, which is loaded first because loading it for the first time
-inside a forked worker crashes on macOS.
+\code{gatk_resample_training_sites()}). The signature channels are read
+from the high mapping quality table's \code{mutsig} column (see
+\code{\link[=annotate_gatk]{annotate_gatk()}}).
 
 With \code{mimic_legacy} set in the config, legacy annotation is used and the
 random number generator is reset to Mersenne-Twister. Legacy resampling
@@ -74,7 +76,7 @@ author.
 }
 \examples{
 \dontrun{
-# Needs the BSgenome.Hsapiens.1000genomes.hs37d5 package
+# Takes a few minutes
 f <- function(name) system.file("extdata", paste0("legacy_tiny_", name), package="scan2")
 dummy <- make_scan(config.path=f("config.yaml"))
 it <- make_integrated_table(dummy, mmq60.tab=f("mmq60.tab.gz"), mmq1.tab=f("mmq1.tab.gz"),

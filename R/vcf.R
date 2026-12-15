@@ -85,10 +85,10 @@ helper_build_info_string <- function(gatk) {
 #' For the bulk, `GT` (phased when known), `DP`, `AD` and `AF`; the
 #' remaining fields are `.`. The header documents every field and filter.
 #'
-#' The header needs the reference FASTA index (`<config$ref>.fai`) and the
-#' contig order needs the genome's BSgenome package (see
-#' [genome_string_to_bsgenome_object()]). With `file=NULL` nothing is
-#' written and the header is not built, so no FASTA is needed.
+#' The header needs the reference FASTA index (`<config$ref>.fai`). Rows are
+#' sorted in the genome's contig order (see
+#' [genome_string_to_seqinfo_object()]). With `file=NULL` nothing is written
+#' and the header is not built, so no FASTA is needed.
 #'
 #' `helper_write_vcf()` writes a site table with a given header.
 #' `helper_vcf_header()` builds the header lines and
@@ -117,10 +117,8 @@ helper_build_info_string <- function(gatk) {
 #' @examples
 #' s <- example_scan2(summary=TRUE)
 #' helper_build_info_string(dat(s)[1:3])
-#' if (requireNamespace("BSgenome.Hsapiens.1000genomes.hs37d5", quietly=TRUE)) {
-#'     v <- write_vcf(s, file=NULL)
-#'     v[1:3, .(chr, pos, filter, info)]
-#' }
+#' v <- write_vcf(s, file=NULL)
+#' v[1:3, .(chr, pos, filter, info)]
 #' \dontrun{
 #' # Writing a file needs the reference FASTA and its .fai index
 #' x <- example_scan2()
@@ -178,7 +176,7 @@ helper_write_vcf <- function(gatktab, file, header, target.fdr, genome.string, s
     if ('rescue' %in% colnames(gatktab))
         rescue.col <- gatktab$rescue
 
-    contigs <- seqnames(genome_string_to_bsgenome_object(genome.string))
+    contigs <- genome_string_to_contigs(genome.string)
     s <- gatktab[,.(
         # factorize chromosome so that it can be sorted to match contig list
         chr=factor(chr, levels=contigs, ordered=TRUE),

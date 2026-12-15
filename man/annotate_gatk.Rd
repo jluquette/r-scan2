@@ -18,7 +18,7 @@ annotate_gatk_counts(
   quiet = FALSE
 )
 
-annotate_gatk(gatk, genome.string, add.mutsig = TRUE)
+annotate_gatk(gatk)
 
 annotate_gatk_lowmq(gatk, path, bulk, region, quiet = FALSE)
 
@@ -60,10 +60,6 @@ functions, the site table being annotated.}
 \item{legacy}{If \code{TRUE}, count all samples but the bulk as single cells.}
 
 \item{quiet}{If \code{FALSE}, report the columns selected or lines read.}
-
-\item{genome.string}{Genome: \code{"hs37d5"}, \code{"hg38"} or \code{"mm10"}.}
-
-\item{add.mutsig}{If \code{TRUE}, add the \code{mutsig} column.}
 
 \item{path}{Path to the low mapping quality GATK table.}
 
@@ -130,11 +126,13 @@ misbehaves when extra cells or bulks were genotyped together.
 
 \code{annotate_gatk()} sets the table's key to \code{chr}, \code{pos}, \code{refnt},
 \code{altnt} (which sorts it), adds \code{muttype} (\code{"snv"} if both alleles are one
-base, else \code{"indel"}) and, if \code{add.mutsig}, \code{mutsig}: the SBS96 channel
-of SNVs (\code{\link[=get_3mer]{get_3mer()}}) and the ID83 channel of indels (from
-SigProfilerMatrixGenerator). Mutation signatures need the genome's
-BSgenome package, SigProfilerMatrixGenerator and much memory, and are
-slow for indels.
+base, else \code{"indel"}) and converts the table's \code{mutsig} column to scan2's
+labels, moving it after \code{muttype}. The raw GATK table must have \code{mutsig}
+as its sixth column, after \code{altnt}: the channels written by the
+\href{https://github.com/jluquette/bcftools-mutsigs}{bcftools +mutsigs plugin},
+which match SigProfilerMatrixGenerator. SNVs get their SBS96 channel
+(\verb{G[C>T]T} becomes \code{GCT:C>T}), indels their ID83 channel (\verb{1_Del_C_0}
+becomes \code{1:Del:C:0}) and sites without one (\code{.}) get \code{NA}.
 
 \code{annotate_gatk_lowmq()} adds \code{balt.lowmq}, the bulk alt read count from a
 GATK table made with a low minimum mapping quality. Sites not in that
@@ -174,10 +172,10 @@ if (nzchar(Sys.which("tabix"))) {
     region <- GenomicRanges::GRanges("22", IRanges::IRanges(30000000, 31999999))
     gatk <- read_tabix_data(f("mmq60.tab.gz"), region=region,
         colClasses=list(character=c("chr", "refnt", "altnt"), integer="pos"))
-    sites <- gatk[, 1:5]
-    samples <- gatk[, -(1:5)]
+    sites <- gatk[, 1:6]
+    samples <- gatk[, -(1:6)]
     annotate_gatk_counts(sites, samples, bulk.sample="hunamp", sc.samples="h25", quiet=TRUE)
-    annotate_gatk(sites, genome.string="hs37d5", add.mutsig=FALSE)
+    annotate_gatk(sites)
     annotate_gatk_lowmq(sites, path=f("mmq1.tab.gz"), bulk="hunamp", region=region, quiet=TRUE)
     annotate_gatk_phasing(sites, phasing.path=f("phase_info.tab.gz"), region=region,
         haploid.chroms=NULL, quiet=TRUE)

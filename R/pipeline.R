@@ -370,9 +370,9 @@ run_pipeline <- function(object, int.tab, abfits, sccigars, bulkcigars, training
 #' quality alt reads in bulk, phasing, the cross-sample panel and somatic
 #' candidate status (using the static filter parameters in `dummy.object`).
 #' After joining the chunks, germline training sites are resampled (see
-#' `gatk_resample_training_sites()`). Needs the BSgenome package of the
-#' genome, which is loaded first because loading it for the first time
-#' inside a forked worker crashes on macOS.
+#' `gatk_resample_training_sites()`). The signature channels are read
+#' from the high mapping quality table's `mutsig` column (see
+#' [annotate_gatk()]).
 #'
 #' With `mimic_legacy` set in the config, legacy annotation is used and the
 #' random number generator is reset to Mersenne-Twister. Legacy resampling
@@ -386,7 +386,9 @@ run_pipeline <- function(object, int.tab, abfits, sccigars, bulkcigars, training
 #'   sense; but the sex must be right, since 1|1 phased genotypes on haploid
 #'   sex chromosomes are informative for training sites.
 #' @param mmq60.tab,mmq1.tab Paths to the tabix-indexed GATK tables of all
-#'   samples at minimum mapping quality 60 and 1.
+#'   samples at minimum mapping quality 60 and 1. Their site columns are
+#'   `chr`, `pos`, `dbsnp`, `refnt`, `altnt` and `mutsig`, the mutation
+#'   signature channel from the bcftools +mutsigs plugin.
 #' @param phased.vcf Path to the tabix-indexed phasing table of germline
 #'   SNPs.
 #' @param panel Optional path to the tabix-indexed cross-sample panel.
@@ -403,7 +405,7 @@ run_pipeline <- function(object, int.tab, abfits, sccigars, bulkcigars, training
 #' @export
 #' @examples
 #' \dontrun{
-#' # Needs the BSgenome.Hsapiens.1000genomes.hs37d5 package
+#' # Takes a few minutes
 #' f <- function(name) system.file("extdata", paste0("legacy_tiny_", name), package="scan2")
 #' dummy <- make_scan(config.path=f("config.yaml"))
 #' it <- make_integrated_table(dummy, mmq60.tab=f("mmq60.tab.gz"), mmq1.tab=f("mmq1.tab.gz"),
@@ -433,11 +435,6 @@ make_integrated_table <- function(dummy.object, mmq60.tab, mmq1.tab, phased.vcf,
         cat("mimic_legacy: WARNING: As a result, scores that rely on training site distributions (like CIGAR scores) will not match.\n")
     }
 
-    # Workers look up trinucleotide contexts in the BSgenome package. Load it
-    # here first: loading it for the first time inside a forked (multicore)
-    # worker segfaults on macOS.
-    invisible(genome_string_to_bsgenome_object(dummy.object@genome.string))
-
     progressr::with_progress({
         p <- progressr::progressor(along=seq_along(grs.for.parallelization))
         p(amount=0, class='sticky', perfcheck(print.header=TRUE))
@@ -457,16 +454,19 @@ make_integrated_table <- function(dummy.object, mmq60.tab, mmq1.tab, phased.vcf,
                     colClasses=list(character=c('chr', 'refnt', 'altnt'), integer='pos'))
 
                 # Columns in GATK are split as site data | sample-specific count data/genotypes
-                # There are 5 site data columns (chr, pos, dbsnp ID, ref allele, alt allele).
-                # Try to keep the columns split by site-wide data | sample-specific data
-                sitewide <- gatk[,1:5]
-                samplespecific <- gatk[,-(1:5)]
+                # There are 6 site data columns (chr, pos, dbsnp ID, ref allele, alt allele,
+                # mutation signature channel). Keep the columns split by site-wide data |
+                # sample-specific data.
+                if (ncol(gatk) < 6 || colnames(gatk)[6] != 'mutsig')
+                    stop(sprintf("column 6 of %s must be mutsig: annotate the GATK sites with the bcftools +mutsigs plugin", mmq60.tab))
+                sitewide <- gatk[,1:6]
+                samplespecific <- gatk[,-(1:6)]
 
                 annotate_gatk_counts(gatk.meta=sitewide, gatk=samplespecific,
                     bulk.sample=dummy.object@bulk, sc.samples=names(dummy.object@config$sc_bams),
                     legacy=mimic_legacy, quiet=quiet)
                 #p(amount=0, class='sticky', paste('counts', i))
-                annotate_gatk(gatk=sitewide, genome.string=dummy.object@genome.string, add.mutsig=TRUE)
+                annotate_gatk(gatk=sitewide)
                 #p(amount=0, class='sticky', paste('mutsigs', i))
                 annotate_gatk_lowmq(sitewide, path=mmq1.tab, bulk=dummy.object@bulk, region=gr, quiet=quiet)
                 #p(amount=0, class='sticky', paste('lowmq', i))
@@ -812,8 +812,8 @@ make_callable_regions <- function(object, matrix.path, muttype=c('snv', 'indel')
 #' The defaults of `snv.N` and `indel.K` are tuned for 100 chunks and 10,000
 #' permutations; lower them if the ratio of permutations to chunks is
 #' smaller. A lower `snv.N` spends more time on `bedtools shuffle` overhead.
-#' Needs bedtools and the genome's BSgenome package (and
-#' SigProfilerMatrixGenerator for indels).
+#' Permutation generation was removed with scan2's BSgenome dependency, so
+#' this now stops with an error; it is to be rewritten outside scan2.
 #'
 #' @param sc.sample Name of the single cell.
 #' @param muts A data.frame of the cell's mutations of one type (see
@@ -837,7 +837,7 @@ make_callable_regions <- function(object, matrix.path, muttype=c('snv', 'indel')
 #' @export
 #' @examples
 #' \dontrun{
-#' # Needs bedtools, a BSgenome package and a callable regions BED file
+#' # Permutation generation was removed: this now stops with an error
 #' snvs <- passing(example_scan2(), muttype="snv")
 #' permdata <- make_permuted_mutations("h25", muts=snvs,
 #'     callable.bed="callable_regions.bed", genome.string="hs37d5",

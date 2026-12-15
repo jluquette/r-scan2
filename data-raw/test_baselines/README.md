@@ -22,9 +22,7 @@ By default the tests run from the prebuilt integrated tables in `inst/extdata`:
 `<test set>_production_integrated_table.tab.gz` (production mode, built by
 `data-raw/legacy_test_data/build_production_integrated_table.R`). With
 `SCAN2_TEST_REBUILD=true`, the tables are also rebuilt from the raw test data
-and must give the same result; this needs the hs37d5 and UCSC hg38 BSgenomes
-and SigProfilerMatrixGenerator with its GRCh37 and GRCh38 references, so CI does not run it
-yet (plan Phase 9). The `legacy_chr22` tests run only when
+and must give the same result. CI runs these too. The `legacy_chr22` tests run only when
 `SCAN2_TEST_CHR22=true`.
 
 All baselines are kept in git, so each commit carries the baselines that match

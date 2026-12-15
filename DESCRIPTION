@@ -18,7 +18,6 @@ Depends:
 Imports:
     BiocGenerics,
     bedtoolsr,
-    Biostrings,
     digest,
     DNAcopy,
     fastGHQuad,
@@ -34,11 +33,9 @@ Imports:
     progressr,
     qs2,
     R.utils,
-    reticulate,
     RhpcBLASctl,
     Rsamtools,
     S4Vectors,
-    SigProfilerMatrixGeneratorR,
     stats,
     UpSetR,
     utils,
@@ -46,15 +43,10 @@ Imports:
     withr,
     yaml
 Suggests:
-    BSgenome,
-    BSgenome.Hsapiens.1000genomes.hs37d5,
-    BSgenome.Hsapiens.UCSC.hg38,
-    BSgenome.Mmusculus.UCSC.mm10,
     KernSmooth,
     qs,
     testthat (>= 3.0.0)
 Remotes:
-    AlexandrovLab/SigProfilerMatrixGeneratorR,
     PhanstielLab/bedtoolsr
 SystemRequirements: htslib (tabix, bgzip), gzip
 biocViews:

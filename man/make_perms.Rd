@@ -14,7 +14,6 @@ make_perms(
   n.sample,
   k,
   desired.perms = 1000,
-  genome.object = genome_string_to_bsgenome_object(genome.string),
   quiet = FALSE,
   ...
 )
@@ -41,8 +40,6 @@ so that different cells get different random sites.}
 be given even for SNVs.}
 
 \item{desired.perms}{Number of permutation sets wanted.}
-
-\item{genome.object}{The genome's \link[BSgenome:BSgenome]{BSgenome::BSgenome}.}
 
 \item{quiet}{If \code{FALSE}, print progress.}
 
@@ -79,7 +76,7 @@ author.
 }
 \examples{
 \dontrun{
-# Needs bedtools, a BSgenome package and pipeline files; takes minutes
+# Permutation generation was removed: this now stops with an error
 snvs <- passing(example_scan2(), muttype="snv")
 p <- make_perms(muts=snvs, genome.file="hs37d5.genome", genome.string="hs37d5",
     callable="callable_regions.bed", seed.base=1, muttype="snv",

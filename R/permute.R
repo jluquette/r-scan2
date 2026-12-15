@@ -161,101 +161,33 @@ select_perms <- function(spectrum.to.match, perms, quiet=FALSE)
 # SNV PERMUTATION GENERATOR - uses SBS96 spectrum
 ################################################################################
 
-#' Generate random SNV or indel sites with a given spectrum
+#' Generate random SNV or indel sites with a given spectrum (removed)
 #'
 #' One round of permutation generation: draw many random sites in the
 #' callable regions, turn them into random mutations, classify them and
 #' keep as many sets matching the spectrum as possible. [make_perms()]
 #' calls these repeatedly until it has enough sets.
 #'
-#' `make_snv_perms_helper()` draws `n.sample` positions with
-#' [bedtools_permute()], looks up the reference base, drops `N` bases and
-#' bases that no input mutation starts from, and picks the alternate base at
-#' random with the input mutations' frequencies for that reference base. The
-#' SBS96 channel then comes from the trinucleotide context.
-#'
-#' `make_indel_perms_helper()` draws `16.5e6 * k` positions and makes three
-#' kinds of random indels: `10e6 * k` deletions and `0.5e6 * k` insertions
-#' of length `1 + NegBin(mu=3, size=100)` (inserted bases uniformly random),
-#' and `5e6 * k` insertions that repeat 1-5 following reference bases 1-4
-#' times, to enrich repeat insertions. Indels containing `N` are removed and
-#' the rest are classified into ID83 channels with [classify_indels()].
-#' These sizes were tuned by hand to finish in reasonable time; with `k=3`
-#' about 100 of the rarest indel classes were obtained.
-#'
-#' Both then call [select_perms()]. They need bedtools, and the indel
-#' helper also SigProfilerMatrixGenerator.
+#' Both now stop with an error. Making random mutations needs the reference
+#' sequence, and scan2 no longer depends on the BSgenome genome packages.
+#' Permutation generation is to be rewritten outside scan2.
 #'
 #' @param muts A data.frame of the real mutations, with columns `refnt` and
 #'   `altnt` (SNVs only).
 #' @param spectrum Table of mutation counts per channel to match.
-#' @param genome.object The [BSgenome::BSgenome] of the genome, from
-#'   [genome_string_to_bsgenome_object()].
 #' @param genome.file Path to a bedtools genome file.
-#' @param genome.string Genome string, for [classify_indels()].
 #' @param callable Path to a BED file of callable regions.
 #' @param seed Random seed for `bedtools shuffle`.
-#' @param n.sample Number of random SNV sites to draw. Should be large,
-#'   especially when many mutations are at CpGs.
+#' @param n.sample Number of random SNV sites to draw.
 #' @param k Scale of the number of random indels drawn.
 #' @param quiet If `FALSE`, print progress and memory use.
-#' @return The result of [select_perms()]: a list with `k` and `perms`
-#'   (with columns `chr`, `pos`, `refnt`, `altnt` and `mutsig`).
+#' @return Does not return: always an error.
 #' @family permutations
 #' @template ai-note
 #' @export
-#' @examples
-#' \dontrun{
-#' # Needs bedtools, a BSgenome package and pipeline files
-#' g <- genome_string_to_bsgenome_object("hs37d5")
-#' snvs <- passing(example_scan2(), muttype="snv")
-#' make_snv_perms_helper(muts=snvs, spectrum=table(sbs96(snvs$mutsig)),
-#'     genome.object=g, genome.file="hs37d5.genome",
-#'     callable="callable_regions.bed", seed=1, n.sample=1e5)
-#' }
-make_snv_perms_helper <- function(muts, spectrum, genome.object, genome.file,
-    callable, seed, n.sample=5e4, quiet=FALSE)
+make_snv_perms_helper <- function(muts, spectrum, genome.file, callable, seed, n.sample=5e4, quiet=FALSE)
 {
-    if (!quiet) cat('snv generation parameter: n.sample=', n.sample, '\n')
-
-    perms <- bedtools_permute(n.sample=n.sample, genome.file=genome.file, callable=callable, seed=seed)
-
-    # Get the reference base at each permutation position. Could save time here
-    # and get the trinucleotide context, but oh well.
-    perms$refnt <- Biostrings::getSeq(genome.object,
-        names=perms$chr, start=perms$pos, end=perms$pos, as.character=TRUE)
-
-    # sometimes the callable regions include Ns.
-    # this can occur, e.g., when a single N is embedded in otherwise normal sequence
-    # or reads extend into an N gap.
-    perms <- perms[perms$refnt != 'N',]
-
-    # corner case:
-    # issue arises when there are no input mutations starting from
-    # a particular refnt. then there is no row in mutprobs for that
-    # refnt and the subsequent subset will fail.  even if that subset
-    # succeeded, there would be 0 probability for all altnts, and
-    # sample will then fail.
-    # if that is the case, just remove those permuted sites ahead of
-    # time. this will only occur when 'muts' is small.
-    perms <- perms[perms$refnt %in% unique(muts$refnt),]
-
-    # get table of refnt > altnt probabilities to make sampling more efficient
-    mat <- table(muts$refnt, muts$altnt)
-    mutprobs <- mat/rowSums(mat)
-
-    if (!quiet) {
-        print(table(perms$refnt))
-        cat('mutprobs\n')
-        print(mutprobs)
-    }
-
-    perms$altnt <- apply(mutprobs[perms$refnt,,drop=FALSE], 1, function(row)
-        sample(x=names(row), size=1, replace=FALSE, prob=row))
-    perms$mutsig <- get_3mer(perms, genome=genome.object)
-    perms <- perms[!is.na(perms$mutsig),]  # NAs can pop up here if there's an N in the trinucleotide context
-
-    select_perms(spectrum.to.match=spectrum, perms=perms, quiet=quiet)
+    stop("permutation generation was removed with scan2's reference genome (BSgenome) dependency; it is to be rewritten outside scan2")
 }
 
 
@@ -268,136 +200,9 @@ make_snv_perms_helper <- function(muts, spectrum, genome.object, genome.file,
 
 #' @rdname make_snv_perms_helper
 #' @export
-make_indel_perms_helper <- function(spectrum,
-    genome.object, genome.file, genome.string,
-    callable, seed, k=1/10, quiet=FALSE)
+make_indel_perms_helper <- function(spectrum, genome.file, callable, seed, k=1/50, quiet=FALSE)
 {
-    # For k=3, got ~100 of the rarest indel classes after removing
-    # sites in blacklist or within 200 bp of each other.
-    if (!quiet) cat('indel generation parameter: k=', k, '\n')
-
-    # The values below are sufficient to get about 100 of each indel type
-    # however, getting the rare indel types is not as important for permutations
-    # as it was for the original sensitivity testing. this is because we are
-    # trying to match the indels called in the sample, in which there are very
-    # few rare indel types.
-
-    # this is an attempt to manually tune random indel generation so
-    # that we can finish in reasonable time.
-    # it will be better to do this automatically, as is done for SNVs
-    ndels=10000000*k
-    nins=500000*k
-    nrins=5000000*k
-
-    n.sample <- ndels+nins+nrins
-    if (!quiet) cat('generating', n.sample, 'candidates at a time\n')
-    perms <- bedtools_permute(n.sample=n.sample, genome.file=genome.file, callable=callable, seed=seed)
-    if (!quiet) {
-        cat('memory after generating permutations:\n')
-        print(gc())
-    }
-
-
-    # For DELETIONS
-    if (!quiet) cat('generating random deletions..\n')
-    del.chrs <- perms$chr[1:ndels]
-    del.locs <- perms$pos[1:ndels]
-    del.lens <- 1+rnbinom(length(del.locs), mu=3, size=100)
-    # XXX: AUTO del.lens <- sample(1:100, size=ndels, prob=del.ldist, replace=TRUE)
-    del.refnts <- Biostrings::getSeq(genome.object,
-        names=del.chrs, start=del.locs-1, end=del.locs+del.lens-1, as.character=TRUE)
-    deld <- data.frame(chr=del.chrs, pos=del.locs-1, refnt=del.refnts, altnt=substr(del.refnts,1,1),
-        stringsAsFactors=FALSE)
-    if (!quiet) {
-        cat('memory after generating deletions:\n')
-        print(gc())
-        str(deld)
-    }
-
-
-    # For INSERTIONS
-    if (!quiet) cat('generating random insertions..\n')
-    bases <- c('A','C','G','T')
-    ins.chrs <- perms$chr[ndels + (1:nins)]
-    ins.locs <- perms$pos[ndels + (1:nins)]
-    ins.lens <- 1+rnbinom(length(ins.locs), mu=3, size=100)
-    # XXX: AUTO ins.lens <- sample(1:100, size=ndels, prob=ins.ldist+rins.ldist, replace=TRUE)
-    ins.refnts <- Biostrings::getSeq(genome.object,
-        names=ins.chrs, start=ins.locs, end=ins.locs, as.character=TRUE)
-    ins.altnts <- sapply(ins.lens, function(l)
-        paste(sample(bases, l, replace=TRUE), collapse=''))
-    ind <- data.frame(chr=ins.chrs, pos=ins.locs, refnt=ins.refnts,
-        altnt=paste0(ins.refnts, ins.altnts),
-        stringsAsFactors=FALSE)
-    if (!quiet) {
-        cat('memory after generating insertions:\n')
-        print(gc())
-        str(ind)
-    }
-
-    # Repetitive INSERTIONS
-    # no point in trying to generate repetitive elements perfectly.
-    # just do something that generates them at much higher rates
-    # than the above code; then downsample later.
-    # heuristic:
-    #  choose a position, unit size and #units
-    #  extract 'unit' reference bases *after* the base at the chosen
-    #  position, repeat those bases #units times
-    if (!quiet) cat('generating random insertions in repetitive sites..\n')
-    rins.chrs <- perms$chr[ndels+nins + (1:nrins)]
-    rins.locs <- perms$pos[ndels+nins + (1:nrins)]
-    unit <- sample(5, size=length(rins.locs), replace=TRUE)  # uniform on 1..5
-    nunits <- sample(4, size=length(rins.locs), replace=TRUE) # uniform on 1..4
-    # get sequence for:
-    #   [ pos | <-- unit --> ]
-    #           ^^^^^^^^^^^^----- replicate this stretch nunits times
-    # ..do this enough times that the replicated unit will intersect a
-    # repetitive region of the same size.
-    nts <- Biostrings::getSeq(genome.object,
-        names=rins.chrs, start=rins.locs, end=rins.locs+unit, as.character=TRUE)
-    repli <- substr(nts,2,nchar(nts))
-    refnts <- substr(nts, 1, 1)
-    extension <- sapply(seq_along(rins.locs), function(i)
-        paste(rep(repli[i], nunits[i]), collapse=''))
-    rind <- data.frame(chr=rins.chrs, pos=rins.locs, refnt=refnts,
-        altnt=paste0(refnts, extension),
-        stringsAsFactors=FALSE)
-    if (!quiet) {
-        cat('memory after generating repetitive insertions:\n')
-        print(gc())
-        str(rind)
-    }
-
-
-    if (!quiet) cat('combining all random mutations..\n')
-    d <- rbind(ind, deld, rind)
-    # Don't allow any Ns in the reference or alternate sequence
-    d <- d[!grepl('N', d$refnt) & !grepl('N', d$altnt),]
-
-    # d needs to be sorted before classify_indels. use genome.object
-    # to keep chroms in expected order.
-    # NOTE: rbindlist converts data.frame -> data.table, which is now necessary
-    # for classify_indels.
-    d <- data.table::rbindlist(lapply(seqnames(genome.object), function(chr) {
-        dd <- d[d$chr == chr, ]
-        dd[order(dd$pos), ]
-    }))
-    d$mutsig <- classify_indels(d, genome.string=genome.string, verbose=!quiet)
-    data.table::setDF(d)  # return to data.frame since the rest of the permtool code predated data.table usage
-    if (!quiet) {
-        print(head(d))
-        cat(nrow(ind), '\n')
-        cat(nrow(deld), '\n')
-        cat(nrow(rind), '\n')
-        print(table(is.na(d$mutsig)))
-        print(d[is.na(d$mutsig),])
-        cat('memory after classify_indels:\n')
-        print(gc())
-    }
-
-    # NAs can pop up here if any Ns are in the nucleotides near pos
-    d <- d[!is.na(d$mutsig),]
-    select_perms(spectrum.to.match=spectrum, perms=d, quiet=quiet)
+    stop("permutation generation was removed with scan2's reference genome (BSgenome) dependency; it is to be rewritten outside scan2")
 }
     
 
@@ -432,7 +237,6 @@ make_indel_perms_helper <- function(spectrum,
 #' @param k Indel generation scale (see [make_indel_perms_helper()]); must
 #'   be given even for SNVs.
 #' @param desired.perms Number of permutation sets wanted.
-#' @param genome.object The genome's [BSgenome::BSgenome].
 #' @param quiet If `FALSE`, print progress.
 #' @param ... Passed to the helper.
 #' @return A list: `total.solved` (number of sets made), `seed.base`,
@@ -445,7 +249,7 @@ make_indel_perms_helper <- function(spectrum,
 #' @export
 #' @examples
 #' \dontrun{
-#' # Needs bedtools, a BSgenome package and pipeline files; takes minutes
+#' # Permutation generation was removed: this now stops with an error
 #' snvs <- passing(example_scan2(), muttype="snv")
 #' p <- make_perms(muts=snvs, genome.file="hs37d5.genome", genome.string="hs37d5",
 #'     callable="callable_regions.bed", seed.base=1, muttype="snv",
@@ -454,9 +258,7 @@ make_indel_perms_helper <- function(spectrum,
 make_perms <- function(muts, genome.file, genome.string,
     callable, seed.base, muttype=c('snv','indel'),
     n.sample, k,   # {snv,indel}-generation-params. both must be specified though only one will be used
-    desired.perms=1000,
-    genome.object=genome_string_to_bsgenome_object(genome.string),
-    quiet=FALSE, ...)
+    desired.perms=1000, quiet=FALSE, ...)
 {
     #   using n.samples=10 million, 6168 permutations of 1278-Oligo-5 (56 sSNVs)
     #   can be solved per call. (8 minute runtime)
@@ -499,12 +301,12 @@ make_perms <- function(muts, genome.file, genome.string,
         }
         if (muttype== 'indel') {
             ret <- make_indel_perms_helper(spectrum=table(id83(muts$mutsig)),
-                genome.object=genome.object, genome.file=genome.file, genome.string=genome.string,
+                genome.file=genome.file,
                 callable=callable, seed=this.seed, quiet=quiet,
                 k=random.generation.multiplier*k, ...)
         } else {
             ret <- make_snv_perms_helper(muts=muts, spectrum=table(sbs96(muts$mutsig)),
-                genome.object=genome.object, genome.file=genome.file,
+                genome.file=genome.file,
                 callable=callable, seed=this.seed, quiet=quiet,
                 n.sample=random.generation.multiplier*n.sample, ...)
         }
