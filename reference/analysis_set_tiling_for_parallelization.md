@@ -15,7 +15,7 @@ analysis_set_tiling_for_parallelization(
   object,
   total.tiles = 300,
   min.tile.width = 1e+05,
-  n.cores = future::nbrOfWorkers(),
+  n.cores = scan2_threads(),
   quiet = FALSE
 )
 
@@ -23,7 +23,7 @@ analysis_set_tiling_for_parallelization_helper(
   regions,
   total.tiles = 300,
   min.tile.width = 1e+05,
-  n.cores = future::nbrOfWorkers(),
+  n.cores = scan2_threads(),
   quiet = FALSE
 )
 ```
@@ -46,8 +46,8 @@ analysis_set_tiling_for_parallelization_helper(
 
 - n.cores:
 
-  Number of cores the windows will be shared among. Defaults to the
-  number of workers in the current
+  Number of cores the windows will be shared among. Defaults to option
+  `scan2.threads`, else the number of workers in the current
   [`future::plan()`](https://future.futureverse.org/reference/plan.html).
 
 - quiet:

@@ -54,7 +54,7 @@ uses the object's analysis regions; the <code>_helper()</code> form takes any
 <span>  <span class="va">object</span>,</span>
 <span>  total.tiles <span class="op">=</span> <span class="fl">300</span>,</span>
 <span>  min.tile.width <span class="op">=</span> <span class="fl">1e+05</span>,</span>
-<span>  n.cores <span class="op">=</span> <span class="fu">future</span><span class="fu">::</span><span class="fu"><a href="https://future.futureverse.org/reference/nbrOfWorkers.html" class="external-link">nbrOfWorkers</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  n.cores <span class="op">=</span> <span class="fu">scan2_threads</span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  quiet <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span>
 <span></span>
@@ -62,7 +62,7 @@ uses the object's analysis regions; the <code>_helper()</code> form takes any
 <span>  <span class="va">regions</span>,</span>
 <span>  total.tiles <span class="op">=</span> <span class="fl">300</span>,</span>
 <span>  min.tile.width <span class="op">=</span> <span class="fl">1e+05</span>,</span>
-<span>  n.cores <span class="op">=</span> <span class="fu">future</span><span class="fu">::</span><span class="fu"><a href="https://future.futureverse.org/reference/nbrOfWorkers.html" class="external-link">nbrOfWorkers</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  n.cores <span class="op">=</span> <span class="fu">scan2_threads</span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  quiet <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -85,7 +85,8 @@ uses the object's analysis regions; the <code>_helper()</code> form takes any
 
 <dt id="arg-n-cores">n.cores<a class="anchor" aria-label="anchor" href="#arg-n-cores"></a></dt>
 <dd><p>Number of cores the windows will be shared among. Defaults
-to the number of workers in the current <code><a href="https://future.futureverse.org/reference/plan.html" class="external-link">future::plan()</a></code>.</p></dd>
+to option <code>scan2.threads</code>, else the number of workers in the current
+<code><a href="https://future.futureverse.org/reference/plan.html" class="external-link">future::plan()</a></code>.</p></dd>
 
 
 <dt id="arg-quiet">quiet<a class="anchor" aria-label="anchor" href="#arg-quiet"></a></dt>

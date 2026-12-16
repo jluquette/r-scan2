@@ -101,9 +101,12 @@ approximation.</p></dd>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The <code>n.chunks</code> chunks run in parallel with
-<code><a href="https://future.apply.futureverse.org/reference/future_lapply.html" class="external-link">future.apply::future_lapply()</a></code>, with reproducible random numbers
-(<code>future.seed=0</code>). The log-likelihood is approximated in blocks of
+    <p>Each of the <code>n.chunks</code> chunks of parameter sets is drawn from its own
+reproducible random number stream (the streams of
+<code>future.apply::future_lapply(future.seed=0)</code>, which earlier versions
+ran the chunks with), and the log-likelihoods of all sets are computed
+on <code>scan2.threads</code> threads (else as many as the <code><a href="https://future.futureverse.org/reference/plan.html" class="external-link">future::plan()</a></code> has
+workers). The log-likelihood is approximated in blocks of
 <code>hsnp.tilesize</code> consecutive SNPs (see <code><a href="abmodel_approx_logp.html">abmodel_approx_logp()</a></code>).</p>
     </div>
     <div class="section level2">

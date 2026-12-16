@@ -62,10 +62,14 @@ Prints the current ranges.
 
 ## Details
 
-The `n.chunks` chunks run in parallel with
-[`future.apply::future_lapply()`](https://future.apply.futureverse.org/reference/future_lapply.html),
-with reproducible random numbers (`future.seed=0`). The log-likelihood
-is approximated in blocks of `hsnp.tilesize` consecutive SNPs (see
+Each of the `n.chunks` chunks of parameter sets is drawn from its own
+reproducible random number stream (the streams of
+`future.apply::future_lapply(future.seed=0)`, which earlier versions ran
+the chunks with), and the log-likelihoods of all sets are computed on
+`scan2.threads` threads (else as many as the
+[`future::plan()`](https://future.futureverse.org/reference/plan.html)
+has workers). The log-likelihood is approximated in blocks of
+`hsnp.tilesize` consecutive SNPs (see
 [`abmodel_approx_logp()`](https://jluquette.github.io/r-scan2/reference/abmodel_approx_logp.md)).
 
 ## Note
