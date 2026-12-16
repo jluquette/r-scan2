@@ -9,7 +9,7 @@
 # Regenerate: run R CMD check and copy the names under "Undefined global
 # functions or variables", after checking that none of them is a real function.
 utils::globalVariables(c(
-    ".", ".tile", "..alts", "..cols.to.keep", "..cov.name", "..just.cell.alts",
+    ".", ".tile", ".chrom.rank", "..alts", "..cols.to.keep", "..cov.name", "..just.cell.alts",
     "..refs", ".N", ".SD", "ab", "abc.pv", "abc.test", "af", "altd", "altnt",
     "balt", "balt.lowmq", "bin", "bin.max", "bin.min", "bref", "bulk.af",
     "bulk.binom.prob", "bulk.dp", "bulk.gt", "bulk.sample", "burden", "chr",

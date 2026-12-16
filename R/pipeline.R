@@ -394,12 +394,13 @@ run_pipeline <- function(object, int.tab, abfits, sccigars, bulkcigars, training
 #' training sites. This is the SCAN2 pipeline's table integration step
 #' (`integrate_tables.R`); the table is shared by the analyses of all cells.
 #'
-#' The work is done in parallel over the chunks of `grs.for.parallelization`.
-#' For each chunk the high mapping quality GATK table is read and annotated
-#' with per-sample counts, mutation type and signature channel, low mapping
-#' quality alt reads in bulk, phasing, the cross-sample panel and somatic
-#' candidate status (using the static filter parameters in `dummy.object`).
-#' After joining the chunks, germline training sites are resampled (see
+#' The high mapping quality GATK table is read over the tiles of
+#' `grs.for.parallelization`, in tile order, and annotated with per-sample
+#' counts, mutation type and signature channel, low mapping quality alt
+#' reads in bulk, phasing, the cross-sample panel and somatic candidate
+#' status (using the static filter parameters in `dummy.object`). All tiles
+#' are annotated at once; the table is the one that annotating each tile
+#' and joining them gives. Germline training sites are then resampled (see
 #' `gatk_resample_training_sites()`). The signature channels are read
 #' from the high mapping quality table's `mutsig` column (see
 #' [annotate_gatk()]).
@@ -422,8 +423,8 @@ run_pipeline <- function(object, int.tab, abfits, sccigars, bulkcigars, training
 #' @param phased.vcf Path to the tabix-indexed phasing table of germline
 #'   SNPs.
 #' @param panel Optional path to the tabix-indexed cross-sample panel.
-#' @param grs.for.parallelization [GenomicRanges::GRanges] of chunks for
-#'   parallel processing.
+#' @param grs.for.parallelization [GenomicRanges::GRanges] of
+#'   non-overlapping tiles: the sites read, and their order in the table.
 #' @param quiet If `FALSE`, print messages from file reading.
 #' @param report.mem Passed to [perfcheck()].
 #' @return A list: `gatk`, the integrated [data.table::data.table] (write it
@@ -445,6 +446,121 @@ run_pipeline <- function(object, int.tab, abfits, sccigars, bulkcigars, training
 #' write_integrated_table(inttab=it$gatk, out.tab=out, out.tab.gz=paste0(out, ".gz"))
 #' }
 make_integrated_table <- function(dummy.object, mmq60.tab, mmq1.tab, phased.vcf, panel=NULL,
+    grs.for.parallelization=analysis_set_tiling_for_parallelization(dummy.object),
+    quiet=TRUE, report.mem=FALSE)
+{
+    # `dummy.object` - A SCAN2 object with a configuration file already loaded
+    #       and parsed.  Note that it doesn't make sense to have a real object
+    #       here because the integrated table represents all cells from an
+    #       individual while a SCAN2 object is meant to represent only one
+    #       single cell.
+    #       The dummy.object, however, MUST have the correct sex so that
+    #       training sites can be selected (this only affects haploid sex
+    #       chromosomes, where 1|1 phased genotypes are informative)
+    tiles <- grs.for.parallelization
+    cat('Starting integrated table pipeline on', length(tiles), 'tiles.\n')
+
+    mimic_legacy <- dummy.object@config$mimic_legacy
+    if (mimic_legacy) {
+        cat("mimic_legacy=TRUE: trying to reproduce very old pipeline behavior.\n")
+        cat("mimic_legacy: WARNING: legacy resampled training sites (called hsnp_spikeins in legacy) will only be reproduced exactly if this pipeline is run on a single chromosome. Legacy resampling was performed one chromosome at a time; modern SCAN2 does not support this (and there is no reason to do so).\n")
+        cat("mimic_legacy: WARNING: As a result, scores that rely on training site distributions (like CIGAR scores) will not match.\n")
+    }
+
+    # All tiles are read and annotated at once. Every annotation is per site
+    # and each file is read in tile order, so the table is the one the
+    # per-tile version (make_integrated_table_r()) built and joined.
+    pc <- perfcheck('read and annotate raw data', {
+        gatk <- read_tabix_data(path=mmq60.tab, region=tiles, quiet=quiet,
+            # force chromosome column to be type=str and position column to be type=int
+            # for chrom, forces e.g., 22 -> "22" so that non-numerical (e.g., X/Y)
+            # chroms can be added.
+            # for position, refnt, altnt, avoids the default logi type when nrow=0.
+            # these columns are often used in joins and if they are the wrong type,
+            # the joins will fail (even though you might think a 0 row join would
+            # short circuit).
+            colClasses=list(character=c('chr', 'refnt', 'altnt'), integer='pos'))
+
+        # Columns in GATK are split as site data | sample-specific count data/genotypes
+        # There are 6 site data columns (chr, pos, dbsnp ID, ref allele, alt allele,
+        # mutation signature channel). Keep the columns split by site-wide data |
+        # sample-specific data.
+        if (ncol(gatk) < 6 || colnames(gatk)[6] != 'mutsig')
+            stop(sprintf("column 6 of %s must be mutsig: annotate the GATK sites with the bcftools +mutsigs plugin", mmq60.tab))
+        sitewide <- gatk[,1:6]
+        samplespecific <- gatk[,-(1:6)]
+        rm(gatk)
+
+        annotate_gatk_counts(gatk.meta=sitewide, gatk=samplespecific,
+            bulk.sample=dummy.object@bulk, sc.samples=names(dummy.object@config$sc_bams),
+            legacy=mimic_legacy, quiet=quiet)
+        annotate_gatk(gatk=sitewide)
+        annotate_gatk_lowmq(sitewide, path=mmq1.tab, bulk=dummy.object@bulk, region=tiles, quiet=quiet)
+        annotate_gatk_phasing(sitewide, phasing.path=phased.vcf, region=tiles, quiet=quiet,
+            haploid.chroms=haploid_chroms(dummy.object))
+        annotate_gatk_panel(sitewide, panel.path=panel, region=tiles, quiet=quiet)
+        snv.sfp <- dummy.object@static.filter.params$snv
+        indel.sfp <- dummy.object@static.filter.params$indel
+        annotate_gatk_candidate_loci(sitewide,
+            snv.min.bulk.dp=snv.sfp$min.bulk.dp,
+            snv.max.bulk.alt=snv.sfp$max.bulk.alt,
+            snv.max.bulk.af=snv.sfp$max.bulk.af,
+            snv.max.bulk.binom.prob=snv.sfp$max.bulk.binom.prob,
+            indel.min.bulk.dp=indel.sfp$min.bulk.dp,
+            indel.max.bulk.alt=indel.sfp$max.bulk.alt,
+            indel.max.bulk.af=indel.sfp$max.bulk.af,
+            indel.max.bulk.binom.prob=indel.sfp$max.bulk.binom.prob,
+            mode=ifelse(mimic_legacy, 'legacy', 'new'))
+
+        # annotate_gatk() sorted the site columns by chromosome name, then
+        # position and alleles; the sample columns are still in read order.
+        # Each tile held one chromosome's sites, sorted the same way, so put
+        # the chromosomes back in tile order (a stable reorder) to pair the
+        # columns row for row as the tiles did. Bug list: the sort itself
+        # misaligns the columns where one position's rows are not already in
+        # allele order.
+        tile.chroms <- unique(as.character(GenomeInfoDb::seqnames(tiles)))
+        sitewide[, .chrom.rank := match(chr, tile.chroms)]
+        data.table::setorderv(sitewide, '.chrom.rank')
+        sitewide[, .chrom.rank := NULL]
+        data.table::setkey(sitewide, NULL)   # the joined tiles had no key or indices
+        data.table::setindex(sitewide, NULL)
+
+        gatk <- cbind(sitewide, samplespecific)
+        rm(sitewide, samplespecific)
+    }, report.mem=report.mem)
+    cat(pc, '\n')
+
+    # Must happen after combining across chunks. Individual chunks may have 0
+    # candidates.
+    if (nrow(gatk[somatic.candidate == TRUE]) == 0)
+        stop('0 somatic candidates detected. SCAN2 requires somatic candidates to have 0 supporting reads in the matched bulk - perhaps your bulk is too closely related to your single cells?')
+
+    # future_lapply(future.seed=0) in the per-tile version advanced the
+    # caller's random numbers by two draws whatever the tiles or plan (future
+    # 1.67.0, future.apply 1.20.0); make the same draws.
+    invisible(sample.int(n=1L, size=1L))
+    invisible(sample.int(n=1L, size=1L))
+
+    # Older versions of future left R's RNG as L'Ecuyer-CMRG after a
+    # future.seed apply. To maintain compatibility with older SCAN2 packages,
+    # reset to the R default Mersenne-Twister.
+    if (mimic_legacy) {
+        orng <- RNGkind()
+        cat("Reverting RNG method from", orng[1], "to Mersenne-Twister for backward compatibility\n")
+        RNGkind('Mersenne-Twister')
+    }
+
+    # This is only true because we only support human and mouse
+    resampling.details <- gatk_resample_training_sites(gatk)
+    list(gatk=gatk, resampling.details=resampling.details)
+}
+
+
+# The per-tile implementation that make_integrated_table() replaces: one
+# table per tile in future workers, joined with rbindlist(). Kept for the
+# tests that compare the two.
+make_integrated_table_r <- function(dummy.object, mmq60.tab, mmq1.tab, phased.vcf, panel=NULL,
     grs.for.parallelization=analysis_set_tiling_for_parallelization(dummy.object),
     quiet=TRUE, report.mem=FALSE)
 {
@@ -660,8 +776,12 @@ join_phased_hsnps <- function(dummy.object, bulk.called.vcf, hsnps.vcf,
 #' result.
 #'
 #' The per-position depths of both samples are read from the joint depth
-#' matrix of all samples, chunk by chunk, with depths above `clamp.dp` set
-#' to `clamp.dp` (see `digest_depth_2sample()`). Autosomes are summed into
+#' matrix of all samples in one streaming pass over the tiles, in compiled
+#' code that holds no part of the matrix in memory, with depths above
+#' `clamp.dp` set to `clamp.dp`; the tables are those that summing
+#' `digest_depth_2sample()` over the tiles gives. Decompression uses
+#' `scan2.threads` threads (else as many as the [future::plan()] has
+#' workers). Autosomes are summed into
 #' one table; each sex chromosome gets its own table, so that, e.g., the
 #' near-zero chrY depth of a female does not distort the autosomal profile.
 #'
@@ -669,9 +789,9 @@ join_phased_hsnps <- function(dummy.object, bulk.called.vcf, hsnps.vcf,
 #' @param matrix.path Path to the tabix-indexed joint depth matrix of all
 #'   samples.
 #' @param clamp.dp Depths above this are counted as `clamp.dp`.
-#' @param grs.for.parallelization [GenomicRanges::GRanges] of chunks for
-#'   parallel processing.
-#' @param quiet If `FALSE`, print messages from file reading.
+#' @param grs.for.parallelization [GenomicRanges::GRanges] of tiles: the
+#'   positions counted.
+#' @param quiet Unused; kept for compatibility.
 #' @param report.mem Passed to [perfcheck()].
 #' @return A list: `dptab`, a `(clamp.dp+1) x (clamp.dp+1)` table of
 #'   autosomal position counts by single cell depth (rows) and bulk depth
@@ -690,6 +810,67 @@ join_phased_hsnps <- function(dummy.object, bulk.called.vcf, hsnps.vcf,
 #' with(dp, save(dptab, dptabs.sex, clamp.dp, file="depth_profile.rda"))
 #' }
 digest_depth_profile <- function(object, matrix.path, clamp.dp=500,
+    grs.for.parallelization=analysis_set_tiling_for_parallelization(object),
+    quiet=TRUE, report.mem=TRUE)
+{
+    cat('Digesting depth profile over', length(grs.for.parallelization), 'tiles.\n')
+    tiles <- grs.for.parallelization
+    autosomes <- genome_string_to_chroms(object@genome.string, group='auto')
+    sex.chroms <- genome_string_to_chroms(object@genome.string, group='sex')
+
+    # the 1-based columns of the two samples, as read_depth_2sample() finds them
+    tf <- Rsamtools::TabixFile(matrix.path)
+    open(tf)
+    header <- read_tabix_header(tf)
+    close(tf)
+    col.strings <- strsplit(header, '\t')[[1]]
+    for (s in c(object@single.cell, object@bulk))
+        if (!(s %in% col.strings))
+            stop(paste(ifelse(s == object@single.cell, 'single cell', 'bulk'), 'sample', s, 'not found in table'))
+    sc.col <- which(col.strings == object@single.cell)
+    bulk.col <- which(col.strings == object@bulk)
+
+    # One streaming pass over the tiles of a chromosome group: the sum of
+    # the tiles' digest_depth_2sample() tables, as the same table object.
+    count <- function(group.tiles) {
+        regions <- sprintf('%s:%d-%d', as.character(GenomeInfoDb::seqnames(group.tiles)),
+            GenomicRanges::start(group.tiles), GenomicRanges::end(group.tiles))
+        m <- .Call(C_depth_table_regions, matrix.path, regions, as.integer(sc.col),
+            as.integer(bulk.col), as.integer(clamp.dp), as.integer(scan2_threads()),
+            PACKAGE="scan2")
+        lv <- as.character(0:clamp.dp)
+        dimnames(m) <- setNames(list(lv, lv), c(object@single.cell, object@bulk))
+        class(m) <- 'table'
+        m
+    }
+
+    cat("Profiling autosomes..\n")
+    auto.tiles <- tiles[as.character(GenomeInfoDb::seqnames(tiles)) %in% autosomes]
+    if (length(auto.tiles) > 0) {
+        pc <- perfcheck('digest autosomes', dptab.autosomes <- count(auto.tiles), report.mem=report.mem)
+        cat(pc, '\n')
+    } else {
+        dptab.autosomes <- matrix(0, nrow=clamp.dp+1, ncol=clamp.dp+1)
+    }
+
+    cat("Profiling sex chromosomes..\n")
+    dptabs.sex <- list()
+    for (chrom in sex.chroms) {
+        sex.tiles <- tiles[as.character(GenomeInfoDb::seqnames(tiles)) == chrom]
+        if (length(sex.tiles) > 0) {
+            pc <- perfcheck(paste('digest', chrom), dptabs.sex[[chrom]] <- count(sex.tiles), report.mem=report.mem)
+            cat(pc, '\n')
+        }
+    }
+
+    list(dptab=dptab.autosomes, dptabs.sex=dptabs.sex, clamp.dp=clamp.dp)
+}
+
+
+# The R implementation that digest_depth_profile() replaces: one
+# digest_depth_2sample() per tile in future workers, tables summed. Kept for
+# tests that check the compiled count against it.
+digest_depth_profile_r <- function(object, matrix.path, clamp.dp=500,
     grs.for.parallelization=analysis_set_tiling_for_parallelization(object),
     quiet=TRUE, report.mem=TRUE)
 {
