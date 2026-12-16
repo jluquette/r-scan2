@@ -12,10 +12,13 @@
 #' CIGAR filters.
 #'
 #' The rates are the `*.score.x` (bulk) and `*.score.y` (single cell)
-#' columns made by [compute_cigar_scores()]. The calculation compares every
-#' test site with every null site, so it is slow for large null sets; it is
-#' parallelized with [future.apply::future_mapply()]. `NA` rates among the
-#' null sites are ignored. Outside legacy mode, a site with no reads in the
+#' columns made by [compute_cigar_scores()]. Each score is a count of null
+#' sites divided by a count of null sites, so the counts are made for all
+#' test sites at once by sorting, in compiled code: the time grows as
+#' `(n + m) log m` for `n` test and `m` null sites, not `n * m`. Results are
+#' exactly those of comparing every test site with every null site as R
+#' would (`mean(xt >= x & yt >= y, na.rm=TRUE)`). `NA` rates among the null
+#' sites are ignored. Outside legacy mode, a site with no reads in the
 #' single cell or bulk CIGAR counts gets 0, which usually fails the filter. In
 #' legacy mode, as in the original SCAN2, such a site has `NaN` rates and
 #' gets `NaN`.
@@ -28,7 +31,7 @@
 #'   soft clips.
 #' @param legacy If `TRUE`, do not special-case sites with no CIGAR reads,
 #'   matching the original SCAN2.
-#' @param quiet If `FALSE`, show a progress bar.
+#' @param quiet Unused; kept for compatibility.
 #' @return A numeric vector of scores in `[0, 1]`, one per row of `test`
 #'   (`NA` or `NaN` where the site's counts are missing); `numeric(0)` if
 #'   `test` has no rows.
@@ -43,6 +46,23 @@
 #'     dp.cigars=30, dp.cigars.bulk=40)
 #' cigar_emp_score(null, test, which="id", quiet=TRUE)   # the 2nd site is unusual
 cigar_emp_score <- function (training, test, which = c("id", "hs"), legacy=FALSE, quiet=FALSE) {
+    which <- match.arg(which)
+    x <- as.double(test[[paste0(which, ".score.x")]])
+    n <- length(x)
+    .Call(C_cigar_emp_scores,
+        as.double(training[[paste0(which, ".score.x")]]),
+        as.double(training[[paste0(which, ".score.y")]]),
+        x, as.double(test[[paste0(which, ".score.y")]]),
+        if (legacy) numeric(n) else as.double(test$dp.cigars),
+        if (legacy) numeric(n) else as.double(test$dp.cigars.bulk),
+        as.logical(legacy), PACKAGE="scan2")
+}
+
+
+# The R implementation that cigar_emp_score() replaces: one mean() over the
+# whole null set per test site. Kept for tests that check the compiled code
+# against it.
+cigar_emp_score_r <- function (training, test, which = c("id", "hs"), legacy=FALSE, quiet=FALSE) {
     # N.B. mismatches, as would be caused by a somatic SNV, generate an M CIGAR
     # op, so the bulk and single cell should not have different CIGAR profiles.
     # However, a somatic indel *does* generate an I or D OP that would not be

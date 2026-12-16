@@ -25,7 +25,7 @@ soft clips.}
 \item{legacy}{If \code{TRUE}, do not special-case sites with no CIGAR reads,
 matching the original SCAN2.}
 
-\item{quiet}{If \code{FALSE}, show a progress bar.}
+\item{quiet}{Unused; kept for compatibility.}
 }
 \value{
 A numeric vector of scores in \verb{[0, 1]}, one per row of \code{test}
@@ -43,10 +43,13 @@ CIGAR filters.
 }
 \details{
 The rates are the \verb{*.score.x} (bulk) and \verb{*.score.y} (single cell)
-columns made by \code{\link[=compute_cigar_scores]{compute_cigar_scores()}}. The calculation compares every
-test site with every null site, so it is slow for large null sets; it is
-parallelized with \code{\link[future.apply:future_mapply]{future.apply::future_mapply()}}. \code{NA} rates among the
-null sites are ignored. Outside legacy mode, a site with no reads in the
+columns made by \code{\link[=compute_cigar_scores]{compute_cigar_scores()}}. Each score is a count of null
+sites divided by a count of null sites, so the counts are made for all
+test sites at once by sorting, in compiled code: the time grows as
+\verb{(n + m) log m} for \code{n} test and \code{m} null sites, not \code{n * m}. Results are
+exactly those of comparing every test site with every null site as R
+would (\code{mean(xt >= x & yt >= y, na.rm=TRUE)}). \code{NA} rates among the null
+sites are ignored. Outside legacy mode, a site with no reads in the
 single cell or bulk CIGAR counts gets 0, which usually fails the filter. In
 legacy mode, as in the original SCAN2, such a site has \code{NaN} rates and
 gets \code{NaN}.
