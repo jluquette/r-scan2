@@ -268,6 +268,21 @@ static void omp_single_thread_here(void)
     if (set != NULL) set(1);
 }
 
+/* Run the work on R's own thread with OpenMP limited to one thread, as on
+ * the created threads, so that results never depend on the caller's BLAS
+ * threads (a threaded dpotrf() can differ in the last bits); R's limit is
+ * restored afterwards. */
+static void *worker(void *arg);
+static void run_on_this_thread(void *arg)
+{
+    void (*set)(int) = (void (*)(int)) dlsym(RTLD_DEFAULT, "omp_set_num_threads");
+    int (*get)(void) = (int (*)(void)) dlsym(RTLD_DEFAULT, "omp_get_max_threads");
+    int old = (set != NULL && get != NULL) ? get() : -1;
+    if (old > 1) set(1);
+    worker(arg);
+    if (old > 1) set(old);
+}
+
 static void *worker(void *arg)
 {
     gp_job *j = arg;
@@ -337,13 +352,13 @@ SEXP infer_gp_sites(SEXP _spos, SEXP _hpos, SEXP _hap1, SEXP _hap2,
     pthread_mutex_init(&j.lock, NULL);
 
     if (nthreads == 1) {
-        worker(&j);
+        run_on_this_thread(&j);
     } else {
         pthread_t *t = (pthread_t *) R_alloc(nthreads, sizeof(pthread_t));
         int started = 0;
         for (; started < nthreads; started++)
             if (pthread_create(&t[started], NULL, worker_thread, &j) != 0) break;
-        if (started == 0) worker(&j);
+        if (started == 0) run_on_this_thread(&j);
         for (int i = 0; i < started; i++)
             pthread_join(t[i], NULL);
     }

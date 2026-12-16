@@ -19,6 +19,9 @@ gp_test_data <- function() {
 
 test_that("compiled infer_gp1 matches the R implementation exactly", {
     d <- gp_test_data()
+    # The compiled code runs its BLAS single-threaded, as the pipeline runs
+    # the R version; a threaded dpotrf() can differ in the last bits.
+    single_thread_blas(quiet=TRUE)
     r <- infer_gp1_r(d$sites, d$fit, d$h)
     for (n in c(1L, 3L)) {
         z <- infer_gp1(d$sites, d$fit, d$h, n.threads=n)
