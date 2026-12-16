@@ -21,10 +21,10 @@ samples.}
 
 \item{clamp.dp}{Depths above this are counted as \code{clamp.dp}.}
 
-\item{grs.for.parallelization}{\link[GenomicRanges:GRanges]{GenomicRanges::GRanges} of chunks for
-parallel processing.}
+\item{grs.for.parallelization}{\link[GenomicRanges:GRanges]{GenomicRanges::GRanges} of tiles: the
+positions counted.}
 
-\item{quiet}{If \code{FALSE}, print messages from file reading.}
+\item{quiet}{Unused; kept for compatibility.}
 
 \item{report.mem}{Passed to \code{\link[=perfcheck]{perfcheck()}}.}
 }
@@ -44,8 +44,12 @@ result.
 }
 \details{
 The per-position depths of both samples are read from the joint depth
-matrix of all samples, chunk by chunk, with depths above \code{clamp.dp} set
-to \code{clamp.dp} (see \code{digest_depth_2sample()}). Autosomes are summed into
+matrix of all samples in one streaming pass over the tiles, in compiled
+code that holds no part of the matrix in memory, with depths above
+\code{clamp.dp} set to \code{clamp.dp}; the tables are those that summing
+\code{digest_depth_2sample()} over the tiles gives. Decompression uses
+\code{scan2.threads} threads (else as many as the \code{\link[future:plan]{future::plan()}} has
+workers). Autosomes are summed into
 one table; each sex chromosome gets its own table, so that, e.g., the
 near-zero chrY depth of a female does not distort the autosomal profile.
 }

@@ -660,8 +660,12 @@ join_phased_hsnps <- function(dummy.object, bulk.called.vcf, hsnps.vcf,
 #' result.
 #'
 #' The per-position depths of both samples are read from the joint depth
-#' matrix of all samples, chunk by chunk, with depths above `clamp.dp` set
-#' to `clamp.dp` (see `digest_depth_2sample()`). Autosomes are summed into
+#' matrix of all samples in one streaming pass over the tiles, in compiled
+#' code that holds no part of the matrix in memory, with depths above
+#' `clamp.dp` set to `clamp.dp`; the tables are those that summing
+#' `digest_depth_2sample()` over the tiles gives. Decompression uses
+#' `scan2.threads` threads (else as many as the [future::plan()] has
+#' workers). Autosomes are summed into
 #' one table; each sex chromosome gets its own table, so that, e.g., the
 #' near-zero chrY depth of a female does not distort the autosomal profile.
 #'
@@ -669,9 +673,9 @@ join_phased_hsnps <- function(dummy.object, bulk.called.vcf, hsnps.vcf,
 #' @param matrix.path Path to the tabix-indexed joint depth matrix of all
 #'   samples.
 #' @param clamp.dp Depths above this are counted as `clamp.dp`.
-#' @param grs.for.parallelization [GenomicRanges::GRanges] of chunks for
-#'   parallel processing.
-#' @param quiet If `FALSE`, print messages from file reading.
+#' @param grs.for.parallelization [GenomicRanges::GRanges] of tiles: the
+#'   positions counted.
+#' @param quiet Unused; kept for compatibility.
 #' @param report.mem Passed to [perfcheck()].
 #' @return A list: `dptab`, a `(clamp.dp+1) x (clamp.dp+1)` table of
 #'   autosomal position counts by single cell depth (rows) and bulk depth
@@ -690,6 +694,67 @@ join_phased_hsnps <- function(dummy.object, bulk.called.vcf, hsnps.vcf,
 #' with(dp, save(dptab, dptabs.sex, clamp.dp, file="depth_profile.rda"))
 #' }
 digest_depth_profile <- function(object, matrix.path, clamp.dp=500,
+    grs.for.parallelization=analysis_set_tiling_for_parallelization(object),
+    quiet=TRUE, report.mem=TRUE)
+{
+    cat('Digesting depth profile over', length(grs.for.parallelization), 'tiles.\n')
+    tiles <- grs.for.parallelization
+    autosomes <- genome_string_to_chroms(object@genome.string, group='auto')
+    sex.chroms <- genome_string_to_chroms(object@genome.string, group='sex')
+
+    # the 1-based columns of the two samples, as read_depth_2sample() finds them
+    tf <- Rsamtools::TabixFile(matrix.path)
+    open(tf)
+    header <- read_tabix_header(tf)
+    close(tf)
+    col.strings <- strsplit(header, '\t')[[1]]
+    for (s in c(object@single.cell, object@bulk))
+        if (!(s %in% col.strings))
+            stop(paste(ifelse(s == object@single.cell, 'single cell', 'bulk'), 'sample', s, 'not found in table'))
+    sc.col <- which(col.strings == object@single.cell)
+    bulk.col <- which(col.strings == object@bulk)
+
+    # One streaming pass over the tiles of a chromosome group: the sum of
+    # the tiles' digest_depth_2sample() tables, as the same table object.
+    count <- function(group.tiles) {
+        regions <- sprintf('%s:%d-%d', as.character(GenomeInfoDb::seqnames(group.tiles)),
+            GenomicRanges::start(group.tiles), GenomicRanges::end(group.tiles))
+        m <- .Call(C_depth_table_regions, matrix.path, regions, as.integer(sc.col),
+            as.integer(bulk.col), as.integer(clamp.dp), as.integer(scan2_threads()),
+            PACKAGE="scan2")
+        lv <- as.character(0:clamp.dp)
+        dimnames(m) <- setNames(list(lv, lv), c(object@single.cell, object@bulk))
+        class(m) <- 'table'
+        m
+    }
+
+    cat("Profiling autosomes..\n")
+    auto.tiles <- tiles[as.character(GenomeInfoDb::seqnames(tiles)) %in% autosomes]
+    if (length(auto.tiles) > 0) {
+        pc <- perfcheck('digest autosomes', dptab.autosomes <- count(auto.tiles), report.mem=report.mem)
+        cat(pc, '\n')
+    } else {
+        dptab.autosomes <- matrix(0, nrow=clamp.dp+1, ncol=clamp.dp+1)
+    }
+
+    cat("Profiling sex chromosomes..\n")
+    dptabs.sex <- list()
+    for (chrom in sex.chroms) {
+        sex.tiles <- tiles[as.character(GenomeInfoDb::seqnames(tiles)) == chrom]
+        if (length(sex.tiles) > 0) {
+            pc <- perfcheck(paste('digest', chrom), dptabs.sex[[chrom]] <- count(sex.tiles), report.mem=report.mem)
+            cat(pc, '\n')
+        }
+    }
+
+    list(dptab=dptab.autosomes, dptabs.sex=dptabs.sex, clamp.dp=clamp.dp)
+}
+
+
+# The R implementation that digest_depth_profile() replaces: one
+# digest_depth_2sample() per tile in future workers, tables summed. Kept for
+# tests that check the compiled count against it.
+digest_depth_profile_r <- function(object, matrix.path, clamp.dp=500,
     grs.for.parallelization=analysis_set_tiling_for_parallelization(object),
     quiet=TRUE, report.mem=TRUE)
 {
