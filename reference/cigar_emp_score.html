@@ -90,7 +90,7 @@ matching the original SCAN2.</p></dd>
 
 
 <dt id="arg-quiet">quiet<a class="anchor" aria-label="anchor" href="#arg-quiet"></a></dt>
-<dd><p>If <code>FALSE</code>, show a progress bar.</p></dd>
+<dd><p>Unused; kept for compatibility.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -102,10 +102,13 @@ matching the original SCAN2.</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The rates are the <code>*.score.x</code> (bulk) and <code>*.score.y</code> (single cell)
-columns made by <code><a href="compute_cigar_scores.html">compute_cigar_scores()</a></code>. The calculation compares every
-test site with every null site, so it is slow for large null sets; it is
-parallelized with <code><a href="https://future.apply.futureverse.org/reference/future_mapply.html" class="external-link">future.apply::future_mapply()</a></code>. <code>NA</code> rates among the
-null sites are ignored. Outside legacy mode, a site with no reads in the
+columns made by <code><a href="compute_cigar_scores.html">compute_cigar_scores()</a></code>. Each score is a count of null
+sites divided by a count of null sites, so the counts are made for all
+test sites at once by sorting, in compiled code: the time grows as
+<code>(n + m) log m</code> for <code>n</code> test and <code>m</code> null sites, not <code>n * m</code>. Results are
+exactly those of comparing every test site with every null site as R
+would (<code>mean(xt &gt;= x &amp; yt &gt;= y, na.rm=TRUE)</code>). <code>NA</code> rates among the null
+sites are ignored. Outside legacy mode, a site with no reads in the
 single cell or bulk CIGAR counts gets 0, which usually fails the filter. In
 legacy mode, as in the original SCAN2, such a site has <code>NaN</code> rates and
 gets <code>NaN</code>.</p>

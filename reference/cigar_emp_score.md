@@ -44,7 +44,7 @@ cigar_emp_score(
 
 - quiet:
 
-  If `FALSE`, show a progress bar.
+  Unused; kept for compatibility.
 
 ## Value
 
@@ -57,13 +57,15 @@ no rows.
 The rates are the `*.score.x` (bulk) and `*.score.y` (single cell)
 columns made by
 [`compute_cigar_scores()`](https://jluquette.github.io/r-scan2/reference/compute_cigar_scores.md).
-The calculation compares every test site with every null site, so it is
-slow for large null sets; it is parallelized with
-[`future.apply::future_mapply()`](https://future.apply.futureverse.org/reference/future_mapply.html).
-`NA` rates among the null sites are ignored. Outside legacy mode, a site
-with no reads in the single cell or bulk CIGAR counts gets 0, which
-usually fails the filter. In legacy mode, as in the original SCAN2, such
-a site has `NaN` rates and gets `NaN`.
+Each score is a count of null sites divided by a count of null sites, so
+the counts are made for all test sites at once by sorting, in compiled
+code: the time grows as `(n + m) log m` for `n` test and `m` null sites,
+not `n * m`. Results are exactly those of comparing every test site with
+every null site as R would (`mean(xt >= x & yt >= y, na.rm=TRUE)`). `NA`
+rates among the null sites are ignored. Outside legacy mode, a site with
+no reads in the single cell or bulk CIGAR counts gets 0, which usually
+fails the filter. In legacy mode, as in the original SCAN2, such a site
+has `NaN` rates and gets `NaN`.
 
 ## Note
 
