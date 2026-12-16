@@ -56,9 +56,10 @@ The column names come from the last header line (lines starting with
 \code{region} must be a single interval. If its chromosome is not in the file,
 an empty table with the right columns is returned instead of an error.
 Tabix returns every record that overlaps the region, so an indel starting
-just before the region can appear in two neighboring regions; rows whose
-\code{pos} is outside the region are removed, with a message. Tables without a
-\code{pos} column are not trimmed.
+just before the region would appear in two neighboring regions. Only
+records whose \code{pos} is in the region are kept, so each site belongs to
+exactly one region. Tables without a \code{pos} column (e.g. binned counts) keep
+every overlapping record.
 
 \code{colClasses} can be a character vector with one type per column, in file
 order: columns typed \code{"NULL"}, or beyond the end of the vector, are not
@@ -66,6 +67,11 @@ read. To save memory with tables of many cells, they are dropped with
 \code{cut} before parsing. It can also be a list in the \code{\link[data.table:fread]{data.table::fread()}}
 form (e.g. \code{list(character=c("chr", "refnt"))}), but then all columns
 are read.
+
+\code{read_tabix_data()} reads the file in-process with htslib, and drops
+unread columns before parsing. The original reader, which runs \code{tabix}
+and \code{cut} through \code{\link[=system]{system()}} and gives the same table, is used instead
+when \code{options(scan2.tabix.reader = "system")} is set.
 
 \code{tabix_read_only_cols()} returns the raw lines. It runs shell commands:
 \code{tabix} for a region (the tabix program must be installed; Rsamtools is

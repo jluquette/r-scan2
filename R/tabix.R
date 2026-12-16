@@ -171,9 +171,10 @@ chunked_fread <- function(header, data, nlines.per.chunk=1e6, ...) {
 #' `region` must be a single interval. If its chromosome is not in the file,
 #' an empty table with the right columns is returned instead of an error.
 #' Tabix returns every record that overlaps the region, so an indel starting
-#' just before the region can appear in two neighboring regions; rows whose
-#' `pos` is outside the region are removed, with a message. Tables without a
-#' `pos` column are not trimmed.
+#' just before the region would appear in two neighboring regions. Only
+#' records whose `pos` is in the region are kept, so each site belongs to
+#' exactly one region. Tables without a `pos` column (e.g. binned counts) keep
+#' every overlapping record.
 #'
 #' `colClasses` can be a character vector with one type per column, in file
 #' order: columns typed `"NULL"`, or beyond the end of the vector, are not
@@ -181,6 +182,11 @@ chunked_fread <- function(header, data, nlines.per.chunk=1e6, ...) {
 #' `cut` before parsing. It can also be a list in the [data.table::fread()]
 #' form (e.g. `list(character=c("chr", "refnt"))`), but then all columns
 #' are read.
+#'
+#' `read_tabix_data()` reads the file in-process with htslib, and drops
+#' unread columns before parsing. The original reader, which runs `tabix`
+#' and `cut` through [system()] and gives the same table, is used instead
+#' when `options(scan2.tabix.reader = "system")` is set.
 #'
 #' `tabix_read_only_cols()` returns the raw lines. It runs shell commands:
 #' `tabix` for a region (the tabix program must be installed; Rsamtools is
@@ -221,6 +227,99 @@ chunked_fread <- function(header, data, nlines.per.chunk=1e6, ...) {
 #'         quiet=FALSE)
 #' }
 read_tabix_data <- function(path, header, region=NULL, colClasses=NULL, quiet=TRUE, ...)
+{
+    # region can only be a GRanges object with a single interval for the moment
+    # (we just don't have any other use cases currently).
+    if (missing(header)) {
+        # support binary VCFs (.bcf), which use a .csi index rather than .tbi.
+        # UPDATE: although the tabix command line utility works with .bcf/.csi files,
+        # Rsamtools::TabixFile does not. 
+        #tf <- Rsamtools::TabixFile(path, index=paste(path, ifelse(file_ext(path) == 'bcf', 'csi', 'tbi'), sep='.'))
+        tf <- Rsamtools::TabixFile(path)
+        open(tf)
+        header <- read_tabix_header(tf)
+        close(tf)
+    }
+
+    # The default reader is compiled (htslib, src/tabix_read.c) and gives the
+    # same table as the original one, which runs tabix through system() and
+    # is kept for comparison: option scan2.tabix.reader='system'.
+    if (identical(getOption('scan2.tabix.reader', 'htslib'), 'system'))
+        return(read_tabix_data_system(path=path, header=header, region=region,
+            colClasses=colClasses, quiet=quiet, ...))
+
+    # the columns to read, as tabix_read_only_cols() selects them
+    cols <- NULL
+    if (!is.null(colClasses) && !is.list(colClasses)) {
+        if (!is.character(colClasses))
+            stop('colClasses must either be a character vector or a list')
+        cols <- which(colClasses != 'NULL')
+    }
+
+    # A chromosome that is not in the tabix file gives a 0-row table.
+    region.string <- NULL
+    missing.chrom <- FALSE
+    if (!is.null(region)) {
+        if (length(region) > 1)
+            stop('region must contain only a single interval')
+        tf <- Rsamtools::TabixFile(path)
+        open(tf)
+        chrs.in.file <- Rsamtools::seqnamesTabix(tf)
+        close(tf)
+        missing.chrom <- !all(unique(seqnames(region)) %in% chrs.in.file)
+        region.string <- sprintf('%s:%d-%d', seqnames(region)[1], start(region)[1], end(region)[1])
+    }
+
+    full.header <- strsplit(header, '\t')[[1]]
+    if (!is.null(colClasses) && !is.list(colClasses)) {
+        header <- paste(full.header[seq_along(colClasses)][colClasses != 'NULL'], collapse='\t')
+        colClasses <- colClasses[colClasses != 'NULL']
+    }
+
+    # Tabix returns every record that overlaps the region, so an indel that
+    # starts just before the region (e.g. 5:119999998 GAAAAC>G for a region
+    # starting at 120000001) would also be returned for the region before it,
+    # duplicating the site. Keeping only records whose pos is in the region
+    # puts each site in exactly one region. As before, tables without a pos
+    # column (e.g. binned counts) keep every overlapping record.
+    start.col <- 0L
+    if (!is.null(region) && 'pos' %in% strsplit(header, '\t')[[1]])
+        start.col <- match('pos', full.header)
+
+    # chunks of at most 1e6 lines, each one string: the header and the lines,
+    # each followed by a newline (what fread(text=c(header, lines)) parses)
+    if (missing.chrom) {
+        lines <- list(0, paste0(header, '\n\n'))
+    } else {
+        lines <- .Call(C_tabix_read_chunks, path, region.string,
+            if (is.null(cols)) NULL else as.integer(cols), header, 1e6,
+            as.integer(start.col),
+            if (is.null(region)) NA_real_ else as.numeric(start(region)[1]),
+            if (is.null(region)) NA_real_ else as.numeric(end(region)[1]),
+            PACKAGE="scan2")
+    }
+    if (!quiet) cat("Read", lines[[1]], 'lines\n')
+
+    # as chunked_fread(): one fread() per chunk, warnings promoted to errors
+    ret <- data.table()
+    for (chunk in lines[[2]]) {
+        if (is.null(colClasses))
+            dt <- withr::with_options(list(warn=2), data.table::fread(text=chunk, header=TRUE, ...))
+        else
+            dt <- withr::with_options(list(warn=2), data.table::fread(text=chunk, header=TRUE, colClasses=colClasses, ...))
+        ret <- rbind(ret, dt)
+    }
+    # chunked_fread()'s special case: one column and no data
+    if (lines[[1]] == 0 && length(strsplit(header, '\t')[[1]]) == 1)
+        ret <- ret[-1]
+
+    ret
+}
+
+# The original read_tabix_data(): tabix and cut through system(), then
+# chunked_fread(). Kept as the reference for the compiled reader; used when
+# option scan2.tabix.reader is 'system'.
+read_tabix_data_system <- function(path, header, region=NULL, colClasses=NULL, quiet=TRUE, ...)
 {
     # region can only be a GRanges object with a single interval for the moment
     # (we just don't have any other use cases currently).

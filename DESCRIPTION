@@ -42,13 +42,15 @@ Imports:
     viridisLite,
     withr,
     yaml
+LinkingTo:
+    Rhtslib
 Suggests:
     KernSmooth,
     qs,
     testthat (>= 3.0.0)
 Remotes:
     PhanstielLab/bedtoolsr
-SystemRequirements: htslib (tabix, bgzip), gzip
+SystemRequirements: GNU make, htslib (tabix, bgzip), gzip
 biocViews:
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.0
