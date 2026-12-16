@@ -78,12 +78,12 @@ samples.</p></dd>
 
 
 <dt id="arg-grs-for-parallelization">grs.for.parallelization<a class="anchor" aria-label="anchor" href="#arg-grs-for-parallelization"></a></dt>
-<dd><p><a href="https://rdrr.io/pkg/GenomicRanges/man/GRanges-class.html" class="external-link">GenomicRanges::GRanges</a> of chunks for
-parallel processing.</p></dd>
+<dd><p><a href="https://rdrr.io/pkg/GenomicRanges/man/GRanges-class.html" class="external-link">GenomicRanges::GRanges</a> of tiles: the
+positions counted.</p></dd>
 
 
 <dt id="arg-quiet">quiet<a class="anchor" aria-label="anchor" href="#arg-quiet"></a></dt>
-<dd><p>If <code>FALSE</code>, print messages from file reading.</p></dd>
+<dd><p>Unused; kept for compatibility.</p></dd>
 
 
 <dt id="arg-report-mem">report.mem<a class="anchor" aria-label="anchor" href="#arg-report-mem"></a></dt>
@@ -101,8 +101,12 @@ and <code>clamp.dp</code>.</p>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The per-position depths of both samples are read from the joint depth
-matrix of all samples, chunk by chunk, with depths above <code>clamp.dp</code> set
-to <code>clamp.dp</code> (see <code><a href="read_depth_2sample.html">digest_depth_2sample()</a></code>). Autosomes are summed into
+matrix of all samples in one streaming pass over the tiles, in compiled
+code that holds no part of the matrix in memory, with depths above
+<code>clamp.dp</code> set to <code>clamp.dp</code>; the tables are those that summing
+<code><a href="read_depth_2sample.html">digest_depth_2sample()</a></code> over the tiles gives. Decompression uses
+<code>scan2.threads</code> threads (else as many as the <code><a href="https://future.futureverse.org/reference/plan.html" class="external-link">future::plan()</a></code> has
+workers). Autosomes are summed into
 one table; each sex chromosome gets its own table, so that, e.g., the
 near-zero chrY depth of a female does not distort the autosomal profile.</p>
     </div>

@@ -39,11 +39,11 @@ digest_depth_profile(
 - grs.for.parallelization:
 
   [GenomicRanges::GRanges](https://rdrr.io/pkg/GenomicRanges/man/GRanges-class.html)
-  of chunks for parallel processing.
+  of tiles: the positions counted.
 
 - quiet:
 
-  If `FALSE`, print messages from file reading.
+  Unused; kept for compatibility.
 
 - report.mem:
 
@@ -61,12 +61,16 @@ tables named by sex chromosome (empty if none are analyzed); and
 ## Details
 
 The per-position depths of both samples are read from the joint depth
-matrix of all samples, chunk by chunk, with depths above `clamp.dp` set
-to `clamp.dp` (see
-[`digest_depth_2sample()`](https://jluquette.github.io/r-scan2/reference/read_depth_2sample.md)).
-Autosomes are summed into one table; each sex chromosome gets its own
-table, so that, e.g., the near-zero chrY depth of a female does not
-distort the autosomal profile.
+matrix of all samples in one streaming pass over the tiles, in compiled
+code that holds no part of the matrix in memory, with depths above
+`clamp.dp` set to `clamp.dp`; the tables are those that summing
+[`digest_depth_2sample()`](https://jluquette.github.io/r-scan2/reference/read_depth_2sample.md)
+over the tiles gives. Decompression uses `scan2.threads` threads (else
+as many as the
+[`future::plan()`](https://future.futureverse.org/reference/plan.html)
+has workers). Autosomes are summed into one table; each sex chromosome
+gets its own table, so that, e.g., the near-zero chrY depth of a female
+does not distort the autosomal profile.
 
 ## Note
 

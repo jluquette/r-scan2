@@ -91,8 +91,8 @@ SNPs.</p></dd>
 
 
 <dt id="arg-grs-for-parallelization">grs.for.parallelization<a class="anchor" aria-label="anchor" href="#arg-grs-for-parallelization"></a></dt>
-<dd><p><a href="https://rdrr.io/pkg/GenomicRanges/man/GRanges-class.html" class="external-link">GenomicRanges::GRanges</a> of chunks for
-parallel processing.</p></dd>
+<dd><p><a href="https://rdrr.io/pkg/GenomicRanges/man/GRanges-class.html" class="external-link">GenomicRanges::GRanges</a> of
+non-overlapping tiles: the sites read, and their order in the table.</p></dd>
 
 
 <dt id="arg-quiet">quiet<a class="anchor" aria-label="anchor" href="#arg-quiet"></a></dt>
@@ -112,12 +112,13 @@ related to the single cells.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The work is done in parallel over the chunks of <code>grs.for.parallelization</code>.
-For each chunk the high mapping quality GATK table is read and annotated
-with per-sample counts, mutation type and signature channel, low mapping
-quality alt reads in bulk, phasing, the cross-sample panel and somatic
-candidate status (using the static filter parameters in <code>dummy.object</code>).
-After joining the chunks, germline training sites are resampled (see
+    <p>The high mapping quality GATK table is read over the tiles of
+<code>grs.for.parallelization</code>, in tile order, and annotated with per-sample
+counts, mutation type and signature channel, low mapping quality alt
+reads in bulk, phasing, the cross-sample panel and somatic candidate
+status (using the static filter parameters in <code>dummy.object</code>). All tiles
+are annotated at once; the table is the one that annotating each tile
+and joining them gives. Germline training sites are then resampled (see
 <code><a href="gatk_resample_training_sites.html">gatk_resample_training_sites()</a></code>). The signature channels are read
 from the high mapping quality table's <code>mutsig</code> column (see
 <code><a href="annotate_gatk.html">annotate_gatk()</a></code>).</p>

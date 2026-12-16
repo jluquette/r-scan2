@@ -52,7 +52,8 @@ make_integrated_table(
 - grs.for.parallelization:
 
   [GenomicRanges::GRanges](https://rdrr.io/pkg/GenomicRanges/man/GRanges-class.html)
-  of chunks for parallel processing.
+  of non-overlapping tiles: the sites read, and their order in the
+  table.
 
 - quiet:
 
@@ -74,13 +75,13 @@ e.g. because the bulk is too closely related to the single cells.
 
 ## Details
 
-The work is done in parallel over the chunks of
-`grs.for.parallelization`. For each chunk the high mapping quality GATK
-table is read and annotated with per-sample counts, mutation type and
-signature channel, low mapping quality alt reads in bulk, phasing, the
-cross-sample panel and somatic candidate status (using the static filter
-parameters in `dummy.object`). After joining the chunks, germline
-training sites are resampled (see
+The high mapping quality GATK table is read over the tiles of
+`grs.for.parallelization`, in tile order, and annotated with per-sample
+counts, mutation type and signature channel, low mapping quality alt
+reads in bulk, phasing, the cross-sample panel and somatic candidate
+status (using the static filter parameters in `dummy.object`). All tiles
+are annotated at once; the table is the one that annotating each tile
+and joining them gives. Germline training sites are then resampled (see
 [`gatk_resample_training_sites()`](https://jluquette.github.io/r-scan2/reference/gatk_resample_training_sites.md)).
 The signature channels are read from the high mapping quality table's
 `mutsig` column (see
