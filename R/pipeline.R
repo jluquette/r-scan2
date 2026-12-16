@@ -948,21 +948,24 @@ digest_depth_profile_r <- function(object, matrix.path, clamp.dp=500,
 #' pipeline step `make_callable_regions_bed.R`, which writes them as a BED
 #' file for permutations.
 #'
-#' Each chunk is processed with [compute_callable_region()], which keeps
-#' positions with single cell depth of at least `min.sc.dp` and bulk depth of
-#' at least `min.bulk.dp` and merges them into ranges. Both minimums are the
-#' object's static filter parameters for `muttype` (config keys
-#' `snv_min_sc_dp`, `snv_min_bulk_dp` and the `indel_` equivalents). The input is at base
-#' pair resolution and covers nearly the whole genome, so chunks smaller
-#' than the usual 10 Mb are recommended.
+#' Positions with single cell depth of at least `min.sc.dp` and bulk depth
+#' of at least `min.bulk.dp` are merged into ranges, tile by tile, as
+#' [compute_callable_region()] does for one tile: a run of callable
+#' positions that crosses a tile boundary gives one range on each side. Both
+#' minimums are the object's static filter parameters for `muttype` (config
+#' keys `snv_min_sc_dp`, `snv_min_bulk_dp` and the `indel_` equivalents).
+#' The matrix is streamed in compiled code, holding none of it in memory,
+#' with the tiles shared among `scan2.threads` threads (else as many as the
+#' [future::plan()] has workers); the result does not depend on the number.
 #'
 #' @param object A [SCAN2][SCAN2-class] object for one single cell.
 #' @param matrix.path Path to the tabix-indexed joint depth matrix of all
 #'   samples.
 #' @param muttype `"snv"` or `"indel"`.
-#' @param grs.for.parallelization [GenomicRanges::GRanges] of chunks for
-#'   parallel processing.
-#' @param quiet If `FALSE`, print messages from file reading.
+#' @param grs.for.parallelization [GenomicRanges::GRanges] of
+#'   non-overlapping tiles, in order: the positions considered, and where
+#'   runs are split.
+#' @param quiet Unused; kept for compatibility.
 #' @param report.mem Passed to [perfcheck()].
 #' @return A list: `regions` (a [GenomicRanges::GRanges] of callable
 #'   regions), `sc.sample`, `bulk.sample`, `min.sc.dp` and `min.bulk.dp`.
@@ -977,6 +980,53 @@ digest_depth_profile_r <- function(object, matrix.path, clamp.dp=500,
 #' cr <- make_callable_regions(x, matrix.path="joint_depth_matrix.tab.gz", muttype="snv")
 #' }
 make_callable_regions <- function(object, matrix.path, muttype=c('snv', 'indel'),
+    grs.for.parallelization=analysis_set_tiling_for_parallelization(object),
+    quiet=TRUE, report.mem=TRUE)
+{
+    muttype <- match.arg(muttype)
+    min.sc.dp <- object@static.filter.params[[muttype]]$min.sc.dp
+    min.bulk.dp <- object@static.filter.params[[muttype]]$min.bulk.dp
+    tiles <- grs.for.parallelization
+
+    cat('Getting callable regions over', length(tiles), 'tiles.\n')
+
+    # the 1-based columns, as read_depth_2sample() finds them
+    tf <- Rsamtools::TabixFile(matrix.path)
+    open(tf)
+    header <- read_tabix_header(tf)
+    close(tf)
+    col.strings <- strsplit(header, '\t')[[1]]
+    if (!(object@single.cell %in% col.strings))
+        stop(paste('single cell sample', object@single.cell, 'not found in table'))
+    if (!(object@bulk %in% col.strings))
+        stop(paste('bulk sample', object@bulk, 'not found in table'))
+
+    # Streamed in compiled code, the tiles shared among threads, each tile's
+    # ranges kept in tile order. Runs are merged within each tile only, so a run crossing a tile boundary is two ranges, as when each
+    # tile's ranges came from compute_callable_region() and were joined.
+    chroms <- as.character(GenomeInfoDb::seqnames(tiles))
+    pc <- perfcheck('callable runs', {
+        runs <- .Call(C_callable_runs_regions, matrix.path,
+            sprintf('%s:%d-%d', chroms, GenomicRanges::start(tiles), GenomicRanges::end(tiles)),
+            as.numeric(GenomicRanges::start(tiles)), as.numeric(GenomicRanges::end(tiles)),
+            2L, as.integer(which(col.strings == object@single.cell)),
+            as.integer(which(col.strings == object@bulk)),
+            as.numeric(min.sc.dp), as.numeric(min.bulk.dp), as.integer(scan2_threads()),
+            PACKAGE="scan2")
+        run.chroms <- chroms[runs$region]
+        # seqlevels in order of first appearance, as c() of the tiles' ranges
+        gr <- GRanges(seqnames=factor(run.chroms, levels=unique(run.chroms)),
+            ranges=IRanges(start=runs$start, end=runs$end))
+    }, report.mem=report.mem)
+    cat(pc, '\n')
+
+    list(regions=gr, sc.sample=object@single.cell, bulk.sample=object@bulk, min.sc.dp=min.sc.dp, min.bulk.dp=min.bulk.dp)
+}
+
+
+# The per-tile implementation that make_callable_regions() replaces, kept for
+# the tests that compare the two.
+make_callable_regions_r <- function(object, matrix.path, muttype=c('snv', 'indel'),
     grs.for.parallelization=analysis_set_tiling_for_parallelization(object),
     quiet=TRUE, report.mem=TRUE)
 {

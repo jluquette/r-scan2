@@ -21,6 +21,7 @@
 #include <htslib/kstring.h>
 #include <htslib/tbx.h>
 #include <limits.h>
+#include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -98,5 +99,167 @@ SEXP depth_table_regions(SEXP _path, SEXP _regions, SEXP _sc_col, SEXP _bulk_col
     hts_close(fp);
     if (failed) { UNPROTECT(1); Rf_error("depth_table_regions: read error in %s", path); }
     UNPROTECT(1);
+    return ret;
+}
+
+/*
+ * Callable runs: the work of compute_callable_region() (R/depth.R) over many
+ * regions at once, while streaming the depth matrix.
+ *
+ * compute_callable_region() reads chr, pos and the two samples' depths of a
+ * region (read_tabix_data() keeps the records whose pos lies in the region),
+ * keeps positions with sc >= min.sc.dp and bulk >= min.bulk.dp, and reduces
+ * them to ranges: runs of consecutive positions. make_callable_regions()
+ * concatenates the regions' ranges, so a run never crosses a region
+ * boundary. Here each region's runs are found in the same way, in order.
+ * A depth that is not an integer (NA after fread) does not pass.
+ */
+/* One region's runs, found by one thread. */
+typedef struct { int *st, *en; R_xlen_t n, cap; } runs_t;
+
+typedef struct {
+    const char *path;
+    const char **regions;
+    const double *starts, *ends;
+    int nregions, pos_col, sc_col, bulk_col;
+    double min_sc, min_bulk;
+    runs_t *out;           /* one per region */
+    int next;              /* next region to take */
+    int failed;            /* 1 open/index error, 2 read error, 3 out of memory */
+    pthread_mutex_t lock;
+} callable_job;
+
+static int runs_push(runs_t *r, int pos)
+{
+    if (r->n == r->cap) {
+        R_xlen_t nc = r->cap ? 2 * r->cap : 256;
+        int *a = realloc(r->st, nc * sizeof(int));
+        if (a == NULL) return -1;
+        r->st = a;
+        int *b = realloc(r->en, nc * sizeof(int));
+        if (b == NULL) return -1;
+        r->en = b;
+        r->cap = nc;
+    }
+    r->st[r->n] = pos; r->en[r->n] = pos; r->n++;
+    return 0;
+}
+
+static void *callable_worker(void *arg)
+{
+    callable_job *j = arg;
+    htsFile *fp = hts_open(j->path, "r");
+    tbx_t *tbx = fp ? tbx_index_load(j->path) : NULL;
+    if (fp == NULL || tbx == NULL) {
+        pthread_mutex_lock(&j->lock); j->failed = 1; pthread_mutex_unlock(&j->lock);
+        if (fp) hts_close(fp);
+        return NULL;
+    }
+    kstring_t line = {0, 0, NULL};
+    for (;;) {
+        pthread_mutex_lock(&j->lock);
+        int g = j->failed ? j->nregions : j->next++;
+        pthread_mutex_unlock(&j->lock);
+        if (g >= j->nregions) break;
+        hts_itr_t *itr = tbx_itr_querys(tbx, j->regions[g]);
+        if (itr == NULL) continue;   /* sequence not in the index: no lines */
+        runs_t *out = &j->out[g];
+        double rstart = j->starts[g], rend = j->ends[g];
+        int err = 0, r;
+        while ((r = tbx_itr_next(fp, tbx, itr, &line)) >= 0) {
+            long pos, sc, bulk;
+            if (field_int(line.s, line.l, j->pos_col, &pos) != 0) continue;
+            if (!(pos >= rstart && pos <= rend)) continue;
+            if (field_int(line.s, line.l, j->sc_col, &sc) != 0 ||
+                field_int(line.s, line.l, j->bulk_col, &bulk) != 0)
+                continue;
+            if (!(sc >= j->min_sc && bulk >= j->min_bulk)) continue;
+            /* reduce() merges overlapping and adjacent ranges; positions
+             * come in order, so the last run grows while pos <= end + 1 */
+            if (out->n > 0 && pos <= (long) out->en[out->n - 1] + 1) {
+                if (pos > out->en[out->n - 1]) out->en[out->n - 1] = (int) pos;
+                continue;
+            }
+            if (runs_push(out, (int) pos) < 0) { err = 3; break; }
+        }
+        if (!err && r < -1) err = 2;
+        tbx_itr_destroy(itr);
+        if (err) {
+            pthread_mutex_lock(&j->lock); j->failed = err; pthread_mutex_unlock(&j->lock);
+            break;
+        }
+    }
+    free(line.s);
+    tbx_destroy(tbx);
+    hts_close(fp);
+    return NULL;
+}
+
+/* .Call entry: path; regions (strings "chr:start-end"); starts, ends (each
+ * region's bounds); pos_col, sc_col, bulk_col (1-based fields); min_sc,
+ * min_bulk; threads (regions are shared among this many threads, each with
+ * its own file handle; the result does not depend on it). Returns
+ * list(region, start, end): for each run, the 1-based index of its region
+ * and its bounds, in region order and then position order. */
+SEXP callable_runs_regions(SEXP _path, SEXP _regions, SEXP _starts, SEXP _ends,
+    SEXP _pos_col, SEXP _sc_col, SEXP _bulk_col, SEXP _min_sc, SEXP _min_bulk,
+    SEXP _threads)
+{
+    callable_job j;
+    j.path = translateChar(STRING_ELT(_path, 0));
+    j.nregions = (int) XLENGTH(_regions);
+    j.regions = (const char **) R_alloc(j.nregions > 0 ? j.nregions : 1, sizeof(char *));
+    for (int g = 0; g < j.nregions; g++) j.regions[g] = CHAR(STRING_ELT(_regions, g));
+    j.starts = REAL(_starts); j.ends = REAL(_ends);
+    j.pos_col = asInteger(_pos_col); j.sc_col = asInteger(_sc_col); j.bulk_col = asInteger(_bulk_col);
+    j.min_sc = asReal(_min_sc); j.min_bulk = asReal(_min_bulk);
+    j.out = (runs_t *) R_alloc(j.nregions > 0 ? j.nregions : 1, sizeof(runs_t));
+    memset(j.out, 0, (j.nregions > 0 ? j.nregions : 1) * sizeof(runs_t));
+    j.next = 0; j.failed = 0;
+    pthread_mutex_init(&j.lock, NULL);
+
+    int nthreads = asInteger(_threads);
+    if (nthreads < 1) nthreads = 1;
+    if (nthreads > j.nregions) nthreads = j.nregions > 0 ? j.nregions : 1;
+    if (nthreads == 1) {
+        callable_worker(&j);
+    } else {
+        pthread_t *t = (pthread_t *) R_alloc(nthreads, sizeof(pthread_t));
+        int started = 0;
+        for (; started < nthreads; started++)
+            if (pthread_create(&t[started], NULL, callable_worker, &j) != 0) break;
+        if (started == 0) callable_worker(&j);
+        for (int i = 0; i < started; i++) pthread_join(t[i], NULL);
+    }
+    pthread_mutex_destroy(&j.lock);
+
+    R_xlen_t n = 0;
+    for (int g = 0; g < j.nregions; g++) n += j.out[g].n;
+    SEXP ret = PROTECT(allocVector(VECSXP, 3));
+    SEXP rr = allocVector(INTSXP, j.failed ? 0 : n); SET_VECTOR_ELT(ret, 0, rr);
+    SEXP ss = allocVector(INTSXP, j.failed ? 0 : n); SET_VECTOR_ELT(ret, 1, ss);
+    SEXP ee = allocVector(INTSXP, j.failed ? 0 : n); SET_VECTOR_ELT(ret, 2, ee);
+    R_xlen_t k = 0;
+    for (int g = 0; g < j.nregions; g++) {
+        runs_t *o = &j.out[g];
+        if (!j.failed && o->n > 0) {
+            for (R_xlen_t i = 0; i < o->n; i++) INTEGER(rr)[k + i] = g + 1;
+            memcpy(INTEGER(ss) + k, o->st, o->n * sizeof(int));
+            memcpy(INTEGER(ee) + k, o->en, o->n * sizeof(int));
+            k += o->n;
+        }
+        free(o->st); free(o->en);
+    }
+    if (j.failed) {
+        UNPROTECT(1);
+        Rf_error("callable_runs_regions: %s: %s", j.failed == 1 ? "could not open the file or its index" :
+            j.failed == 2 ? "read error" : "out of memory", j.path);
+    }
+    SEXP nm = PROTECT(allocVector(STRSXP, 3));
+    SET_STRING_ELT(nm, 0, mkChar("region"));
+    SET_STRING_ELT(nm, 1, mkChar("start"));
+    SET_STRING_ELT(nm, 2, mkChar("end"));
+    setAttrib(ret, R_NamesSymbol, nm);
+    UNPROTECT(2);
     return ret;
 }
