@@ -21,8 +21,8 @@ compute_ab_given_sites_and_training_data(
 
 - sites:
 
-  A data.frame of sites with columns `chr` and `pos`, sorted by
-  position. Should contain one chromosome; see Note.
+  A data.frame of sites with columns `chr` and `pos`, sorted by position
+  within each chromosome.
 
 - training.hsnps:
 
@@ -55,11 +55,6 @@ chromosome at a time. Sites that are training SNPs are estimated with
 themselves left out.
 
 ## Note
-
-With sites on several chromosomes, each chromosome's estimates are
-computed for all `sites`, not just those on that chromosome, and the
-results are stacked, so the output does not line up with `sites`. The
-pipeline only calls it on one chromosome at a time.
 
 This help page was drafted with AI assistance (Claude, by Anthropic)
 from the scan2 source code and its comments, and reviewed by the package

@@ -58,7 +58,7 @@ using each chromosome's fitted model parameters. Used by
 
 <dl><dt id="arg-sites">sites<a class="anchor" aria-label="anchor" href="#arg-sites"></a></dt>
 <dd><p>A data.frame of sites with columns <code>chr</code> and <code>pos</code>,
-sorted by position. Should contain one chromosome; see Note.</p></dd>
+sorted by position within each chromosome.</p></dd>
 
 
 <dt id="arg-training-hsnps">training.hsnps<a class="anchor" aria-label="anchor" href="#arg-training-hsnps"></a></dt>
@@ -90,11 +90,7 @@ themselves left out.</p>
     </div>
     <div class="section level2">
     <h2 id="note">Note<a class="anchor" aria-label="anchor" href="#note"></a></h2>
-    <p>With sites on several chromosomes, each chromosome's estimates are
-computed for all <code>sites</code>, not just those on that chromosome, and the
-results are stacked, so the output does not line up with <code>sites</code>. The
-pipeline only calls it on one chromosome at a time.</p>
-<p>This help page was drafted with AI assistance (Claude, by Anthropic)
+    <p>This help page was drafted with AI assistance (Claude, by Anthropic)
 from the scan2 source code and its comments, and reviewed by the package
 author.</p>
     </div>

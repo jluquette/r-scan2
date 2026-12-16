@@ -11,10 +11,10 @@ tests that.
 ## Usage
 
 ``` r
-compute_ab_estimates(object, path = NULL, quiet = FALSE)
+compute_ab_estimates(object, path = NULL, quiet = FALSE, tiles = NULL)
 
 # S4 method for class 'SCAN2'
-compute_ab_estimates(object, path = NULL, quiet = FALSE)
+compute_ab_estimates(object, path = NULL, quiet = FALSE, tiles = NULL)
 ```
 
 ## Arguments
@@ -37,6 +37,15 @@ compute_ab_estimates(object, path = NULL, quiet = FALSE)
 
   If `TRUE`, print no progress messages.
 
+- tiles:
+
+  Optional
+  [GenomicRanges::GRanges](https://rdrr.io/pkg/GenomicRanges/man/GRanges-class.html)
+  of non-overlapping tiles with sequence lengths, e.g. from
+  [`analysis_set_tiling_for_parallelization()`](https://jluquette.github.io/r-scan2/reference/analysis_set_tiling_for_parallelization.md),
+  to estimate an object covering many tiles as the tiles would be
+  estimated one by one. Ignored when `path` is given.
+
 ## Value
 
 `object` with the columns added to `@gatk` (by reference) and
@@ -52,6 +61,12 @@ chunked object (non-`NULL` `@region`) the training hSNPs are read again
 from `@integrated.table.path` with flanking regions, widened up to 100
 Mb until at least 2 are found. For an object without a region, the
 training sites already in `@gatk` are used.
+
+With `tiles`, the sites in `@gatk` are estimated tile by tile as if each
+tile were a chunked object, but each chromosome's training hSNPs are
+read only once: every tile gets the same hSNPs its own read would give,
+so the estimates equal those of separate chunked objects. `@gatk` must
+then be sorted by chromosome and position, with every site in one tile.
 
 If `path` is given, precomputed estimates are read from it instead and
 must match the `@gatk` table row for row.

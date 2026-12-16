@@ -50,10 +50,10 @@ this local allele balance; <code><a href="compute_models.html">compute_models()<
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">compute_ab_estimates</span><span class="op">(</span><span class="va">object</span>, path <span class="op">=</span> <span class="cn">NULL</span>, quiet <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">compute_ab_estimates</span><span class="op">(</span><span class="va">object</span>, path <span class="op">=</span> <span class="cn">NULL</span>, quiet <span class="op">=</span> <span class="cn">FALSE</span>, tiles <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S4 method for class 'SCAN2'</span></span>
-<span><span class="fu">compute_ab_estimates</span><span class="op">(</span><span class="va">object</span>, path <span class="op">=</span> <span class="cn">NULL</span>, quiet <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu">compute_ab_estimates</span><span class="op">(</span><span class="va">object</span>, path <span class="op">=</span> <span class="cn">NULL</span>, quiet <span class="op">=</span> <span class="cn">FALSE</span>, tiles <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -74,6 +74,14 @@ precomputed estimates with columns <code>chr</code>, <code>pos</code>, <code>ref
 <dt id="arg-quiet">quiet<a class="anchor" aria-label="anchor" href="#arg-quiet"></a></dt>
 <dd><p>If <code>TRUE</code>, print no progress messages.</p></dd>
 
+
+<dt id="arg-tiles">tiles<a class="anchor" aria-label="anchor" href="#arg-tiles"></a></dt>
+<dd><p>Optional <a href="https://rdrr.io/pkg/GenomicRanges/man/GRanges-class.html" class="external-link">GenomicRanges::GRanges</a> of non-overlapping tiles
+with sequence lengths, e.g. from
+<code><a href="analysis_set_tiling_for_parallelization.html">analysis_set_tiling_for_parallelization()</a></code>, to estimate an object
+covering many tiles as the tiles would be estimated one by one. Ignored
+when <code>path</code> is given.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -90,6 +98,11 @@ chunked object (non-<code>NULL</code> <code>@region</code>) the training hSNPs a
 from <code>@integrated.table.path</code> with flanking regions, widened up to 100 Mb
 until at least 2 are found. For an object without a region, the training
 sites already in <code>@gatk</code> are used.</p>
+<p>With <code>tiles</code>, the sites in <code>@gatk</code> are estimated tile by tile as if each
+tile were a chunked object, but each chromosome's training hSNPs are read
+only once: every tile gets the same hSNPs its own read would give, so the
+estimates equal those of separate chunked objects. <code>@gatk</code> must then be
+sorted by chromosome and position, with every site in one tile.</p>
 <p>If <code>path</code> is given, precomputed estimates are read from it instead and
 must match the <code>@gatk</code> table row for row.</p>
 <p>Three columns are added to <code>@gatk</code>: <code>gp.mu</code>, the Gaussian process mean
