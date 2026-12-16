@@ -67,6 +67,11 @@ read. To save memory with tables of many cells, they are dropped with
 form (e.g. \code{list(character=c("chr", "refnt"))}), but then all columns
 are read.
 
+\code{read_tabix_data()} reads the file in-process with htslib, and drops
+unread columns before parsing. The original reader, which runs \code{tabix}
+and \code{cut} through \code{\link[=system]{system()}} and gives the same table, is used instead
+when \code{options(scan2.tabix.reader = "system")} is set.
+
 \code{tabix_read_only_cols()} returns the raw lines. It runs shell commands:
 \code{tabix} for a region (the tabix program must be installed; Rsamtools is
 not enough) or \code{gunzip} and \code{grep} for the whole file, piped through

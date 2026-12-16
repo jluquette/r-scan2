@@ -182,6 +182,11 @@ chunked_fread <- function(header, data, nlines.per.chunk=1e6, ...) {
 #' form (e.g. `list(character=c("chr", "refnt"))`), but then all columns
 #' are read.
 #'
+#' `read_tabix_data()` reads the file in-process with htslib, and drops
+#' unread columns before parsing. The original reader, which runs `tabix`
+#' and `cut` through [system()] and gives the same table, is used instead
+#' when `options(scan2.tabix.reader = "system")` is set.
+#'
 #' `tabix_read_only_cols()` returns the raw lines. It runs shell commands:
 #' `tabix` for a region (the tabix program must be installed; Rsamtools is
 #' not enough) or `gunzip` and `grep` for the whole file, piped through
@@ -221,6 +226,108 @@ chunked_fread <- function(header, data, nlines.per.chunk=1e6, ...) {
 #'         quiet=FALSE)
 #' }
 read_tabix_data <- function(path, header, region=NULL, colClasses=NULL, quiet=TRUE, ...)
+{
+    # region can only be a GRanges object with a single interval for the moment
+    # (we just don't have any other use cases currently).
+    if (missing(header)) {
+        # support binary VCFs (.bcf), which use a .csi index rather than .tbi.
+        # UPDATE: although the tabix command line utility works with .bcf/.csi files,
+        # Rsamtools::TabixFile does not. 
+        #tf <- Rsamtools::TabixFile(path, index=paste(path, ifelse(file_ext(path) == 'bcf', 'csi', 'tbi'), sep='.'))
+        tf <- Rsamtools::TabixFile(path)
+        open(tf)
+        header <- read_tabix_header(tf)
+        close(tf)
+    }
+
+    # The default reader is compiled (htslib, src/tabix_read.c) and gives the
+    # same table as the original one, which runs tabix through system() and
+    # is kept for comparison: option scan2.tabix.reader='system'.
+    if (identical(getOption('scan2.tabix.reader', 'htslib'), 'system'))
+        return(read_tabix_data_system(path=path, header=header, region=region,
+            colClasses=colClasses, quiet=quiet, ...))
+
+    # the columns to read, as tabix_read_only_cols() selects them
+    cols <- NULL
+    if (!is.null(colClasses) && !is.list(colClasses)) {
+        if (!is.character(colClasses))
+            stop('colClasses must either be a character vector or a list')
+        cols <- which(colClasses != 'NULL')
+    }
+
+    # A chromosome that is not in the tabix file gives a 0-row table.
+    region.string <- NULL
+    missing.chrom <- FALSE
+    if (!is.null(region)) {
+        if (length(region) > 1)
+            stop('region must contain only a single interval')
+        tf <- Rsamtools::TabixFile(path)
+        open(tf)
+        chrs.in.file <- Rsamtools::seqnamesTabix(tf)
+        close(tf)
+        missing.chrom <- !all(unique(seqnames(region)) %in% chrs.in.file)
+        region.string <- sprintf('%s:%d-%d', seqnames(region)[1], start(region)[1], end(region)[1])
+    }
+
+    if (!is.null(colClasses) && !is.list(colClasses)) {
+        header <- paste(strsplit(header, '\t')[[1]][seq_along(colClasses)][colClasses != 'NULL'], collapse='\t')
+        colClasses <- colClasses[colClasses != 'NULL']
+    }
+
+    # chunks of at most 1e6 lines, each one string: the header and the lines,
+    # each followed by a newline (what fread(text=c(header, lines)) parses)
+    if (missing.chrom) {
+        lines <- list(0, paste0(header, '\n\n'))
+    } else {
+        lines <- .Call(C_tabix_read_chunks, path, region.string,
+            if (is.null(cols)) NULL else as.integer(cols), header, 1e6, PACKAGE="scan2")
+    }
+    if (!quiet) cat("Read", lines[[1]], 'lines\n')
+
+    # as chunked_fread(): one fread() per chunk, warnings promoted to errors
+    ret <- data.table()
+    for (chunk in lines[[2]]) {
+        if (is.null(colClasses))
+            dt <- withr::with_options(list(warn=2), data.table::fread(text=chunk, header=TRUE, ...))
+        else
+            dt <- withr::with_options(list(warn=2), data.table::fread(text=chunk, header=TRUE, colClasses=colClasses, ...))
+        ret <- rbind(ret, dt)
+    }
+    # chunked_fread()'s special case: one column and no data
+    if (lines[[1]] == 0 && length(strsplit(header, '\t')[[1]]) == 1)
+        ret <- ret[-1]
+
+    # Handle a corner case that causes a site to show up in non-overlapping regions.
+    # If an indel spans a region boundary, then tabix returns the indel for each region
+    # spanned. E.g., an indel such as
+    #     5   119999998   .   GAAAAC  G
+    # starts at 119999998 and ends at 120000003. If a chunk boundary exists at 120000001,
+    # then this site will be returned twice: for the chunk before and after the boundary:
+    #     $ tabix mmq60.tab.gz 5:110000001-120000000|tail -n 1|cut -f1-5
+    #     5   119999998   .   GAAAAC  G
+    #     $ tabix mmq60.tab.gz 5:120000001-130000000|head -1|cut -f1-5
+    #     5   119999998   .   GAAAAC  G
+    # If we allow this, it will cause duplicates. It doesn't matter which chunk the site
+    # is assigned to so long as it's consistent.
+    #
+    # For now, print out a notification
+    if (!is.null(region)) {
+        out.of.chunk.site <- ret$pos < start(region) | ret$pos > end(region)
+        s <- sum(out.of.chunk.site)
+        if (s > 0) {
+            cat(paste0("*** INFO: removing the following ", s, " sites, (out of requested chunk bounds: ", seqnames(region)[1], ":", start(region)[1], "-", end(region[1]), "). this is normal behavior for tabix, but is not desirable."))
+            print(ret[out.of.chunk.site==TRUE])
+            ret <- ret[out.of.chunk.site == FALSE]
+        }
+    }
+    
+    ret
+}
+
+# The original read_tabix_data(): tabix and cut through system(), then
+# chunked_fread(). Kept as the reference for the compiled reader; used when
+# option scan2.tabix.reader is 'system'.
+read_tabix_data_system <- function(path, header, region=NULL, colClasses=NULL, quiet=TRUE, ...)
 {
     # region can only be a GRanges object with a single interval for the moment
     # (we just don't have any other use cases currently).

@@ -42,6 +42,8 @@ Imports:
     viridisLite,
     withr,
     yaml
+LinkingTo:
+    Rhtslib
 Suggests:
     KernSmooth,
     qs,
