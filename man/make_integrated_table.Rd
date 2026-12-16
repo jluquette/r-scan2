@@ -32,8 +32,8 @@ SNPs.}
 
 \item{panel}{Optional path to the tabix-indexed cross-sample panel.}
 
-\item{grs.for.parallelization}{\link[GenomicRanges:GRanges]{GenomicRanges::GRanges} of chunks for
-parallel processing.}
+\item{grs.for.parallelization}{\link[GenomicRanges:GRanges]{GenomicRanges::GRanges} of
+non-overlapping tiles: the sites read, and their order in the table.}
 
 \item{quiet}{If \code{FALSE}, print messages from file reading.}
 
@@ -53,12 +53,13 @@ training sites. This is the SCAN2 pipeline's table integration step
 (\code{integrate_tables.R}); the table is shared by the analyses of all cells.
 }
 \details{
-The work is done in parallel over the chunks of \code{grs.for.parallelization}.
-For each chunk the high mapping quality GATK table is read and annotated
-with per-sample counts, mutation type and signature channel, low mapping
-quality alt reads in bulk, phasing, the cross-sample panel and somatic
-candidate status (using the static filter parameters in \code{dummy.object}).
-After joining the chunks, germline training sites are resampled (see
+The high mapping quality GATK table is read over the tiles of
+\code{grs.for.parallelization}, in tile order, and annotated with per-sample
+counts, mutation type and signature channel, low mapping quality alt
+reads in bulk, phasing, the cross-sample panel and somatic candidate
+status (using the static filter parameters in \code{dummy.object}). All tiles
+are annotated at once; the table is the one that annotating each tile
+and joining them gives. Germline training sites are then resampled (see
 \code{gatk_resample_training_sites()}). The signature channels are read
 from the high mapping quality table's \code{mutsig} column (see
 \code{\link[=annotate_gatk]{annotate_gatk()}}).
