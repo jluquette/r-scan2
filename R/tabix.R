@@ -171,9 +171,10 @@ chunked_fread <- function(header, data, nlines.per.chunk=1e6, ...) {
 #' `region` must be a single interval. If its chromosome is not in the file,
 #' an empty table with the right columns is returned instead of an error.
 #' Tabix returns every record that overlaps the region, so an indel starting
-#' just before the region can appear in two neighboring regions; rows whose
-#' `pos` is outside the region are removed, with a message. Tables without a
-#' `pos` column are not trimmed.
+#' just before the region would appear in two neighboring regions. Only
+#' records whose `pos` is in the region are kept, so each site belongs to
+#' exactly one region. Tables without a `pos` column (e.g. binned counts) keep
+#' every overlapping record.
 #'
 #' `colClasses` can be a character vector with one type per column, in file
 #' order: columns typed `"NULL"`, or beyond the end of the vector, are not
@@ -269,10 +270,21 @@ read_tabix_data <- function(path, header, region=NULL, colClasses=NULL, quiet=TR
         region.string <- sprintf('%s:%d-%d', seqnames(region)[1], start(region)[1], end(region)[1])
     }
 
+    full.header <- strsplit(header, '\t')[[1]]
     if (!is.null(colClasses) && !is.list(colClasses)) {
-        header <- paste(strsplit(header, '\t')[[1]][seq_along(colClasses)][colClasses != 'NULL'], collapse='\t')
+        header <- paste(full.header[seq_along(colClasses)][colClasses != 'NULL'], collapse='\t')
         colClasses <- colClasses[colClasses != 'NULL']
     }
+
+    # Tabix returns every record that overlaps the region, so an indel that
+    # starts just before the region (e.g. 5:119999998 GAAAAC>G for a region
+    # starting at 120000001) would also be returned for the region before it,
+    # duplicating the site. Keeping only records whose pos is in the region
+    # puts each site in exactly one region. As before, tables without a pos
+    # column (e.g. binned counts) keep every overlapping record.
+    start.col <- 0L
+    if (!is.null(region) && 'pos' %in% strsplit(header, '\t')[[1]])
+        start.col <- match('pos', full.header)
 
     # chunks of at most 1e6 lines, each one string: the header and the lines,
     # each followed by a newline (what fread(text=c(header, lines)) parses)
@@ -280,7 +292,11 @@ read_tabix_data <- function(path, header, region=NULL, colClasses=NULL, quiet=TR
         lines <- list(0, paste0(header, '\n\n'))
     } else {
         lines <- .Call(C_tabix_read_chunks, path, region.string,
-            if (is.null(cols)) NULL else as.integer(cols), header, 1e6, PACKAGE="scan2")
+            if (is.null(cols)) NULL else as.integer(cols), header, 1e6,
+            as.integer(start.col),
+            if (is.null(region)) NA_real_ else as.numeric(start(region)[1]),
+            if (is.null(region)) NA_real_ else as.numeric(end(region)[1]),
+            PACKAGE="scan2")
     }
     if (!quiet) cat("Read", lines[[1]], 'lines\n')
 
@@ -297,30 +313,6 @@ read_tabix_data <- function(path, header, region=NULL, colClasses=NULL, quiet=TR
     if (lines[[1]] == 0 && length(strsplit(header, '\t')[[1]]) == 1)
         ret <- ret[-1]
 
-    # Handle a corner case that causes a site to show up in non-overlapping regions.
-    # If an indel spans a region boundary, then tabix returns the indel for each region
-    # spanned. E.g., an indel such as
-    #     5   119999998   .   GAAAAC  G
-    # starts at 119999998 and ends at 120000003. If a chunk boundary exists at 120000001,
-    # then this site will be returned twice: for the chunk before and after the boundary:
-    #     $ tabix mmq60.tab.gz 5:110000001-120000000|tail -n 1|cut -f1-5
-    #     5   119999998   .   GAAAAC  G
-    #     $ tabix mmq60.tab.gz 5:120000001-130000000|head -1|cut -f1-5
-    #     5   119999998   .   GAAAAC  G
-    # If we allow this, it will cause duplicates. It doesn't matter which chunk the site
-    # is assigned to so long as it's consistent.
-    #
-    # For now, print out a notification
-    if (!is.null(region)) {
-        out.of.chunk.site <- ret$pos < start(region) | ret$pos > end(region)
-        s <- sum(out.of.chunk.site)
-        if (s > 0) {
-            cat(paste0("*** INFO: removing the following ", s, " sites, (out of requested chunk bounds: ", seqnames(region)[1], ":", start(region)[1], "-", end(region[1]), "). this is normal behavior for tabix, but is not desirable."))
-            print(ret[out.of.chunk.site==TRUE])
-            ret <- ret[out.of.chunk.site == FALSE]
-        }
-    }
-    
     ret
 }
 

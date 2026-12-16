@@ -56,9 +56,10 @@ The column names come from the last header line (lines starting with
 \code{region} must be a single interval. If its chromosome is not in the file,
 an empty table with the right columns is returned instead of an error.
 Tabix returns every record that overlaps the region, so an indel starting
-just before the region can appear in two neighboring regions; rows whose
-\code{pos} is outside the region are removed, with a message. Tables without a
-\code{pos} column are not trimmed.
+just before the region would appear in two neighboring regions. Only
+records whose \code{pos} is in the region are kept, so each site belongs to
+exactly one region. Tables without a \code{pos} column (e.g. binned counts) keep
+every overlapping record.
 
 \code{colClasses} can be a character vector with one type per column, in file
 order: columns typed \code{"NULL"}, or beyond the end of the vector, are not

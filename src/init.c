@@ -8,13 +8,13 @@ extern SEXP laplace_approx_chunk_cpu(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP,
     SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 extern SEXP infer_gp_sites(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 extern SEXP mut_model_pvs(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
-extern SEXP tabix_read_chunks(SEXP, SEXP, SEXP, SEXP, SEXP);
+extern SEXP tabix_read_chunks(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 
 static const R_CallMethodDef CallEntries[] = {
     {"laplace_approx_chunk_cpu", (DL_FUNC) &laplace_approx_chunk_cpu, 14},
     {"infer_gp_sites", (DL_FUNC) &infer_gp_sites, 9},
     {"mut_model_pvs", (DL_FUNC) &mut_model_pvs, 8},
-    {"tabix_read_chunks", (DL_FUNC) &tabix_read_chunks, 5},
+    {"tabix_read_chunks", (DL_FUNC) &tabix_read_chunks, 8},
     {NULL, NULL, 0}
 };
 

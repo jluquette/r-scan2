@@ -13,6 +13,7 @@
 #include <R.h>
 #include <Rinternals.h>
 #include <limits.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <htslib/hts.h>
@@ -80,10 +81,37 @@ static int add_line(reader *r, const char *s, size_t len)
     return 0;
 }
 
+/* The value of 1-based field `col` of a line, as a number; NAN if the line
+ * has fewer fields. */
+static double field_value(const char *s, size_t len, int col)
+{
+    size_t i = 0;
+    for (int f = 1; f < col; f++) {
+        const char *t = memchr(s + i, '\t', len - i);
+        if (t == NULL) return NAN;
+        i = (size_t) (t - s) + 1;
+    }
+    char buf[32];
+    size_t n = 0;
+    while (i + n < len && s[i + n] != '\t' && n < sizeof(buf) - 1) { buf[n] = s[i + n]; n++; }
+    buf[n] = '\0';
+    char *end;
+    double v = strtod(buf, &end);
+    return end == buf ? NAN : v;
+}
+
 /* .Call entry: path; region (string "chr:start-end", or NULL for the whole
  * file without its '#' lines); cols (integer, 1-based, ascending, or NULL);
- * header (string); per_chunk (lines). Returns list(nlines, chunks). */
-SEXP tabix_read_chunks(SEXP _path, SEXP _region, SEXP _cols, SEXP _header, SEXP _per_chunk)
+ * header (string); per_chunk (lines); start_col (integer: the 1-based field
+ * holding each record's start, or 0); start, end (the region's bounds).
+ *
+ * Tabix returns every record that overlaps the region, so an indel that
+ * starts before the region but reaches into it is returned for two regions.
+ * With start_col > 0, a region read keeps only records whose start lies in
+ * [start, end], so each record belongs to exactly one region.
+ * Returns list(nlines, chunks). */
+SEXP tabix_read_chunks(SEXP _path, SEXP _region, SEXP _cols, SEXP _header, SEXP _per_chunk,
+    SEXP _start_col, SEXP _start, SEXP _end)
 {
     reader r;
     memset(&r, 0, sizeof(r));
@@ -115,8 +143,15 @@ SEXP tabix_read_chunks(SEXP _path, SEXP _region, SEXP _cols, SEXP _header, SEXP 
             hts_itr_t *itr = tbx_itr_querys(tbx, CHAR(STRING_ELT(_region, 0)));
             if (itr != NULL) {   /* NULL: sequence not in the index, no lines */
                 int ret;
-                while ((ret = tbx_itr_next(fp, tbx, itr, &line)) >= 0)
+                int start_col = asInteger(_start_col);
+                double rstart = asReal(_start), rend = asReal(_end);
+                while ((ret = tbx_itr_next(fp, tbx, itr, &line)) >= 0) {
+                    if (start_col > 0) {
+                        double p = field_value(line.s, line.l, start_col);
+                        if (!(p >= rstart && p <= rend)) continue;
+                    }
                     if (add_line(&r, line.s, line.l) < 0) { failed = 1; why = "out of memory"; break; }
+                }
                 if (!failed && ret < -1) { failed = 1; why = "read error"; }
                 tbx_itr_destroy(itr);
             }

@@ -21,19 +21,30 @@ test_that("compiled tabix reader gives the same tables as the system() reader", 
             colClasses=c('character', 'integer', 'NULL', 'character', 'NULL', 'character')),
         no_rows=list(path=it, region=GenomicRanges::GRanges(chr, IRanges::IRanges(1, 2))),
         missing_chrom=list(path=it, region=GenomicRanges::GRanges('chrUn_nope', IRanges::IRanges(1, 1e6))),
-        binned_counts=list(path=bc))
+        binned_counts=list(path=bc),
+        # the deletion chr22:30014502 CT>C overlaps 30014503: tabix returns it
+        # for both regions, but it belongs only to the first
+        indel_before=list(path=it, region=GenomicRanges::GRanges('chr22', IRanges::IRanges(30000000, 30014502))),
+        indel_after=list(path=it, region=GenomicRanges::GRanges('chr22', IRanges::IRanges(30014503, 30065401))))
     for (nm in names(cases)) {
         r <- do.call(both_readers, cases[[nm]])
         expect_identical(r$htslib, r$system, label=nm)
     }
     expect_gt(nrow(whole), 0)
+
+    # each record is read for exactly one of two adjacent regions
+    before <- read_tabix_data(it, region=GenomicRanges::GRanges('chr22', IRanges::IRanges(30000000, 30014502)))
+    after <- read_tabix_data(it, region=GenomicRanges::GRanges('chr22', IRanges::IRanges(30014503, 30065401)))
+    expect_true(30014502 %in% before$pos)
+    expect_false(30014502 %in% after$pos)
+    expect_identical(rbind(before, after), whole[pos >= 30000000 & pos <= 30065401])
 })
 
 test_that("compiled tabix reader splits large reads into fread() chunks", {
     it <- system.file('extdata', 'hg38_tiny_integrated_table.tab.gz', package='scan2')
     header <- read_tabix_data(it)[0]
     lines <- .Call(scan2:::C_tabix_read_chunks, it, NULL, NULL,
-        paste(colnames(header), collapse='\t'), 7, PACKAGE='scan2')
+        paste(colnames(header), collapse='\t'), 7, 0L, NA_real_, NA_real_, PACKAGE='scan2')
     n <- lines[[1]]
     expect_length(lines[[2]], ceiling(n / 7))
     parsed <- do.call(rbind, lapply(lines[[2]], function(ch) data.table::fread(text=ch, header=TRUE)))
