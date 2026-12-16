@@ -110,15 +110,20 @@ lines.</p>
 <p><code>region</code> must be a single interval. If its chromosome is not in the file,
 an empty table with the right columns is returned instead of an error.
 Tabix returns every record that overlaps the region, so an indel starting
-just before the region can appear in two neighboring regions; rows whose
-<code>pos</code> is outside the region are removed, with a message. Tables without a
-<code>pos</code> column are not trimmed.</p>
+just before the region would appear in two neighboring regions. Only
+records whose <code>pos</code> is in the region are kept, so each site belongs to
+exactly one region. Tables without a <code>pos</code> column (e.g. binned counts) keep
+every overlapping record.</p>
 <p><code>colClasses</code> can be a character vector with one type per column, in file
 order: columns typed <code>"NULL"</code>, or beyond the end of the vector, are not
 read. To save memory with tables of many cells, they are dropped with
 <code>cut</code> before parsing. It can also be a list in the <code><a href="https://rdrr.io/pkg/data.table/man/fread.html" class="external-link">data.table::fread()</a></code>
 form (e.g. <code>list(character=c("chr", "refnt"))</code>), but then all columns
 are read.</p>
+<p><code>read_tabix_data()</code> reads the file in-process with htslib, and drops
+unread columns before parsing. The original reader, which runs <code>tabix</code>
+and <code>cut</code> through <code><a href="https://rdrr.io/r/base/system.html" class="external-link">system()</a></code> and gives the same table, is used instead
+when <code>options(scan2.tabix.reader = "system")</code> is set.</p>
 <p><code>tabix_read_only_cols()</code> returns the raw lines. It runs shell commands:
 <code>tabix</code> for a region (the tabix program must be installed; Rsamtools is
 not enough) or <code>gunzip</code> and <code>grep</code> for the whole file, piped through
