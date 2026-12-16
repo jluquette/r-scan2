@@ -1,5 +1,6 @@
 # Build the pkgdown site so that broken help pages, examples or reference
-# sections fail CI. The site is not deployed.
+# sections fail CI. Pushes to modernize also publish the site to the gh-pages
+# branch, which GitHub Pages serves at https://jluquette.github.io/r-scan2/.
 name: pkgdown
 
 on:
@@ -13,6 +14,11 @@ permissions: read-all
 jobs:
   pkgdown:
     runs-on: ubuntu-latest
+    # Only the deploy step needs write access, and only on modernize pushes.
+    concurrency:
+      group: pkgdown-${{ github.event_name != 'pull_request' || github.run_id }}
+    permissions:
+      contents: write
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -37,3 +43,11 @@ jobs:
       - name: Build site
         run: pkgdown::build_site(new_process = FALSE, install = FALSE)
         shell: Rscript {0}
+
+      - name: Deploy to GitHub Pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/modernize'
+        uses: JamesIves/github-pages-deploy-action@v4.5.0
+        with:
+          clean: false
+          branch: gh-pages
+          folder: docs
