@@ -1,6 +1,7 @@
 # R CMD check on Linux and macOS (macOS not on pull requests; see `on`).
-# It runs the testthat suite, including the legacy_tiny regression and baseline tests; tests whose results depend on
-# the platform (legacy FDRs, exact baselines) skip on arm64 macOS.
+# It runs the testthat suite, including the legacy_tiny regression and
+# baseline tests; tests whose results depend on the platform (legacy FDRs,
+# exact baselines) skip on arm64 macOS.
 name: R-CMD-check
 
 on:
