@@ -27,8 +27,10 @@ compute_spatial_sensitivity_abmodel(
 estimate AB, generated outside this function. Must match the windows of
 the depth covariates.}
 
-\item{grs.for.parallelization}{\link[GenomicRanges:GRanges]{GenomicRanges::GRanges} of chunks for
-parallel processing; by default about 10 chunks covering \code{grs.for.sens}.}
+\item{grs.for.parallelization}{\link[GenomicRanges:GRanges]{GenomicRanges::GRanges} of
+non-overlapping tiles, in order; by default about 10 tiles covering
+\code{grs.for.sens}. They decide which training sites each window's
+estimate uses.}
 
 \item{quiet}{If \code{FALSE}, print progress of training site reading.}
 
@@ -46,14 +48,14 @@ the covariates used to model spatial somatic sensitivity. Used by the
 SCAN2 pipeline's AB model covariate step (\code{abmodel_covariates.R}).
 }
 \details{
-Windows are processed in chunks of \code{grs.for.parallelization} with
-\code{\link[future.apply:future_lapply]{future.apply::future_lapply()}}; each window is assigned to the chunk
-its start falls in. For each chunk, the germline training sites of the
-single cell are read from the integrated table and the AB model is
-evaluated at the window midpoints. Chunks without training sites are
-skipped. The function takes plain arguments rather than a
-\link[=SCAN2-class]{SCAN2} object because forked workers would otherwise copy
-the whole object (2-2.5 GB for a human genome) into each worker.
+Windows are grouped by the tile of \code{grs.for.parallelization} their start
+falls in. Each tile's windows are estimated from the germline training
+sites of the single cell in the tile and its windows, widened by 100 kb
+(or by more, up to 100 Mb, until there are at least two); tiles without
+training sites are skipped. Each chromosome's training sites are read
+once from the integrated table, and the AB model is evaluated at the
+window midpoints with \code{scan2.threads} threads (else as many as the
+\code{\link[future:plan]{future::plan()}} has workers).
 
 Spatial sensitivity applies only to VAF-based calls, not to signature
 rescue.
