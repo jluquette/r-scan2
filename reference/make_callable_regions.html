@@ -75,12 +75,13 @@ samples.</p></dd>
 
 
 <dt id="arg-grs-for-parallelization">grs.for.parallelization<a class="anchor" aria-label="anchor" href="#arg-grs-for-parallelization"></a></dt>
-<dd><p><a href="https://rdrr.io/pkg/GenomicRanges/man/GRanges-class.html" class="external-link">GenomicRanges::GRanges</a> of chunks for
-parallel processing.</p></dd>
+<dd><p><a href="https://rdrr.io/pkg/GenomicRanges/man/GRanges-class.html" class="external-link">GenomicRanges::GRanges</a> of
+non-overlapping tiles, in order: the positions considered, and where
+runs are split.</p></dd>
 
 
 <dt id="arg-quiet">quiet<a class="anchor" aria-label="anchor" href="#arg-quiet"></a></dt>
-<dd><p>If <code>FALSE</code>, print messages from file reading.</p></dd>
+<dd><p>Unused; kept for compatibility.</p></dd>
 
 
 <dt id="arg-report-mem">report.mem<a class="anchor" aria-label="anchor" href="#arg-report-mem"></a></dt>
@@ -94,13 +95,15 @@ regions), <code>sc.sample</code>, <code>bulk.sample</code>, <code>min.sc.dp</cod
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Each chunk is processed with <code><a href="read_depth_2sample.html">compute_callable_region()</a></code>, which keeps
-positions with single cell depth of at least <code>min.sc.dp</code> and bulk depth of
-at least <code>min.bulk.dp</code> and merges them into ranges. Both minimums are the
-object's static filter parameters for <code>muttype</code> (config keys
-<code>snv_min_sc_dp</code>, <code>snv_min_bulk_dp</code> and the <code>indel_</code> equivalents). The input is at base
-pair resolution and covers nearly the whole genome, so chunks smaller
-than the usual 10 Mb are recommended.</p>
+    <p>Positions with single cell depth of at least <code>min.sc.dp</code> and bulk depth
+of at least <code>min.bulk.dp</code> are merged into ranges, tile by tile, as
+<code><a href="read_depth_2sample.html">compute_callable_region()</a></code> does for one tile: a run of callable
+positions that crosses a tile boundary gives one range on each side. Both
+minimums are the object's static filter parameters for <code>muttype</code> (config
+keys <code>snv_min_sc_dp</code>, <code>snv_min_bulk_dp</code> and the <code>indel_</code> equivalents).
+The matrix is streamed in compiled code, holding none of it in memory,
+with the tiles shared among <code>scan2.threads</code> threads (else as many as the
+<code><a href="https://future.futureverse.org/reference/plan.html" class="external-link">future::plan()</a></code> has workers); the result does not depend on the number.</p>
     </div>
     <div class="section level2">
     <h2 id="note">Note<a class="anchor" aria-label="anchor" href="#note"></a></h2>

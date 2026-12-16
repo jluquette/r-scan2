@@ -83,8 +83,10 @@ the depth covariates.</p></dd>
 
 
 <dt id="arg-grs-for-parallelization">grs.for.parallelization<a class="anchor" aria-label="anchor" href="#arg-grs-for-parallelization"></a></dt>
-<dd><p><a href="https://rdrr.io/pkg/GenomicRanges/man/GRanges-class.html" class="external-link">GenomicRanges::GRanges</a> of chunks for
-parallel processing; by default about 10 chunks covering <code>grs.for.sens</code>.</p></dd>
+<dd><p><a href="https://rdrr.io/pkg/GenomicRanges/man/GRanges-class.html" class="external-link">GenomicRanges::GRanges</a> of
+non-overlapping tiles, in order; by default about 10 tiles covering
+<code>grs.for.sens</code>. They decide which training sites each window's
+estimate uses.</p></dd>
 
 
 <dt id="arg-quiet">quiet<a class="anchor" aria-label="anchor" href="#arg-quiet"></a></dt>
@@ -103,14 +105,14 @@ window followed by the AB model estimates at its midpoint (<code>gp.mu</code>,
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Windows are processed in chunks of <code>grs.for.parallelization</code> with
-<code><a href="https://future.apply.futureverse.org/reference/future_lapply.html" class="external-link">future.apply::future_lapply()</a></code>; each window is assigned to the chunk
-its start falls in. For each chunk, the germline training sites of the
-single cell are read from the integrated table and the AB model is
-evaluated at the window midpoints. Chunks without training sites are
-skipped. The function takes plain arguments rather than a
-<a href="SCAN2-class.html">SCAN2</a> object because forked workers would otherwise copy
-the whole object (2-2.5 GB for a human genome) into each worker.</p>
+    <p>Windows are grouped by the tile of <code>grs.for.parallelization</code> their start
+falls in. Each tile's windows are estimated from the germline training
+sites of the single cell in the tile and its windows, widened by 100 kb
+(or by more, up to 100 Mb, until there are at least two); tiles without
+training sites are skipped. Each chromosome's training sites are read
+once from the integrated table, and the AB model is evaluated at the
+window midpoints with <code>scan2.threads</code> threads (else as many as the
+<code><a href="https://future.futureverse.org/reference/plan.html" class="external-link">future::plan()</a></code> has workers).</p>
 <p>Spatial sensitivity applies only to VAF-based calls, not to signature
 rescue.</p>
     </div>

@@ -44,8 +44,9 @@ compute_spatial_sensitivity_abmodel(
 - grs.for.parallelization:
 
   [GenomicRanges::GRanges](https://rdrr.io/pkg/GenomicRanges/man/GRanges-class.html)
-  of chunks for parallel processing; by default about 10 chunks covering
-  `grs.for.sens`.
+  of non-overlapping tiles, in order; by default about 10 tiles covering
+  `grs.for.sens`. They decide which training sites each window's
+  estimate uses.
 
 - quiet:
 
@@ -65,16 +66,15 @@ estimates at its midpoint (`gp.mu`, `gp.sd`).
 
 ## Details
 
-Windows are processed in chunks of `grs.for.parallelization` with
-[`future.apply::future_lapply()`](https://future.apply.futureverse.org/reference/future_lapply.html);
-each window is assigned to the chunk its start falls in. For each chunk,
-the germline training sites of the single cell are read from the
-integrated table and the AB model is evaluated at the window midpoints.
-Chunks without training sites are skipped. The function takes plain
-arguments rather than a
-[SCAN2](https://jluquette.github.io/r-scan2/reference/SCAN2-class.md)
-object because forked workers would otherwise copy the whole object
-(2-2.5 GB for a human genome) into each worker.
+Windows are grouped by the tile of `grs.for.parallelization` their start
+falls in. Each tile's windows are estimated from the germline training
+sites of the single cell in the tile and its windows, widened by 100 kb
+(or by more, up to 100 Mb, until there are at least two); tiles without
+training sites are skipped. Each chromosome's training sites are read
+once from the integrated table, and the AB model is evaluated at the
+window midpoints with `scan2.threads` threads (else as many as the
+[`future::plan()`](https://future.futureverse.org/reference/plan.html)
+has workers).
 
 Spatial sensitivity applies only to VAF-based calls, not to signature
 rescue.

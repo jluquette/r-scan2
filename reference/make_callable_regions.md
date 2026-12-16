@@ -37,11 +37,12 @@ make_callable_regions(
 - grs.for.parallelization:
 
   [GenomicRanges::GRanges](https://rdrr.io/pkg/GenomicRanges/man/GRanges-class.html)
-  of chunks for parallel processing.
+  of non-overlapping tiles, in order: the positions considered, and
+  where runs are split.
 
 - quiet:
 
-  If `FALSE`, print messages from file reading.
+  Unused; kept for compatibility.
 
 - report.mem:
 
@@ -57,14 +58,17 @@ of callable regions), `sc.sample`, `bulk.sample`, `min.sc.dp` and
 
 ## Details
 
-Each chunk is processed with
-[`compute_callable_region()`](https://jluquette.github.io/r-scan2/reference/read_depth_2sample.md),
-which keeps positions with single cell depth of at least `min.sc.dp` and
-bulk depth of at least `min.bulk.dp` and merges them into ranges. Both
-minimums are the object's static filter parameters for `muttype` (config
-keys `snv_min_sc_dp`, `snv_min_bulk_dp` and the `indel_` equivalents).
-The input is at base pair resolution and covers nearly the whole genome,
-so chunks smaller than the usual 10 Mb are recommended.
+Positions with single cell depth of at least `min.sc.dp` and bulk depth
+of at least `min.bulk.dp` are merged into ranges, tile by tile, as
+[`compute_callable_region()`](https://jluquette.github.io/r-scan2/reference/read_depth_2sample.md)
+does for one tile: a run of callable positions that crosses a tile
+boundary gives one range on each side. Both minimums are the object's
+static filter parameters for `muttype` (config keys `snv_min_sc_dp`,
+`snv_min_bulk_dp` and the `indel_` equivalents). The matrix is streamed
+in compiled code, holding none of it in memory, with the tiles shared
+among `scan2.threads` threads (else as many as the
+[`future::plan()`](https://future.futureverse.org/reference/plan.html)
+has workers); the result does not depend on the number.
 
 ## Note
 
