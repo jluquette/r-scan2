@@ -67,5 +67,5 @@ if (nzchar(Sys.which("tabix"))) {
     out <- tempfile(fileext=".tab")
     write_integrated_table(inttab, out.tab=out, out.tab.gz=paste0(out, ".gz"))
 }
-#> [1] "/tmp/Rtmpp0OZq4/file1d552887d5be.tab.gz.tbi"
+#> [1] "/tmp/RtmpjArzkt/file1e1b4b5395dd.tab.gz.tbi"
 ```

@@ -47,7 +47,8 @@ read_tabix_data(
 
   A
   [GenomicRanges::GRanges](https://rdrr.io/pkg/GenomicRanges/man/GRanges-class.html)
-  with one interval, or `NULL` to read the whole file.
+  of one or more intervals, read in the order given, or `NULL` to read
+  the whole file.
 
 - quiet:
 

@@ -130,8 +130,9 @@ precomputed excess CIGAR scores.</p></dd>
 
 
 <dt id="arg-grs-for-parallelization">grs.for.parallelization<a class="anchor" aria-label="anchor" href="#arg-grs-for-parallelization"></a></dt>
-<dd><p><a href="https://rdrr.io/pkg/GenomicRanges/man/GRanges-class.html" class="external-link">GenomicRanges::GRanges</a> of chunks for
-parallel processing.</p></dd>
+<dd><p><a href="https://rdrr.io/pkg/GenomicRanges/man/GRanges-class.html" class="external-link">GenomicRanges::GRanges</a> of non-overlapping
+tiles, with sequence lengths: the sites analyzed, and the ranges that
+decide which training hSNPs each site's AB estimate uses.</p></dd>
 
 
 <dt id="arg-report-mem">report.mem<a class="anchor" aria-label="anchor" href="#arg-report-mem"></a></dt>
@@ -165,15 +166,19 @@ returns the object after the per-chunk steps only.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p><code>run_chunked_pipeline()</code> does the per-region steps, in parallel over the
-chunks of <code>grs.for.parallelization</code> with <code><a href="https://future.apply.futureverse.org/reference/future_lapply.html" class="external-link">future.apply::future_lapply()</a></code>:
-for each chunk it makes a SCAN2 object for the region, reads the
-integrated table (<code><a href="read_integrated_table.html">read_integrated_table()</a></code>), and, depending on
-<code>what.to.compute</code>, computes AB estimates and mutation models
-(<code><a href="add_ab_fits.html">add_ab_fits()</a></code>, <code><a href="compute_ab_estimates.html">compute_ab_estimates()</a></code>, <code><a href="compute_models.html">compute_models()</a></code>) and
-excess CIGAR scores (<code><a href="add_cigar_data.html">add_cigar_data()</a></code>, <code><a href="compute_excess_cigar_scores.html">compute_excess_cigar_scores()</a></code>);
-the chunks are then joined with <code><a href="concat.html">concat()</a></code>. If a precomputed path is
-given, that part is read from file instead of computed. A component left
+    <p><code>run_chunked_pipeline()</code> does the per-site steps on the sites of the
+tiles in <code>grs.for.parallelization</code>: it makes one SCAN2 object holding
+every tile's sites, reads the integrated table (<code><a href="read_integrated_table.html">read_integrated_table()</a></code>)
+and, depending on <code>what.to.compute</code>, computes AB estimates and mutation
+models (<code><a href="add_ab_fits.html">add_ab_fits()</a></code>, <code><a href="compute_ab_estimates.html">compute_ab_estimates()</a></code>, <code><a href="compute_models.html">compute_models()</a></code>) and
+excess CIGAR scores (<code><a href="add_cigar_data.html">add_cigar_data()</a></code>, <code><a href="compute_excess_cigar_scores.html">compute_excess_cigar_scores()</a></code>).
+Results are identical to running one object per tile and joining them
+with <code><a href="concat.html">concat()</a></code>, as earlier versions did: each tile's sites get AB
+estimates from the training hSNPs near that tile only. The work is
+parallelized with threads, not with <code>future</code> workers: option
+<code>scan2.threads</code> if set, else as many threads as the current <code><a href="https://future.futureverse.org/reference/plan.html" class="external-link">future::plan()</a></code>
+has workers. If a precomputed path is given, that part is read from file
+instead of computed. A component left
 out of <code>what.to.compute</code> is neither computed nor read, so its columns are
 missing.</p>
 <p><code>run_pipeline()</code> runs <code>run_chunked_pipeline()</code> with both components, then

@@ -95,7 +95,9 @@ run_pipeline(
 - grs.for.parallelization:
 
   [GenomicRanges::GRanges](https://rdrr.io/pkg/GenomicRanges/man/GRanges-class.html)
-  of chunks for parallel processing.
+  of non-overlapping tiles, with sequence lengths: the sites analyzed,
+  and the ranges that decide which training hSNPs each site's AB
+  estimate uses.
 
 - report.mem:
 
@@ -132,12 +134,10 @@ steps only.
 
 ## Details
 
-`run_chunked_pipeline()` does the per-region steps, in parallel over the
-chunks of `grs.for.parallelization` with
-[`future.apply::future_lapply()`](https://future.apply.futureverse.org/reference/future_lapply.html):
-for each chunk it makes a SCAN2 object for the region, reads the
-integrated table
-([`read_integrated_table()`](https://jluquette.github.io/r-scan2/reference/read_integrated_table.md)),
+`run_chunked_pipeline()` does the per-site steps on the sites of the
+tiles in `grs.for.parallelization`: it makes one SCAN2 object holding
+every tile's sites, reads the integrated table
+([`read_integrated_table()`](https://jluquette.github.io/r-scan2/reference/read_integrated_table.md))
 and, depending on `what.to.compute`, computes AB estimates and mutation
 models
 ([`add_ab_fits()`](https://jluquette.github.io/r-scan2/reference/add_ab_fits.md),
@@ -145,12 +145,18 @@ models
 [`compute_models()`](https://jluquette.github.io/r-scan2/reference/compute_models.md))
 and excess CIGAR scores
 ([`add_cigar_data()`](https://jluquette.github.io/r-scan2/reference/add_cigar_data.md),
-[`compute_excess_cigar_scores()`](https://jluquette.github.io/r-scan2/reference/compute_excess_cigar_scores.md));
-the chunks are then joined with
-[`concat()`](https://jluquette.github.io/r-scan2/reference/concat.md).
-If a precomputed path is given, that part is read from file instead of
-computed. A component left out of `what.to.compute` is neither computed
-nor read, so its columns are missing.
+[`compute_excess_cigar_scores()`](https://jluquette.github.io/r-scan2/reference/compute_excess_cigar_scores.md)).
+Results are identical to running one object per tile and joining them
+with
+[`concat()`](https://jluquette.github.io/r-scan2/reference/concat.md),
+as earlier versions did: each tile's sites get AB estimates from the
+training hSNPs near that tile only. The work is parallelized with
+threads, not with `future` workers: option `scan2.threads` if set, else
+as many threads as the current
+[`future::plan()`](https://future.futureverse.org/reference/plan.html)
+has workers. If a precomputed path is given, that part is read from file
+instead of computed. A component left out of `what.to.compute` is
+neither computed nor read, so its columns are missing.
 
 `run_pipeline()` runs `run_chunked_pipeline()` with both components,
 then on the whole object:

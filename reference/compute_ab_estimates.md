@@ -65,8 +65,8 @@ training sites already in `@gatk` are used.
 With `tiles`, the sites in `@gatk` are estimated tile by tile as if each
 tile were a chunked object, but each chromosome's training hSNPs are
 read only once: every tile gets the same hSNPs its own read would give,
-so the estimates equal those of separate chunked objects. `@gatk` must
-then be sorted by chromosome and position, with every site in one tile.
+so the estimates equal those of separate chunked objects. Every site in
+`@gatk` must then lie in one of the tiles.
 
 If `path` is given, precomputed estimates are read from it instead and
 must match the `@gatk` table row for row.
