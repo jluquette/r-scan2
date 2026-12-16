@@ -61,18 +61,24 @@ test_that("estimate_somatic_burden()'s diagnostic plot runs", {
 
 test_that("make_callable_regions() uses the object's depth minimums", {
     x <- fresh_scan()
-    local_mocked_bindings(compute_callable_region=function(path, sc.sample, bulk.sample,
-            min.sc.dp, min.bulk.dp, region, quiet)
-        GenomicRanges::GRanges(paste0(sc.sample, ":", min.sc.dp, "-", min.bulk.dp)))
-    old.plan <- future::plan(future::sequential)
-    on.exit(future::plan(old.plan), add=TRUE)
-    capture.output(r <- make_callable_regions(x, matrix.path="unused",
-        grs.for.parallelization=GenomicRanges::GRanges("22:1-100"), report.mem=FALSE))
     sfp <- x@static.filter.params$snv
+    # positions 1-5 at exactly both minimums, 6 one short in the single cell,
+    # 7-10 one short in the bulk: only 1-5 are callable
+    m <- data.frame(chr='22', pos=1:10,
+        hunamp=c(rep(sfp$min.bulk.dp, 6), rep(sfp$min.bulk.dp - 1, 4)),
+        h25=c(rep(sfp$min.sc.dp, 5), sfp$min.sc.dp - 1, rep(sfp$min.sc.dp, 4)))
+    d <- withr::local_tempdir()
+    txt <- file.path(d, 'joint_depth_matrix.tab')
+    writeLines(paste(c('#chr', 'pos', 'hunamp', 'h25'), collapse='\t'), txt)
+    data.table::fwrite(m, txt, sep='\t', append=TRUE, col.names=FALSE)
+    gz <- Rsamtools::bgzip(txt, paste0(txt, '.gz'))
+    Rsamtools::indexTabix(gz, format='vcf')
+    capture.output(r <- make_callable_regions(x, matrix.path=gz,
+        grs.for.parallelization=GenomicRanges::GRanges("22:1-100"), report.mem=FALSE))
     expect_equal(r$min.sc.dp, sfp$min.sc.dp)
     expect_equal(r$min.bulk.dp, sfp$min.bulk.dp)
     expect_equal(r$sc.sample, "h25")
-    expect_equal(as.character(GenomicRanges::seqnames(r$regions)), "h25")
+    expect_identical(as.character(r$regions), "22:1-5")
 })
 
 test_that("helper_plot_mutburden() draws empty axes when no burden is finite", {
