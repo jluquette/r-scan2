@@ -850,6 +850,12 @@ setMethod("compute_ab_fits", "SCAN2", function(object, path, chroms, #=1:22,
 #' until at least 2 are found. For an object without a region, the training
 #' sites already in `@gatk` are used.
 #'
+#' With `tiles`, the sites in `@gatk` are estimated tile by tile as if each
+#' tile were a chunked object, but each chromosome's training hSNPs are read
+#' only once: every tile gets the same hSNPs its own read would give, so the
+#' estimates equal those of separate chunked objects. `@gatk` must then be
+#' sorted by chromosome and position, with every site in one tile.
+#'
 #' If `path` is given, precomputed estimates are read from it instead and
 #' must match the `@gatk` table row for row.
 #'
@@ -864,6 +870,11 @@ setMethod("compute_ab_fits", "SCAN2", function(object, path, chroms, #=1:22,
 #'   precomputed estimates with columns `chr`, `pos`, `refnt`, `altnt`,
 #'   `gp.mu` and `gp.sd`. `NULL` to compute them.
 #' @param quiet If `TRUE`, print no progress messages.
+#' @param tiles Optional [GenomicRanges::GRanges] of non-overlapping tiles
+#'   with sequence lengths, e.g. from
+#'   [analysis_set_tiling_for_parallelization()], to estimate an object
+#'   covering many tiles as the tiles would be estimated one by one. Ignored
+#'   when `path` is given.
 #' @return `object` with the columns added to `@gatk` (by reference) and
 #'   `@ab.estimates` set to a data frame with the number of sites. An error
 #'   if a required slot is empty, fewer than 2 training hSNPs are found near
@@ -880,10 +891,10 @@ setMethod("compute_ab_fits", "SCAN2", function(object, path, chroms, #=1:22,
 #' x <- add_ab_fits(x, path=system.file("extdata", "legacy_tiny_fits.rda", package="scan2"))
 #' x <- compute_ab_estimates(x, quiet=TRUE)
 #' x@gatk[1:5, .(chr, pos, af, ab, gp.mu, gp.sd)]
-setGeneric("compute_ab_estimates", function(object, path=NULL, quiet=FALSE)
+setGeneric("compute_ab_estimates", function(object, path=NULL, quiet=FALSE, tiles=NULL)
     standardGeneric("compute_ab_estimates"))
 #' @rdname compute_ab_estimates
-setMethod("compute_ab_estimates", "SCAN2", function(object, path=NULL, quiet=FALSE)
+setMethod("compute_ab_estimates", "SCAN2", function(object, path=NULL, quiet=FALSE, tiles=NULL)
 {
     # Currently, computes AB at ALL SITES rather than just somatic candidates.
     # This will be useful in the future for mosaics and perhaps for using more
@@ -896,7 +907,11 @@ setMethod("compute_ab_estimates", "SCAN2", function(object, path=NULL, quiet=FAL
     # training data must be read in AGAIN with the 100kb flanking regions added.
     check_slots(object, c('gatk', 'ab.fits'))
 
-    if (is.null(path)) {
+    if (is.null(path) && !is.null(tiles)) {
+        ab <- compute_ab_estimates_by_tile(sites=object@gatk[,.(chr,pos)],
+            tiles=tiles, integrated.table.path=object@integrated.table.path,
+            single.cell.id=object@single.cell, ab.fits=object@ab.fits, quiet=quiet)
+    } else if (is.null(path)) {
         training.hsnps <- get_training_sites_for_abmodel(object=object,
             region=object@region, integrated.table.path=object@integrated.table.path, quiet=quiet)
 

@@ -5,9 +5,9 @@
 \alias{compute_ab_estimates,SCAN2-method}
 \title{Estimate the local allele balance at every site}
 \usage{
-compute_ab_estimates(object, path = NULL, quiet = FALSE)
+compute_ab_estimates(object, path = NULL, quiet = FALSE, tiles = NULL)
 
-\S4method{compute_ab_estimates}{SCAN2}(object, path = NULL, quiet = FALSE)
+\S4method{compute_ab_estimates}{SCAN2}(object, path = NULL, quiet = FALSE, tiles = NULL)
 }
 \arguments{
 \item{object}{A \link[=SCAN2-class]{SCAN2} object with \verb{@gatk} and \verb{@ab.fits}
@@ -18,6 +18,12 @@ precomputed estimates with columns \code{chr}, \code{pos}, \code{refnt}, \code{a
 \code{gp.mu} and \code{gp.sd}. \code{NULL} to compute them.}
 
 \item{quiet}{If \code{TRUE}, print no progress messages.}
+
+\item{tiles}{Optional \link[GenomicRanges:GRanges]{GenomicRanges::GRanges} of non-overlapping tiles
+with sequence lengths, e.g. from
+\code{\link[=analysis_set_tiling_for_parallelization]{analysis_set_tiling_for_parallelization()}}, to estimate an object
+covering many tiles as the tiles would be estimated one by one. Ignored
+when \code{path} is given.}
 }
 \value{
 \code{object} with the columns added to \verb{@gatk} (by reference) and
@@ -39,6 +45,12 @@ chunked object (non-\code{NULL} \verb{@region}) the training hSNPs are read agai
 from \verb{@integrated.table.path} with flanking regions, widened up to 100 Mb
 until at least 2 are found. For an object without a region, the training
 sites already in \verb{@gatk} are used.
+
+With \code{tiles}, the sites in \verb{@gatk} are estimated tile by tile as if each
+tile were a chunked object, but each chromosome's training hSNPs are read
+only once: every tile gets the same hSNPs its own read would give, so the
+estimates equal those of separate chunked objects. \verb{@gatk} must then be
+sorted by chromosome and position, with every site in one tile.
 
 If \code{path} is given, precomputed estimates are read from it instead and
 must match the \verb{@gatk} table row for row.
