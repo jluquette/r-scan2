@@ -315,17 +315,19 @@ vary_static_filter_param <- function(object, param.name, param.values, new.param
 #' value is not feasible.
 #'
 #' Unlike static filter parameters, the target FDR does not change the FDR
-#' estimates, so only [call_mutations()] and [compute_mutburden()] are
-#' rerun; values are processed in parallel with
-#' [future.apply::future_lapply()]. The target FDR used for the object is
-#' always included.
+#' estimates. The results are those of [call_mutations()] followed by
+#' [compute_mutburden()] at each target FDR, but the work that does not
+#' depend on the target FDR is done once: the sites that can pass are
+#' sorted by their larger FDR, so the calls at each target FDR are a prefix
+#' of that order. The target FDR used for the object is always included.
+#' The object is not changed.
 #'
 #' @param object A [SCAN2][SCAN2-class] object with called mutations.
 #' @param target.fdrs Target FDRs to try.
 #' @param selected.target.fdr The object's own target FDR, added to
 #'   `target.fdrs`.
-#' @param make.copy If `TRUE`, copy the object first. SCAN2 functions update
-#'   the `gatk` table by reference, so without a copy the object is changed.
+#' @param make.copy Ignored; kept for compatibility. The object is never
+#'   changed.
 #' @param progress If `TRUE`, report progress with progressr.
 #' @return A list of two [data.table::data.table]s, `metrics` and `calls`,
 #'   with one block per target FDR (in increasing order) and a first column
@@ -338,6 +340,122 @@ vary_static_filter_param <- function(object, param.name, param.values, new.param
 #' v <- vary_target_fdr(x, target.fdrs=c(0.05, 0.1), progress=FALSE)
 #' v$metrics[, .(target.fdr, muttype, n.pass, burden)]
 vary_target_fdr <- function(object, target.fdrs, selected.target.fdr=object@call.mutations$target.fdr, make.copy=TRUE, progress=TRUE) {
+    target.fdrs <- unique(sort(c(selected.target.fdr, target.fdrs)))
+    check_slots(object, c('gatk', 'static.filter.params', 'mut.models',
+                          'excess.cigar.scores', 'fdr.prior.data', 'fdr', 'depth.profile'))
+    # make.copy is kept for compatibility: the object is never changed.
+
+    # call_mutations() at target FDR t sets, for every site,
+    #     pass = <filters> & lysis.fdr <= t & mda.fdr <= t
+    # and for training sites
+    #     training.pass = <training filters> & lysis.fdr <= t & mda.fdr <= t
+    # where the filters do not depend on t. compute_mutburden() then takes
+    # the sites with pass == TRUE and the resampled training sites with their
+    # training.pass. So everything except those two comparisons is worked
+    # out once here (with compute_mutburden_prep(), the germline depth part
+    # of compute_mutburden_helper()); for each t, compute_mutburden_finish()
+    # gets the same counts and does the same arithmetic as compute_mutburden().
+    g <- object@gatk
+    suppress.shared.indels <- max(g$unique.donors, na.rm=TRUE) == 1
+    suppress.all.indels <- max(g$unique.cells, na.rm=TRUE) <= 2
+
+    # Somatic sites that pass at some t: the filters TRUE and both FDRs
+    # numbers (a comparison with NA is NA, never TRUE). Such a site passes at
+    # t iff max(lysis.fdr, mda.fdr) <= t.
+    filt <- g[, somatic.candidate & static.filter == TRUE &
+        (muttype == 'snv' | (!suppress.all.indels & (!suppress.shared.indels | unique.cells == 1)))]
+    cand <- which(filt %in% TRUE & !is.na(g$lysis.fdr) & !is.na(g$mda.fdr))
+    cand.fdr <- pmax(g$lysis.fdr[cand], g$mda.fdr[cand])
+    cand <- cand[order(cand.fdr)]   # sorted by FDR, ties in table order
+    cand.fdr <- sort(cand.fdr)
+    som <- g[cand, .(chr, muttype, dp, bulk.dp)]
+
+    # Resampled training sites, with the parts of training.pass that do not
+    # depend on t. call_mutations() sets training.pass only on training
+    # sites; a resampled site that is not one would keep an older value.
+    rs <- which(g$resampled.training.site %in% TRUE)
+    if (!all(g$training.site[rs] %in% TRUE))
+        return(vary_target_fdr_r(object, target.fdrs=target.fdrs, selected.target.fdr=selected.target.fdr,
+            make.copy=make.copy, progress=progress))
+    germ <- g[rs, .(chr, muttype, dp, bulk.dp, lysis.fdr, mda.fdr,
+        tfilt=(cigar.id.test & cigar.hs.test & dp.test & abc.test & min.sc.alt.test))]
+
+    autosome.names <- get_autosomes(object)
+    sex.chrom.names <- get_sex_chroms(object)
+    dna.content.gbp <- get_gbp_by_genome(object)
+    sex.copy.number <- ifelse(object@sex == 'male', 1, 2)
+    muttypes <- c('snv', 'indel')
+    # Per mutation type, the autosomes and each sex chromosome: the germline
+    # sites and the target-FDR-independent part of compute_mutburden_helper()
+    groups <- unlist(lapply(muttypes, function(mt) {
+        sfp <- object@static.filter.params[[mt]]
+        c(list(list(mt=mt, where='autosomal', germ=which(germ$chr %in% autosome.names & germ$muttype == mt),
+                som=function(passing) passing$chr %in% autosome.names & passing$muttype == mt,
+                sfp=sfp, dptab=object@depth.profile$dptab, copy.number=2, dna.content.gbp=dna.content.gbp)),
+          lapply(sex.chrom.names, function(sex.chrom)
+            list(mt=mt, where=sex.chrom, germ=which(germ$chr == sex.chrom & germ$muttype == mt),
+                som=function(passing) passing$chr == sex.chrom & passing$muttype == mt,
+                sfp=sfp, dptab=object@depth.profile$dptabs.sex[[sex.chrom]], copy.number=sex.copy.number,
+                dna.content.gbp=sex.copy.number * seqlengths(object@genome.seqinfo[sex.chrom])/1e9)))
+    }), recursive=FALSE)
+    for (i in seq_along(groups))
+        groups[[i]]$prep <- compute_mutburden_prep(germline.dp=germ$dp[groups[[i]]$germ],
+            germline.bulk.dp=germ$bulk.dp[groups[[i]]$germ], sfp=groups[[i]]$sfp, dptab=groups[[i]]$dptab)
+
+    one_fdr <- function(target.fdr) {
+        n.som <- findInterval(target.fdr, cand.fdr)   # cand.fdr <= target.fdr
+        passing <- som[seq_len(n.som)]
+        tp <- germ$tfilt & germ$lysis.fdr <= target.fdr & germ$mda.fdr <= target.fdr
+
+        # compute_mutburden(), in its order (each mutation type: autosomes,
+        # then each sex chromosome)
+        burdens <- lapply(groups, function(gr) {
+            sel <- gr$som(passing)
+            compute_mutburden_finish(prep=gr$prep, somatic.dp=passing$dp[sel], somatic.pass=rep(TRUE, sum(sel)),
+                training.pass=tp[gr$germ], sfp=gr$sfp, copy.number=gr$copy.number,
+                dna.content.gbp=gr$dna.content.gbp)
+        })
+        where <- vapply(groups, `[[`, '', 'where')
+        mts <- vapply(groups, `[[`, '', 'mt')
+
+        x <- object
+        x@call.mutations <- list(
+            snv.pass=sum(passing$muttype == 'snv'),
+            snv.resampled.training.pass=sum(germ$muttype == 'snv' & tp == TRUE, na.rm=TRUE),
+            indel.pass=sum(passing$muttype == 'indel'),
+            indel.resampled.training.pass=sum(germ$muttype == 'indel' & tp == TRUE, na.rm=TRUE),
+            target.fdr=target.fdr,
+            suppress.shared.indels=suppress.shared.indels,
+            suppress.all.indels=suppress.all.indels)
+        x@mutburden <- setNames(lapply(muttypes, function(mt) {
+            list(pre.genotyping.burden=object@fdr.prior.data[[mt]]$burden[2],
+                autosome.chroms=autosome.names,
+                autosomal=burdens[[which(mts == mt & where == 'autosomal')]],
+                sex=setNames(lapply(sex.chrom.names, function(sc) burdens[[which(mts == mt & where == sc)]]),
+                    sex.chrom.names))
+        }), muttypes)
+
+        calls <- cbind(setnames(data.table(x=target.fdr), old='x', new='target.fdr'),
+            data.table(gatk.idx=sort(cand[seq_len(n.som)])))
+        list(metrics=vary_get_metrics(x, 'target.fdr', target.fdr), calls=calls)
+    }
+
+    if (progress) {
+        p <- progressr::progressor(along=seq_along(target.fdrs))
+        progressr::with_progress(changing.fdrs <- lapply(target.fdrs, function(t) { r <- one_fdr(t); p(amount=1); r }), enable=TRUE)
+    } else {
+        changing.fdrs <- lapply(target.fdrs, one_fdr)
+    }
+
+    list(metrics=rbindlist(lapply(changing.fdrs, `[[`, 'metrics')),
+         calls=rbindlist(lapply(changing.fdrs, `[[`, 'calls')))
+}
+
+
+# The implementation that vary_target_fdr() replaces (call_mutations() and
+# compute_mutburden() rerun per target FDR in future workers), kept for the
+# tests that compare the two.
+vary_target_fdr_r <- function(object, target.fdrs, selected.target.fdr=object@call.mutations$target.fdr, make.copy=TRUE, progress=TRUE) {
     target.fdrs <- unique(sort(c(selected.target.fdr, target.fdrs)))
 
     # do not alter the original gatk data.table. all SCAN2 methods update
