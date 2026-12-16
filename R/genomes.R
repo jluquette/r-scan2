@@ -58,6 +58,11 @@ get_gbp_by_genome <- function(object) {
 }
 
 
+# Seqinfo objects and chromosome lists by genome, read once per R session.
+# They come from files installed with scan2 and GenomeInfoDb, which do not
+# change while R runs.
+genome_cache <- new.env(parent=emptyenv())
+
 #' Sequence information for a supported genome
 #'
 #' Returns the chromosome names, lengths and circularity for a genome, from a
@@ -95,6 +100,10 @@ genome_string_to_seqinfo_object <- function(genome=c('hs37d5', 'hg38', 'mm10'), 
 
     update_or_return <- function(file.tag) {
         f <- system.file('extdata', paste0(genome, '___', file.tag, '.rda'), package='scan2')
+        # the saved objects are read once per R session (see genome_cache)
+        key <- paste0('seqinfo:', genome)
+        if (!update && exists(key, envir=genome_cache, inherits=FALSE))
+            return(get(key, envir=genome_cache, inherits=FALSE))
         if (update) {
             cat(paste0('Updating internal SCAN2 Seqinfo object for genome ', genome, ' (=', file.tag, ')\n'))
             cat("Fetching from UCSC or NCBI servers..\n")
@@ -103,6 +112,7 @@ genome_string_to_seqinfo_object <- function(genome=c('hs37d5', 'hg38', 'mm10'), 
         } else {
             seqinfo <- get(load(f))
         }
+        assign(key, seqinfo, envir=genome_cache)
         return(seqinfo)
     }
 
@@ -155,6 +165,13 @@ genome_string_to_chroms <- function(genome,
 {
     group <- match.arg(group)
 
+    # With the genome's own Seqinfo, the answer depends only on the genome
+    # and group; GenomeInfoDb reads its tables from disk on every call, so
+    # keep the answer for the R session.
+    key <- if (missing(sqi)) paste0('chroms:', genome, ':', group) else NULL
+    if (!is.null(key) && exists(key, envir=genome_cache, inherits=FALSE))
+        return(get(key, envir=genome_cache, inherits=FALSE))
+
     if (genome == 'hs37d5') {
         species <- 'Homo_sapiens'
     } else if (genome == 'hg38') {
@@ -167,7 +184,10 @@ genome_string_to_chroms <- function(genome,
     }
 
     # seqlevelsStyle()[1] - 'hs37d5' returns both NCBI and Ensembl as styles, pick the first one
-    GenomeInfoDb::extractSeqlevelsByGroup(species=species, style=seqlevelsStyle(sqi)[1], group=group)
+    ret <- GenomeInfoDb::extractSeqlevelsByGroup(species=species, style=seqlevelsStyle(sqi)[1], group=group)
+    if (!is.null(key))
+        assign(key, ret, envir=genome_cache)
+    ret
 }
 
 
