@@ -56,7 +56,7 @@ test_that("compiled compute_pvs_and_betas matches the R implementation exactly",
 })
 
 test_that("run_chunked_pipeline() threads as many as the future plan's workers", {
-    skip_if_not(future::supportsMulticore(), 'multicore futures are not supported here')
+    skip_if_not(parallelly::supportsMulticore(), 'multicore futures are not supported here')
     old.plan <- future::plan(future::multicore, workers=3)
     on.exit(future::plan(old.plan), add=TRUE)
     withr::local_options(scan2.threads=NULL)
