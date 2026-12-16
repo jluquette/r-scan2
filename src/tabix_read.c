@@ -100,12 +100,13 @@ static double field_value(const char *s, size_t len, int col)
     return end == buf ? NAN : v;
 }
 
-/* .Call entry: path; region (string "chr:start-end", or NULL for the whole
- * file without its '#' lines); cols (integer, 1-based, ascending, or NULL);
- * header (string); per_chunk (lines); start_col (integer: the 1-based field
- * holding each record's start, or 0); start, end (the region's bounds).
+/* .Call entry: path; regions (strings "chr:start-end", read in this order,
+ * or NULL for the whole file without its '#' lines); cols (integer, 1-based,
+ * ascending, or NULL); header (string); per_chunk (lines); start_col
+ * (integer: the 1-based field holding each record's start, or 0); starts,
+ * ends (each region's bounds).
  *
- * Tabix returns every record that overlaps the region, so an indel that
+ * Tabix returns every record that overlaps a region, so an indel that
  * starts before the region but reaches into it is returned for two regions.
  * With start_col > 0, a region read keeps only records whose start lies in
  * [start, end], so each record belongs to exactly one region.
@@ -140,11 +141,12 @@ SEXP tabix_read_chunks(SEXP _path, SEXP _region, SEXP _cols, SEXP _header, SEXP 
         if (tbx == NULL) {
             failed = 1; why = "could not load the tabix index";
         } else {
-            hts_itr_t *itr = tbx_itr_querys(tbx, CHAR(STRING_ELT(_region, 0)));
-            if (itr != NULL) {   /* NULL: sequence not in the index, no lines */
+            int start_col = asInteger(_start_col);
+            for (R_xlen_t g = 0; g < XLENGTH(_region) && !failed; g++) {
+                hts_itr_t *itr = tbx_itr_querys(tbx, CHAR(STRING_ELT(_region, g)));
+                if (itr == NULL) continue;   /* sequence not in the index: no lines */
                 int ret;
-                int start_col = asInteger(_start_col);
-                double rstart = asReal(_start), rend = asReal(_end);
+                double rstart = REAL(_start)[g], rend = REAL(_end)[g];
                 while ((ret = tbx_itr_next(fp, tbx, itr, &line)) >= 0) {
                     if (start_col > 0) {
                         double p = field_value(line.s, line.l, start_col);

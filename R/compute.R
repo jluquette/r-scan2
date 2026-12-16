@@ -233,8 +233,9 @@ compute_ab_given_sites_and_training_data <- function(sites, training.hsnps, ab.f
 # is a contiguous slice of the chromosome's hSNP table, and the estimates are
 # identical to computing tile by tile (the chunk-edge effect included).
 #
-# sites: chr, pos (sorted by chromosome then position, as one key-sorted
-# table per chromosome); every site must lie in exactly one tile. tiles:
+# sites: chr, pos, in any order (each tile's sites are estimated together,
+# in the order given, as the tile's own object holds them); every site must
+# lie in exactly one tile. tiles:
 # non-overlapping GRanges with seqlengths. Returns a data.table with gp.mu and
 # gp.sd, one row per site.
 compute_ab_estimates_by_tile <- function(sites, tiles, integrated.table.path,
@@ -248,8 +249,6 @@ compute_ab_estimates_by_tile <- function(sites, tiles, integrated.table.path,
     for (chrom in unique(sites$chr)) {
         site.idx <- which(sites$chr == chrom)
         pos <- sites$pos[site.idx]
-        if (is.unsorted(pos))
-            stop('compute_ab_estimates_by_tile: sites on ', chrom, ' are not sorted by position')
         chrom.len <- seqlens[[chrom]]
         if (is.na(chrom.len))
             stop('compute_ab_estimates_by_tile: no length for chromosome ', chrom)

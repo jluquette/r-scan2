@@ -93,6 +93,19 @@ single_thread_blas <- function(envir=parent.frame(), quiet=FALSE) {
     invisible(old.omp.threads)
 }
 
+# Threads for scan2's compiled code: option scan2.threads if it is set, else
+# the number of workers in the caller's future plan, so that callers that
+# parallelized with future workers keep their parallelism; at least 1.
+scan2_threads <- function() {
+    n <- getOption('scan2.threads')
+    if (is.null(n)) {
+        n <- future::nbrOfWorkers()
+        if (!is.finite(n))
+            n <- 1L
+    }
+    max(1L, as.integer(n))
+}
+
 #' @rdname run_pipeline
 #' @export
 run_chunked_pipeline <- function(object, int.tab, abfits,
@@ -111,84 +124,96 @@ run_chunked_pipeline <- function(object, int.tab, abfits,
     #       that component in the final table.
     what.to.compute <- match.arg(what.to.compute, several.ok=TRUE)
 
-    cat('Starting chunked SCAN2 pipeline on', length(grs.for.parallelization), 'chunks\n')
+    cat('Starting SCAN2 pipeline on', length(grs.for.parallelization), 'tiles\n')
     cat('Will compute:', what.to.compute, '\n')
     single_thread_blas()
+    # Callers that parallelized the tiles with future workers get as many
+    # threads instead, unless they set scan2.threads.
+    withr::local_options(scan2.threads=scan2_threads())
+    cat('Using', getOption('scan2.threads'), 'threads\n')
+    tiles <- grs.for.parallelization
 
-    necessary.globals <- c('grs.for.parallelization', 'object', 'int.tab', 'verbose', 'report.mem', 'what.to.compute')
-    if ('ab.ests.and.models' %in% what.to.compute)
-        necessary.globals <- c(necessary.globals, 'abfits', 'ab.ests.and.models.path')
-    if ('excess.cigar' %in% what.to.compute)
-        necessary.globals <- c(necessary.globals, 'sccigars', 'bulkcigars', 'trainingcigars', 'excess.cigar.scores.path')
+    # The tile-by-tile version of this function ran the tiles with
+    # future_lapply(future.seed=0), which advances this process's random
+    # numbers by two draws, whatever the tiles, their number or the future
+    # plan (future.apply 1.20.0, future 1.67.0). Later steps of run_pipeline()
+    # use random numbers, so the same two draws are made here to keep their
+    # results.
+    if (length(tiles) > 0) {
+        invisible(sample.int(n=1L, size=1L))
+        invisible(sample.int(n=1L, size=1L))
+    }
 
-    progressr::with_progress({
-        p <- progressr::progressor(along=seq_along(grs.for.parallelization))
-        p(amount=0, class='sticky', perfcheck(print.header=TRUE))
-        xs <- future.apply::future_lapply(seq_along(grs.for.parallelization), function(i) {
-            single_thread_blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
-            gr <- grs.for.parallelization[i,]
+    # One object holds the sites of every tile; each step runs once on it.
+    # Results are those of one object per tile joined with concat(): every
+    # step but the AB estimates works site by site, and compute_ab_estimates()
+    # gives each tile's sites the training hSNPs the tile's own object read.
+    x <- make_scan(config=object@config, single.cell=object@single.cell, region=tiles,
+        pipeline.version=object@pipeline.version['version'],
+        pipeline.buildnum=object@pipeline.version['buildnum'],
+        pipeline.githash=object@pipeline.version['githash'])
 
-            # chunked object representing only the genomic region in 'gr'
-            chunked.object <- make_scan(config=object@config, single.cell=object@single.cell, region=gr,
-                pipeline.version=object@pipeline.version['version'],
-                pipeline.buildnum=object@pipeline.version['buildnum'],
-                pipeline.githash=object@pipeline.version['githash'])
-
-            # Don't put the perfcheck() calls in p(), because progressr
-            # doesn't evaluate those arguments if progress bars are turned off.
-            pc <- perfcheck(paste('read_integrated_table',i),
-                chunked.object <- read_integrated_table(chunked.object, path=int.tab, quiet=!verbose),
-                report.mem=report.mem)
-            p(class='sticky', amount=0, pc)
-
-            if ('ab.ests.and.models' %in% what.to.compute) {
-                pc <- perfcheck(paste('add_ab_fits',i),
-                    chunked.object <- add_ab_fits(chunked.object, path=abfits), report.mem=report.mem)
-                p(class='sticky', amount=0, pc)
-
-                pc <- perfcheck(paste0('compute_ab_estimates ', ifelse(!is.null(ab.ests.and.models.path), '(precomputed) ', ''), i),
-                    chunked.object <- compute_ab_estimates(chunked.object, path=ab.ests.and.models.path, quiet=!verbose),
-                    report.mem=report.mem)
-                p(class='sticky', amount=0, pc)
-
-                pc <- perfcheck(paste('compute_models', ifelse(!is.null(ab.ests.and.models.path), '(precomputed) ', ''), i),
-                    chunked.object <- compute_models(chunked.object, path=ab.ests.and.models.path, verbose=verbose),
-                    report.mem=report.mem)
-                p(class='sticky', amount=0, pc)
-            }
-
-
-            if ('excess.cigar' %in% what.to.compute) {
-                pc <- perfcheck(paste('add_cigar_data ',i),
-                    chunked.object <- add_cigar_data(chunked.object, sccigars, bulkcigars, quiet=!verbose),
-                    report.mem=report.mem)
-                p(class='sticky', amount=0, pc)
-    
-                # The 'legacy' mode for compute_excess_cigar_scores isn't actually legacy, it
-                # is still the default method. Legacy uses only resampled germline hets for
-                # the null CIGAR distn while the new mode uses all germline hets. The new
-                # mode is *way* too slow to use because the computation is O(n^2) where
-                # n is the number of null sites. The new mode needs to approximate the
-                # 2-d CIGAR op probability space with a fixed N (e.g., of gaussians) to
-                # guarantee reasonable runtime.
-                pc <- perfcheck(paste('compute_excess_cigar_scores ', ifelse(!is.null(excess.cigar.scores.path), '(precomputed) ', ''), i),
-                    chunked.object <- compute_excess_cigar_scores(object=chunked.object, null.path=trainingcigars, precomputed.path=excess.cigar.scores.path, legacy=TRUE, quiet=!verbose),
-                    report.mem=report.mem)
-                p(class='sticky', amount=0, pc)
-            }
-
-            p()
-            chunked.object
-        },
-        # CRITICAL! library(future) ensures that each child process has a different random seed.
-        future.seed=0,  
-        future.globals=necessary.globals)
-    })
-    cat("Chunked pipeline complete.\n")
-
-    pc <- perfcheck('concatenating chunked objects',
-        x <- do.call(concat, xs),
+    pc <- perfcheck('read_integrated_table',
+        x <- read_integrated_table(x, path=int.tab, quiet=!verbose),
         report.mem=report.mem)
+    cat(pc, '\n')
+    # The table comes keyed, so sorted by chromosome name; put the rows in
+    # tile order, as concat() joined the tiles. The sort is stable, so each
+    # tile keeps its own key order. Precomputed files are read tile by tile
+    # in the same order.
+    tile.of.site <- GenomicRanges::findOverlaps(
+        GenomicRanges::GRanges(x@gatk$chr, IRanges::IRanges(x@gatk$pos, width=1)),
+        tiles, select='first')
+    x@gatk[, .tile := tile.of.site]
+    data.table::setorderv(x@gatk, '.tile')
+    x@gatk[, .tile := NULL]
+    data.table::setindex(x@gatk, resampled.training.site)
+    data.table::setindex(x@gatk, muttype)
+
+    if ('ab.ests.and.models' %in% what.to.compute) {
+        pc <- perfcheck('add_ab_fits',
+            x <- add_ab_fits(x, path=abfits), report.mem=report.mem)
+        cat(pc, '\n')
+
+        pc <- perfcheck(paste0('compute_ab_estimates', ifelse(!is.null(ab.ests.and.models.path), ' (precomputed)', '')),
+            x <- compute_ab_estimates(x, path=ab.ests.and.models.path, quiet=!verbose, tiles=tiles),
+            report.mem=report.mem)
+        cat(pc, '\n')
+
+        pc <- perfcheck(paste0('compute_models', ifelse(!is.null(ab.ests.and.models.path), ' (precomputed)', '')),
+            x <- compute_models(x, path=ab.ests.and.models.path, verbose=verbose),
+            report.mem=report.mem)
+        cat(pc, '\n')
+    }
+
+    if ('excess.cigar' %in% what.to.compute) {
+        pc <- perfcheck('add_cigar_data',
+            x <- add_cigar_data(x, sccigars, bulkcigars, quiet=!verbose),
+            report.mem=report.mem)
+        cat(pc, '\n')
+
+        # The 'legacy' mode for compute_excess_cigar_scores isn't actually legacy, it
+        # is still the default method. Legacy uses only resampled germline hets for
+        # the null CIGAR distn while the new mode uses all germline hets.
+        pc <- perfcheck(paste0('compute_excess_cigar_scores', ifelse(!is.null(excess.cigar.scores.path), ' (precomputed)', '')),
+            x <- compute_excess_cigar_scores(object=x, null.path=trainingcigars,
+                precomputed.path=excess.cigar.scores.path, legacy=TRUE, quiet=!verbose),
+            report.mem=report.mem)
+        cat(pc, '\n')
+    }
+    cat("Per-tile steps complete.\n")
+
+    # The object as concat() made it from the tiles' objects: the same slots,
+    # and @gatk without a key or indices. concat() of this one object would
+    # do the same but copy @gatk.
+    gatk <- x@gatk
+    x@gatk <- gatk[0]
+    pc <- perfcheck('finishing the object', {
+        x <- concat(x)
+        data.table::setkey(gatk, NULL)
+        data.table::setindex(gatk, NULL)
+        x@gatk <- gatk
+    }, report.mem=report.mem)
     cat(pc, '\n')
     x
 }
@@ -202,15 +227,19 @@ run_chunked_pipeline <- function(object, int.tab, abfits,
 #' This is the main step of the SCAN2 pipeline (`call_mutations.R`);
 #' [testpipe()] runs it on test data.
 #'
-#' `run_chunked_pipeline()` does the per-region steps, in parallel over the
-#' chunks of `grs.for.parallelization` with [future.apply::future_lapply()]:
-#' for each chunk it makes a SCAN2 object for the region, reads the
-#' integrated table ([read_integrated_table()]), and, depending on
-#' `what.to.compute`, computes AB estimates and mutation models
-#' ([add_ab_fits()], [compute_ab_estimates()], [compute_models()]) and
-#' excess CIGAR scores ([add_cigar_data()], [compute_excess_cigar_scores()]);
-#' the chunks are then joined with [concat()]. If a precomputed path is
-#' given, that part is read from file instead of computed. A component left
+#' `run_chunked_pipeline()` does the per-site steps on the sites of the
+#' tiles in `grs.for.parallelization`: it makes one SCAN2 object holding
+#' every tile's sites, reads the integrated table ([read_integrated_table()])
+#' and, depending on `what.to.compute`, computes AB estimates and mutation
+#' models ([add_ab_fits()], [compute_ab_estimates()], [compute_models()]) and
+#' excess CIGAR scores ([add_cigar_data()], [compute_excess_cigar_scores()]).
+#' Results are identical to running one object per tile and joining them
+#' with [concat()], as earlier versions did: each tile's sites get AB
+#' estimates from the training hSNPs near that tile only. The work is
+#' parallelized with threads, not with `future` workers: option
+#' `scan2.threads` if set, else as many threads as the current [future::plan()]
+#' has workers. If a precomputed path is given, that part is read from file
+#' instead of computed. A component left
 #' out of `what.to.compute` is neither computed nor read, so its columns are
 #' missing.
 #'
@@ -246,8 +275,9 @@ run_chunked_pipeline <- function(object, int.tab, abfits,
 #'   tables of the sensitivity windows (see [add_sensitivity_covariates()]).
 #' @param what.to.compute Which per-chunk parts to compute or read:
 #'   `"ab.ests.and.models"` and/or `"excess.cigar"`.
-#' @param grs.for.parallelization [GenomicRanges::GRanges] of chunks for
-#'   parallel processing.
+#' @param grs.for.parallelization [GenomicRanges::GRanges] of non-overlapping
+#'   tiles, with sequence lengths: the sites analyzed, and the ranges that
+#'   decide which training hSNPs each site's AB estimate uses.
 #' @param report.mem Passed to [perfcheck()].
 #' @param verbose If `TRUE`, print the messages of each step.
 #' @return The analyzed [SCAN2][SCAN2-class] object. `run_chunked_pipeline()`
@@ -299,10 +329,10 @@ run_pipeline <- function(object, int.tab, abfits, sccigars, bulkcigars, training
         grs.for.parallelization=grs.for.parallelization,
         report.mem=report.mem, verbose=verbose)
 
-    # The future_apply with future.seed in run_chunked_pipeline() changes R's
-    # RNG implementation
-    # to L'Ecuyer-CMRG.  To maintain compatibility with older SCAN2 packages,
-    # need to reset to the R default Mersenne-Twister
+    # Old versions of future left R's RNG set to L'Ecuyer-CMRG after the
+    # future_lapply(future.seed=...) that run_chunked_pipeline() used to run.
+    # To reproduce results of older SCAN2 packages, reset to R's default
+    # Mersenne-Twister (a no-op when the RNG is already Mersenne-Twister).
     if (mimic_legacy) {
         orng <- RNGkind()
         RNGkind('Mersenne-Twister')

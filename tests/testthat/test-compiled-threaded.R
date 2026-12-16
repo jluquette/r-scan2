@@ -51,3 +51,16 @@ test_that("compiled compute_pvs_and_betas matches the R implementation exactly",
     expect_identical(tryCatch(compute_pvs_and_betas(e0, e0, e0, e0, verbose=FALSE), error=conditionMessage),
         tryCatch(compute_pvs_and_betas_r(e0, e0, e0, e0, verbose=FALSE), error=conditionMessage))
 })
+
+test_that("run_chunked_pipeline() threads as many as the future plan's workers", {
+    skip_if_not(future::supportsMulticore(), 'multicore futures are not supported here')
+    old.plan <- future::plan(future::multicore, workers=3)
+    on.exit(future::plan(old.plan), add=TRUE)
+    withr::local_options(scan2.threads=NULL)
+    expect_identical(scan2:::scan2_threads(), 3L)
+    withr::local_options(scan2.threads=2L)   # the option wins
+    expect_identical(scan2:::scan2_threads(), 2L)
+    future::plan(future::sequential)
+    withr::local_options(scan2.threads=NULL)
+    expect_identical(scan2:::scan2_threads(), 1L)
+})
