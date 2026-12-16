@@ -77,8 +77,8 @@ value is not feasible.</p>
 
 
 <dt id="arg-make-copy">make.copy<a class="anchor" aria-label="anchor" href="#arg-make-copy"></a></dt>
-<dd><p>If <code>TRUE</code>, copy the object first. SCAN2 functions update
-the <code>gatk</code> table by reference, so without a copy the object is changed.</p></dd>
+<dd><p>Ignored; kept for compatibility. The object is never
+changed.</p></dd>
 
 
 <dt id="arg-progress">progress<a class="anchor" aria-label="anchor" href="#arg-progress"></a></dt>
@@ -94,10 +94,12 @@ with one block per target FDR (in increasing order) and a first column
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Unlike static filter parameters, the target FDR does not change the FDR
-estimates, so only <code><a href="call_mutations.html">call_mutations()</a></code> and <code><a href="compute_mutburden.html">compute_mutburden()</a></code> are
-rerun; values are processed in parallel with
-<code><a href="https://future.apply.futureverse.org/reference/future_lapply.html" class="external-link">future.apply::future_lapply()</a></code>. The target FDR used for the object is
-always included.</p>
+estimates. The results are those of <code><a href="call_mutations.html">call_mutations()</a></code> followed by
+<code><a href="compute_mutburden.html">compute_mutburden()</a></code> at each target FDR, but the work that does not
+depend on the target FDR is done once: the sites that can pass are
+sorted by their larger FDR, so the calls at each target FDR are a prefix
+of that order. The target FDR used for the object is always included.
+The object is not changed.</p>
     </div>
     <div class="section level2">
     <h2 id="note">Note<a class="anchor" aria-label="anchor" href="#note"></a></h2>

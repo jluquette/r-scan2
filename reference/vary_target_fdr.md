@@ -36,8 +36,7 @@ vary_target_fdr(
 
 - make.copy:
 
-  If `TRUE`, copy the object first. SCAN2 functions update the `gatk`
-  table by reference, so without a copy the object is changed.
+  Ignored; kept for compatibility. The object is never changed.
 
 - progress:
 
@@ -54,13 +53,14 @@ order) and a first column `target.fdr` (see
 ## Details
 
 Unlike static filter parameters, the target FDR does not change the FDR
-estimates, so only
+estimates. The results are those of
 [`call_mutations()`](https://jluquette.github.io/r-scan2/reference/call_mutations.md)
-and
+followed by
 [`compute_mutburden()`](https://jluquette.github.io/r-scan2/reference/compute_mutburden.md)
-are rerun; values are processed in parallel with
-[`future.apply::future_lapply()`](https://future.apply.futureverse.org/reference/future_lapply.html).
-The target FDR used for the object is always included.
+at each target FDR, but the work that does not depend on the target FDR
+is done once: the sites that can pass are sorted by their larger FDR, so
+the calls at each target FDR are a prefix of that order. The target FDR
+used for the object is always included. The object is not changed.
 
 ## Note
 
