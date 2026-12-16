@@ -39,6 +39,38 @@ if (n.cores > 1) plan(multicore, workers=n.cores) else plan(sequential)
 options(scan2.threads=as.integer(Sys.getenv('SCAN2_THREADS', '1')))
 t.load <- (proc.time() - t.load)[['elapsed']]
 
+# SCAN2_REPORT_MEM=true: the genotype step prints R's memory after each
+# pipeline step (perfcheck) and the size of every part of the final object.
+report.mem <- identical(Sys.getenv('SCAN2_REPORT_MEM'), 'true')
+# scan2's perfcheck() calls gc(reset=TRUE) and then reads 'max used', which
+# the reset has just set to 'used', so it never shows a step's peak. For
+# profiling, use a copy that resets before the step and reads the peak after.
+if (report.mem) {
+    perfcheck_peak <- function(msg, expr, print.header=FALSE, report.mem=TRUE) {
+        if (print.header) return('step | mem MB | peak MB | time s')
+        gc(full=TRUE, reset=TRUE)
+        t <- system.time(eval(expr))
+        g <- gc(full=TRUE)
+        mb <- function(col) sum(g[, which(colnames(g) == col) + 1])
+        sprintf('PEAK\t%s\t%.1f\t%.1f\t%.1f', msg, mb('used'), mb('max used'), t[['elapsed']])
+    }
+    utils::assignInNamespace('perfcheck', perfcheck_peak, ns='scan2')
+}
+report_object_sizes <- function(object) {
+    mb <- function(x) as.numeric(utils::object.size(x)) / 2^20
+    cat('OBJSIZE\tslot\tMB\n')
+    for (sl in methods::slotNames(object)) {
+        v <- methods::slot(object, sl)
+        cat(sprintf('OBJSIZE\t%s\t%.1f\n', sl, mb(v)))
+        if (is.list(v) && !is.data.frame(v) && length(v) > 0)
+            for (nm in names(v)) cat(sprintf('OBJSIZE\t%s$%s\t%.1f\n', sl, nm, mb(v[[nm]])))
+    }
+    g <- object@gatk
+    cat(sprintf('GATK\t%d rows, %d columns\n', nrow(g), ncol(g)))
+    sz <- sort(sapply(g, mb), decreasing=TRUE)
+    for (nm in names(sz)) cat(sprintf('GATKCOL\t%s\t%s\t%.2f\n', nm, class(g[[nm]])[1], sz[[nm]]))
+}
+
 old <- function(...) file.path(old.dir, ...)
 new <- function(...) file.path(out.dir, paste(step, cell, ..., sep='.'))
 
@@ -131,7 +163,8 @@ run_step <- switch(step,
             abmodel.covs=old('call_mutations', cell, 'abmodel_covariates.tab.gz'),
             depth.covs=old('call_mutations', cell, 'depth_covariates.tab.gz'),
             grs.for.parallelization=analysis_set_tiling_for_parallelization(object, total.tiles=24, n.cores=tiling.cores, quiet=TRUE),
-            verbose=FALSE, report.mem=FALSE)
+            verbose=FALSE, report.mem=report.mem)
+        if (report.mem) report_object_sizes(object)
         results <- object
         save(results, file=new('rda'), compress=FALSE)
     },
