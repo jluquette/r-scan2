@@ -22,10 +22,15 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* R evaluates a*b + c as two roundings; never fuse them into an FMA. */
+/* R evaluates a*b + c as two roundings; never fuse them into an FMA.
+ * Clang obeys the pragmas below. GCC ignores them and, by default, fuses
+ * wherever the target has FMA instructions (e.g. Ubuntu's x86-64-v3
+ * builds), so for GCC contraction is turned off with its optimize pragma. */
 #pragma STDC FP_CONTRACT OFF
-#ifdef __clang__
+#if defined(__clang__)
 #pragma clang fp contract(off)
+#elif defined(__GNUC__)
+#pragma GCC optimize ("fp-contract=off")
 #endif
 
 typedef struct {
