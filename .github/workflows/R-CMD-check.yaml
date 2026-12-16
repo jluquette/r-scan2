@@ -1,12 +1,18 @@
-# R CMD check on Linux and macOS. It runs the testthat suite, including the
-# legacy_tiny regression and baseline tests; tests whose results depend on
-# the platform (legacy FDRs, exact baselines) skip on arm64 macOS.
+# R CMD check on Linux and macOS (macOS not on pull requests; see `on`).
+# It runs the testthat suite, including the legacy_tiny regression and
+# baseline tests; tests whose results depend on the platform (legacy FDRs,
+# exact baselines) skip on arm64 macOS.
 name: R-CMD-check
 
 on:
   push:
     branches: [main, modernize]
   pull_request:
+  # macOS runners are often unavailable (GitHub capacity: jobs cancelled
+  # after 15 minutes without a runner), so pull requests check on Linux
+  # only; macOS runs on merges, weekly and on demand.
+  schedule:
+    - cron: '0 6 * * 1'
   workflow_dispatch:
 
 permissions: read-all
@@ -18,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
         r: [release]
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
