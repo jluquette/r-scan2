@@ -348,7 +348,10 @@ vary_target_fdr <- function(object, target.fdrs, selected.target.fdr=object@call
 
     # Just encapsulates the work so we can optionally call with_progress
     do_work <- function(p) {
-        withr::local_options(future.globals.maxSize=10e9)  # 10GB
+        # No limit on the size of globals: with a finite limit, future
+        # measures every global (objectSize() walks the whole SCAN2 object)
+        # before each run. The limit was 10 GB; a whole-genome object is 2-2.5 GB.
+        withr::local_options(future.globals.maxSize=+Inf)
         ret <- future.apply::future_lapply(target.fdrs, function(target.fdr) {
                 x <- call_mutations(x, target.fdr=target.fdr)
                 x <- compute_mutburden(x)
