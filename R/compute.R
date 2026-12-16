@@ -157,7 +157,7 @@ get_training_sites_for_abmodel <- function(object, region,
 #' themselves left out.
 #'
 #' @param sites A data.frame of sites with columns `chr` and `pos`,
-#'   sorted by position. Should contain one chromosome; see Note.
+#'   sorted by position within each chromosome.
 #' @param training.hsnps Training SNPs (see
 #'   [get_training_sites_for_abmodel()]).
 #' @param ab.fits Model parameters: a data.frame with columns `a`, `b`,
@@ -167,10 +167,6 @@ get_training_sites_for_abmodel <- function(object, region,
 #' @return A [data.table::data.table] with columns `gp.mu` and `gp.sd`, one
 #'   row per site (see [infer_gp1()]); an empty data.frame with those
 #'   columns if there are no sites.
-#' @note With sites on several chromosomes, each chromosome's estimates are
-#'   computed for all `sites`, not just those on that chromosome, and the
-#'   results are stacked, so the output does not line up with `sites`. The
-#'   pipeline only calls it on one chromosome at a time.
 #' @family allele balance model: estimates at candidate sites
 #' @keywords internal
 #' @template ai-note
@@ -201,13 +197,20 @@ compute_ab_given_sites_and_training_data <- function(sites, training.hsnps, ab.f
         # slightly more efficient for real use cases with chunked computation
         ab <- do_work(chrom=chroms, sites=sites,
             ab.fit=ab.fits[chroms,,drop=FALSE],
-            hsnps=training.hsnps)
+            hsnps=training.hsnps[training.hsnps$chr == chroms,])
+    } else if (length(chroms) > 1) {
+        # each chromosome's sites, with that chromosome's hSNPs and model;
+        # the results are put back in the order of `sites`
+        by.chrom <- lapply(chroms, function(chrom) {
+            idx <- which(sites$chr == chrom)
+            list(idx=idx, ab=do_work(chrom=chrom, sites=sites[idx,],
+                ab.fit=ab.fits[chrom,,drop=FALSE],
+                hsnps=training.hsnps[training.hsnps$chr == chrom,]))
+        })
+        ab <- do.call(rbind, lapply(by.chrom, `[[`, 'ab'))
+        ab <- ab[order(unlist(lapply(by.chrom, `[[`, 'idx'))),]
     } else {
-        ab <- do.call(rbind, lapply(chroms, function(chrom) {
-            hsnps <- training.hsnps[chr == chrom]
-            ab.fit <- ab.fits[chrom,,drop=FALSE]
-            do_work(chrom=chrom, sites=sites, ab.fit=ab.fit, hsnps=hsnps)
-        }))
+        ab <- NULL   # no sites
     }
 
     # Chunks are sometimes empty. Add dummy columns so that rbind() doesn't
@@ -217,6 +220,77 @@ compute_ab_given_sites_and_training_data <- function(sites, training.hsnps, ab.f
     } else {
         ab
     }
+}
+
+
+# AB estimates for the sites of many tiles, reading each chromosome's training
+# hSNPs once instead of once per tile.
+#
+# Each tile's sites get exactly the hSNPs that the tile's own read gets in
+# get_training_sites_for_abmodel(): the training SNVs in the tile plus the
+# first flank in `flanks.to.try` that gives more than one, clipped to the
+# chromosome. Both reads are sorted by (chr, pos, refnt, altnt), so that set
+# is a contiguous slice of the chromosome's hSNP table, and the estimates are
+# identical to computing tile by tile (the chunk-edge effect included).
+#
+# sites: chr, pos (sorted by chromosome then position, as one key-sorted
+# table per chromosome); every site must lie in exactly one tile. tiles:
+# non-overlapping GRanges with seqlengths. Returns a data.table with gp.mu and
+# gp.sd, one row per site.
+compute_ab_estimates_by_tile <- function(sites, tiles, integrated.table.path,
+    single.cell.id, ab.fits, flanks.to.try=10^(5:8), quiet=FALSE)
+{
+    n <- nrow(sites)
+    gp.mu <- rep(NA_real_, n)
+    gp.sd <- rep(NA_real_, n)
+    done <- logical(n)
+    seqlens <- GenomeInfoDb::seqlengths(tiles)
+    for (chrom in unique(sites$chr)) {
+        site.idx <- which(sites$chr == chrom)
+        pos <- sites$pos[site.idx]
+        if (is.unsorted(pos))
+            stop('compute_ab_estimates_by_tile: sites on ', chrom, ' are not sorted by position')
+        chrom.len <- seqlens[[chrom]]
+        if (is.na(chrom.len))
+            stop('compute_ab_estimates_by_tile: no length for chromosome ', chrom)
+        hsnps <- read_training_hsnps(integrated.table.path, sample.id=single.cell.id,
+            region=GenomicRanges::GRanges(chrom, IRanges::IRanges(1, chrom.len),
+                seqinfo=GenomeInfoDb::seqinfo(tiles)),
+            quiet=quiet)
+        hpos <- hsnps$pos
+        chrom.tiles <- tiles[as.character(GenomicRanges::seqnames(tiles)) == chrom]
+        chrom.tiles <- chrom.tiles[order(GenomicRanges::start(chrom.tiles))]
+        for (i in seq_along(chrom.tiles)) {
+            ts <- GenomicRanges::start(chrom.tiles)[i]
+            te <- GenomicRanges::end(chrom.tiles)[i]
+            in.tile <- site.idx[pos >= ts & pos <= te]
+            if (length(in.tile) == 0)
+                next
+            # get_training_sites_for_abmodel_by_range(): the first flank
+            # giving more than one hSNP, the range clipped as trim() does
+            for (flank in flanks.to.try) {
+                lo <- max(1, ts - flank)
+                hi <- min(chrom.len, te + flank)
+                first <- findInterval(lo - 1, hpos) + 1
+                last <- findInterval(hi, hpos)
+                if (last - first + 1 > 1)
+                    break
+            }
+            n.hsnps <- max(0, last - first + 1)
+            if (n.hsnps < 2) {
+                stop(sprintf("%d hSNPs found within %d bp of %s:%d-%d, need at least 2; giving up",
+                    n.hsnps, max(flanks.to.try), chrom, ts, te))
+            }
+            ab <- compute_ab_given_sites_and_training_data(sites=sites[in.tile,],
+                training.hsnps=hsnps[first:last,], ab.fits=ab.fits, quiet=quiet)
+            gp.mu[in.tile] <- ab$gp.mu
+            gp.sd[in.tile] <- ab$gp.sd
+            done[in.tile] <- TRUE
+        }
+    }
+    if (!all(done))
+        stop('compute_ab_estimates_by_tile: ', sum(!done), ' sites are not in any tile')
+    data.table(gp.mu=gp.mu, gp.sd=gp.sd)
 }
 
 
