@@ -20,8 +20,8 @@ vary_target_fdr(
 \item{selected.target.fdr}{The object's own target FDR, added to
 \code{target.fdrs}.}
 
-\item{make.copy}{If \code{TRUE}, copy the object first. SCAN2 functions update
-the \code{gatk} table by reference, so without a copy the object is changed.}
+\item{make.copy}{Ignored; kept for compatibility. The object is never
+changed.}
 
 \item{progress}{If \code{TRUE}, report progress with progressr.}
 }
@@ -39,10 +39,12 @@ value is not feasible.
 }
 \details{
 Unlike static filter parameters, the target FDR does not change the FDR
-estimates, so only \code{\link[=call_mutations]{call_mutations()}} and \code{\link[=compute_mutburden]{compute_mutburden()}} are
-rerun; values are processed in parallel with
-\code{\link[future.apply:future_lapply]{future.apply::future_lapply()}}. The target FDR used for the object is
-always included.
+estimates. The results are those of \code{\link[=call_mutations]{call_mutations()}} followed by
+\code{\link[=compute_mutburden]{compute_mutburden()}} at each target FDR, but the work that does not
+depend on the target FDR is done once: the sites that can pass are
+sorted by their larger FDR, so the calls at each target FDR are a prefix
+of that order. The target FDR used for the object is always included.
+The object is not changed.
 }
 \note{
 This help page was drafted with AI assistance (Claude, by Anthropic)

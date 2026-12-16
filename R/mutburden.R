@@ -209,56 +209,91 @@ compute_mutburden_helper <- function(germline, somatic, sfp, dptab, copy.number,
     # and somatic mutations are equally affected by the min depth reqs. So if
     # parts of the middle 50% are excluded by min depth reqs, this will be
     # reflected in the sensitivity estimates.
-    reason <- ''
+    # The work is split in two so that vary_target_fdr() can do the part
+    # that depends only on the germline depths once and the rest per target
+    # FDR: compute_mutburden_prep() and compute_mutburden_finish().
+    compute_mutburden_finish(
+        prep=compute_mutburden_prep(germline.dp=germline$dp, germline.bulk.dp=germline$bulk.dp,
+            sfp=sfp, dptab=dptab),
+        somatic.dp=somatic$dp, somatic.pass=somatic$pass, training.pass=germline$training.pass,
+        sfp=sfp, copy.number=copy.number, dna.content.gbp=dna.content.gbp)
+}
 
+
+# The part of compute_mutburden_helper() that depends only on the germline
+# sites' depths (and the depth table): the depth quartiles, the germline
+# sites of each quartile that meet the bulk depth minimum and the callable
+# base pairs.
+compute_mutburden_prep <- function(germline.dp, germline.bulk.dp, sfp, dptab) {
     # these computations rely on there being a reasonably large number
     # of germline sites tested. even 100 is very few; we expect more like
     # 100,000.
-    if (nrow(germline) < 100) {
-        warning(paste('only', nrow(germline), 'resampled germline sites were detected; aborting genome-wide extrapolation. Typical whole-genome experiments include ~10-100,000 germline sites'))
-        reason <- paste0('insufficient germline sites (', nrow(germline), ')')
+    if (length(germline.dp) < 100)
+        return(list(status='few', n=length(germline.dp)))
+
+    # (single cell  x  bulk) depth table
+    dptab <- dptab[seq_len(min(max(germline.dp)+1, nrow(dptab))),]
+
+    # Break data into 4 quantiles based on depth, use the middle 2 (i.e.,
+    # middle 50%) to reduce noise caused by very low and very high depth.
+    q=4
+    qstouse <- c(1,2,4)
+    qbreaks <- quantile(germline.dp, prob=0:q/q)
+    if (length(unique(qbreaks)) != q+1)
+        return(list(status='noq', qbreaks=qbreaks))
+
+    # germline sites use germline-based depth quantiles
+    germline.dpq <- cut(germline.dp, qbreaks, include.lowest=TRUE, labels=FALSE)
+    germline.dpq[germline.dpq == 3] <- 2L
+
+    # select the subset of the depth profile passing the bulk depth requirement
+    # cut down dptab to the max value in g$dp (+1 because 1 corresponds to dp=0)
+    rowqs <- cut(0:(nrow(dptab)-1), qbreaks, include.lowest=TRUE, labels=FALSE)
+    rowqs[rowqs==3] <- 2
+
+    list(status='ok', qbreaks=qbreaks,
+        # the germline sites whose training.pass gives each quartile's sensitivity
+        sens.idx=lapply(qstouse, function(q) which(germline.bulk.dp >= sfp$min.bulk.dp & germline.dpq == q)),
+        callable.bp=sapply(split(dptab[,-(1:sfp$min.bulk.dp)], rowqs), sum))
+}
+
+
+# The rest of compute_mutburden_helper(): counts the somatic calls (dp, pass)
+# per depth quartile and the germline sensitivity (training.pass, in the
+# order of the germline sites given to compute_mutburden_prep()), and
+# extrapolates the burden.
+compute_mutburden_finish <- function(prep, somatic.dp, somatic.pass, training.pass, sfp, copy.number, dna.content.gbp) {
+    reason <- ''
+
+    if (prep$status == 'few') {
+        warning(paste('only', prep$n, 'resampled germline sites were detected; aborting genome-wide extrapolation. Typical whole-genome experiments include ~10-100,000 germline sites'))
+        reason <- paste0('insufficient germline sites (', prep$n, ')')
         ret <- data.frame(
             ncalls=NA,
             callable.sens=NA,
         callable.bp=NA
         )[c(1,1,1),]  # repeat row 1 3 times
     } else {
-        # (single cell  x  bulk) depth table
-        dptab <- dptab[seq_len(min(max(germline$dp)+1, nrow(dptab))),]
-
-        # Break data into 4 quantiles based on depth, use the middle 2 (i.e.,
-        # middle 50%) to reduce noise caused by very low and very high depth.
         q=4
         qstouse <- c(1,2,4)
-        qbreaks <- quantile(germline$dp, prob=0:q/q)
-
-        if (length(unique(qbreaks)) != q+1) {
+        if (prep$status == 'noq') {
             ncalls <- rep(NA, 3)
             callable.sens <- rep(NA, 3)
-            rowqs <- rep(NA, 3)
             callable.bp <- rep(NA, 3)
             reason <- paste0('could not create ', q, ' depth quantiles on germline sites; likely >25% of germline sites have depth=0')
-            warning(paste('could not derive unique breakpoints for quartiles of sequencing depth at germline hSNPs.  this usually indicates that sequencing depth is heavily skewed toward low depths (typically DP=0)\ngot qbreaks = ', deparse(qbreaks)))
+            warning(paste('could not derive unique breakpoints for quartiles of sequencing depth at germline hSNPs.  this usually indicates that sequencing depth is heavily skewed toward low depths (typically DP=0)\ngot qbreaks = ', deparse(prep$qbreaks)))
         } else {
             # somatic also uses germline-based depth quantiles
-            somatic[, dpq := cut(dp, qbreaks, include.lowest=TRUE, labels=FALSE)]
-            somatic[dpq == 3, dpq := 2]
-            germline[, dpq := cut(dp, qbreaks, include.lowest=TRUE, labels=FALSE)]
-            germline[dpq == 3, dpq := 2]
+            somatic.dpq <- cut(somatic.dp, prep$qbreaks, include.lowest=TRUE, labels=FALSE)
+            somatic.dpq[somatic.dpq == 3] <- 2L
 
-            # select the subset of the depth profile passing the bulk depth requirement
-            # cut down dptab to the max value in g$dp (+1 because 1 corresponds to dp=0)
-            rowqs <- cut(0:(nrow(dptab)-1), qbreaks, include.lowest=TRUE, labels=FALSE)
-            rowqs[rowqs==3] <- 2
-    
-            # sapply(qstouse): can't do a data.table by=dpq because the table is not guaranteed
-            # to have an entry for each dpq.  e.g., somatic indel tables often contain only a
-            # few mutations and do not span all depth quantiles.
-            ncalls <- sapply(qstouse, function(q) somatic[dpq == q, sum(pass, na.rm=TRUE)])
-            callable.bp <- sapply(split(dptab[,-(1:sfp$min.bulk.dp)], rowqs), sum)
-            callable.sens <- sapply(qstouse, function(q) germline[bulk.dp >= sfp$min.bulk.dp & dpq == q, mean(training.pass, na.rm=TRUE)])
+            # per quartile, not table(): the somatic calls (often only a few
+            # indels) need not span all depth quantiles
+            ncalls <- sapply(qstouse, function(q) sum(somatic.pass[somatic.dpq %in% q], na.rm=TRUE))
+            callable.bp <- prep$callable.bp
+            callable.sens <- sapply(prep$sens.idx, function(idx) mean(training.pass[idx], na.rm=TRUE))
         }
-    
+
         # this data.frame has 1 row for each quantile. the second row (=middle 50%)
         # is ultimately what we're interested in, but having the other calculations
         # around can also be interesting.
