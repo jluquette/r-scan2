@@ -684,7 +684,9 @@ infer_gp1 <- function(ssnvs, fit, hsnps, flank=1e5, max.hsnps=150,
     verbose=FALSE, n.threads=getOption('scan2.threads', 1L))
 {
     # Compiled and threaded (src/infer_gp.c); gives results identical to
-    # infer_gp1_r(), the R implementation, for any number of threads.
+    # infer_gp1_r(), the R implementation run with single-threaded BLAS (as
+    # the pipeline runs it), for any number of threads. Its own BLAS calls
+    # are always single-threaded.
     if (nrow(ssnvs) == 0 || nrow(hsnps) == 0)
         return(infer_gp1_r(ssnvs=ssnvs, fit=fit, hsnps=hsnps, flank=flank,
             max.hsnps=max.hsnps, verbose=verbose))

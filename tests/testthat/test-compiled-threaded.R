@@ -19,6 +19,9 @@ gp_test_data <- function() {
 
 test_that("compiled infer_gp1 matches the R implementation exactly", {
     d <- gp_test_data()
+    # The compiled code runs its BLAS single-threaded, as the pipeline runs
+    # the R version; a threaded dpotrf() can differ in the last bits.
+    single_thread_blas(quiet=TRUE)
     r <- infer_gp1_r(d$sites, d$fit, d$h)
     for (n in c(1L, 3L)) {
         z <- infer_gp1(d$sites, d$fit, d$h, n.threads=n)
@@ -50,4 +53,17 @@ test_that("compiled compute_pvs_and_betas matches the R implementation exactly",
     e0 <- numeric(0)
     expect_identical(tryCatch(compute_pvs_and_betas(e0, e0, e0, e0, verbose=FALSE), error=conditionMessage),
         tryCatch(compute_pvs_and_betas_r(e0, e0, e0, e0, verbose=FALSE), error=conditionMessage))
+})
+
+test_that("run_chunked_pipeline() threads as many as the future plan's workers", {
+    skip_if_not(parallelly::supportsMulticore(), 'multicore futures are not supported here')
+    old.plan <- future::plan(future::multicore, workers=3)
+    on.exit(future::plan(old.plan), add=TRUE)
+    withr::local_options(scan2.threads=NULL)
+    expect_identical(scan2:::scan2_threads(), 3L)
+    withr::local_options(scan2.threads=2L)   # the option wins
+    expect_identical(scan2:::scan2_threads(), 2L)
+    future::plan(future::sequential)
+    withr::local_options(scan2.threads=NULL)
+    expect_identical(scan2:::scan2_threads(), 1L)
 })

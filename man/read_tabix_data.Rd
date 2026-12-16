@@ -30,8 +30,8 @@ missing.}
 \item{colClasses}{Column types; see Details. \code{NULL} reads all columns
 with types guessed by \code{\link[data.table:fread]{data.table::fread()}}.}
 
-\item{region}{A \link[GenomicRanges:GRanges]{GenomicRanges::GRanges} with one interval, or \code{NULL} to
-read the whole file.}
+\item{region}{A \link[GenomicRanges:GRanges]{GenomicRanges::GRanges} of one or more intervals, read
+in the order given, or \code{NULL} to read the whole file.}
 
 \item{quiet}{If \code{FALSE}, print the number of lines read.}
 

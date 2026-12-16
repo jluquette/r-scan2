@@ -64,8 +64,9 @@ precomputed excess CIGAR scores.}
 \item{what.to.compute}{Which per-chunk parts to compute or read:
 \code{"ab.ests.and.models"} and/or \code{"excess.cigar"}.}
 
-\item{grs.for.parallelization}{\link[GenomicRanges:GRanges]{GenomicRanges::GRanges} of chunks for
-parallel processing.}
+\item{grs.for.parallelization}{\link[GenomicRanges:GRanges]{GenomicRanges::GRanges} of non-overlapping
+tiles, with sequence lengths: the sites analyzed, and the ranges that
+decide which training hSNPs each site's AB estimate uses.}
 
 \item{report.mem}{Passed to \code{\link[=perfcheck]{perfcheck()}}.}
 
@@ -93,15 +94,19 @@ This is the main step of the SCAN2 pipeline (\code{call_mutations.R});
 \code{\link[=testpipe]{testpipe()}} runs it on test data.
 }
 \details{
-\code{run_chunked_pipeline()} does the per-region steps, in parallel over the
-chunks of \code{grs.for.parallelization} with \code{\link[future.apply:future_lapply]{future.apply::future_lapply()}}:
-for each chunk it makes a SCAN2 object for the region, reads the
-integrated table (\code{\link[=read_integrated_table]{read_integrated_table()}}), and, depending on
-\code{what.to.compute}, computes AB estimates and mutation models
-(\code{\link[=add_ab_fits]{add_ab_fits()}}, \code{\link[=compute_ab_estimates]{compute_ab_estimates()}}, \code{\link[=compute_models]{compute_models()}}) and
-excess CIGAR scores (\code{\link[=add_cigar_data]{add_cigar_data()}}, \code{\link[=compute_excess_cigar_scores]{compute_excess_cigar_scores()}});
-the chunks are then joined with \code{\link[=concat]{concat()}}. If a precomputed path is
-given, that part is read from file instead of computed. A component left
+\code{run_chunked_pipeline()} does the per-site steps on the sites of the
+tiles in \code{grs.for.parallelization}: it makes one SCAN2 object holding
+every tile's sites, reads the integrated table (\code{\link[=read_integrated_table]{read_integrated_table()}})
+and, depending on \code{what.to.compute}, computes AB estimates and mutation
+models (\code{\link[=add_ab_fits]{add_ab_fits()}}, \code{\link[=compute_ab_estimates]{compute_ab_estimates()}}, \code{\link[=compute_models]{compute_models()}}) and
+excess CIGAR scores (\code{\link[=add_cigar_data]{add_cigar_data()}}, \code{\link[=compute_excess_cigar_scores]{compute_excess_cigar_scores()}}).
+Results are identical to running one object per tile and joining them
+with \code{\link[=concat]{concat()}}, as earlier versions did: each tile's sites get AB
+estimates from the training hSNPs near that tile only. The work is
+parallelized with threads, not with \code{future} workers: option
+\code{scan2.threads} if set, else as many threads as the current \code{\link[future:plan]{future::plan()}}
+has workers. If a precomputed path is given, that part is read from file
+instead of computed. A component left
 out of \code{what.to.compute} is neither computed nor read, so its columns are
 missing.
 

@@ -196,8 +196,8 @@ chunked_fread <- function(header, data, nlines.per.chunk=1e6, ...) {
 #' @param path Path to a bgzipped table with a tabix index (`.tbi`).
 #' @param header The tab-separated column name line. Read from the file if
 #'   missing.
-#' @param region A [GenomicRanges::GRanges] with one interval, or `NULL` to
-#'   read the whole file.
+#' @param region A [GenomicRanges::GRanges] of one or more intervals, read
+#'   in the order given, or `NULL` to read the whole file.
 #' @param colClasses Column types; see Details. `NULL` reads all columns
 #'   with types guessed by [data.table::fread()].
 #' @param quiet If `FALSE`, print the number of lines read.
@@ -228,8 +228,8 @@ chunked_fread <- function(header, data, nlines.per.chunk=1e6, ...) {
 #' }
 read_tabix_data <- function(path, header, region=NULL, colClasses=NULL, quiet=TRUE, ...)
 {
-    # region can only be a GRanges object with a single interval for the moment
-    # (we just don't have any other use cases currently).
+    # region: NULL (the whole file) or a GRanges of one or more intervals, read
+    # in the order given.
     if (missing(header)) {
         # support binary VCFs (.bcf), which use a .csi index rather than .tbi.
         # UPDATE: although the tabix command line utility works with .bcf/.csi files,
@@ -256,18 +256,17 @@ read_tabix_data <- function(path, header, region=NULL, colClasses=NULL, quiet=TR
         cols <- which(colClasses != 'NULL')
     }
 
-    # A chromosome that is not in the tabix file gives a 0-row table.
+    # Intervals on a chromosome that is not in the tabix file give no rows.
     region.string <- NULL
     missing.chrom <- FALSE
     if (!is.null(region)) {
-        if (length(region) > 1)
-            stop('region must contain only a single interval')
         tf <- Rsamtools::TabixFile(path)
         open(tf)
         chrs.in.file <- Rsamtools::seqnamesTabix(tf)
         close(tf)
-        missing.chrom <- !all(unique(seqnames(region)) %in% chrs.in.file)
-        region.string <- sprintf('%s:%d-%d', seqnames(region)[1], start(region)[1], end(region)[1])
+        region <- region[as.character(seqnames(region)) %in% chrs.in.file]
+        missing.chrom <- length(region) == 0
+        region.string <- sprintf('%s:%d-%d', as.character(seqnames(region)), start(region), end(region))
     }
 
     full.header <- strsplit(header, '\t')[[1]]
@@ -294,8 +293,8 @@ read_tabix_data <- function(path, header, region=NULL, colClasses=NULL, quiet=TR
         lines <- .Call(C_tabix_read_chunks, path, region.string,
             if (is.null(cols)) NULL else as.integer(cols), header, 1e6,
             as.integer(start.col),
-            if (is.null(region)) NA_real_ else as.numeric(start(region)[1]),
-            if (is.null(region)) NA_real_ else as.numeric(end(region)[1]),
+            if (is.null(region)) NA_real_ else as.numeric(start(region)),
+            if (is.null(region)) NA_real_ else as.numeric(end(region)),
             PACKAGE="scan2")
     }
     if (!quiet) cat("Read", lines[[1]], 'lines\n')
@@ -321,6 +320,12 @@ read_tabix_data <- function(path, header, region=NULL, colClasses=NULL, quiet=TR
 # option scan2.tabix.reader is 'system'.
 read_tabix_data_system <- function(path, header, region=NULL, colClasses=NULL, quiet=TRUE, ...)
 {
+    # several intervals: one read each, joined in order
+    if (!is.null(region) && length(region) > 1)
+        return(data.table::rbindlist(lapply(seq_along(region), function(i)
+            read_tabix_data_system(path=path, header=header, region=region[i],
+                colClasses=colClasses, quiet=quiet, ...))))
+
     # region can only be a GRanges object with a single interval for the moment
     # (we just don't have any other use cases currently).
     if (missing(header)) {

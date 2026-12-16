@@ -13,8 +13,16 @@
  * of threads does not change any result. Thread workers touch no R object.
  *
  * BLAS must run single-threaded (e.g. OPENBLAS_NUM_THREADS=1) both for
- * reproducibility and to avoid oversubscribing cores.
+ * reproducibility and to avoid oversubscribing cores. With an OpenMP build of
+ * the BLAS (e.g. libopenblasp), that is not enough: OpenMP's thread limit is
+ * per thread, and threads created here start at the default (every core), so
+ * each worker's dpotrf would run its own team. Each worker therefore sets its
+ * own OpenMP limit to 1, through omp_set_num_threads() looked up at run time,
+ * so that scan2 need not be built with OpenMP.
  */
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE   /* RTLD_DEFAULT on Linux */
+#endif
 #define USE_FC_LEN_T
 
 #include <R.h>
@@ -22,6 +30,7 @@
 #include <R_ext/BLAS.h>
 #include <R_ext/Lapack.h>
 #include <math.h>
+#include <dlfcn.h>
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
@@ -251,6 +260,29 @@ static int one_site(const gp_job *j, gp_work *w, int s, int *err)
 
 #define SITES_PER_GRAB 16
 
+/* Limit OpenMP (as used by an OpenMP-threaded BLAS) to one thread in the
+ * calling thread, if an OpenMP runtime is loaded. */
+static void omp_single_thread_here(void)
+{
+    void (*set)(int) = (void (*)(int)) dlsym(RTLD_DEFAULT, "omp_set_num_threads");
+    if (set != NULL) set(1);
+}
+
+/* Run the work on R's own thread with OpenMP limited to one thread, as on
+ * the created threads, so that results never depend on the caller's BLAS
+ * threads (a threaded dpotrf() can differ in the last bits); R's limit is
+ * restored afterwards. */
+static void *worker(void *arg);
+static void run_on_this_thread(void *arg)
+{
+    void (*set)(int) = (void (*)(int)) dlsym(RTLD_DEFAULT, "omp_set_num_threads");
+    int (*get)(void) = (int (*)(void)) dlsym(RTLD_DEFAULT, "omp_get_max_threads");
+    int old = (set != NULL && get != NULL) ? get() : -1;
+    if (old > 1) set(1);
+    worker(arg);
+    if (old > 1) set(old);
+}
+
 static void *worker(void *arg)
 {
     gp_job *j = arg;
@@ -291,6 +323,14 @@ static void *worker(void *arg)
     return NULL;
 }
 
+/* Entry of the threads created below (not R's thread, whose OpenMP limit is
+ * left alone). */
+static void *worker_thread(void *arg)
+{
+    omp_single_thread_here();
+    return worker(arg);
+}
+
 /* .Call entry: returns an nsites x 2 matrix (gp.mu, gp.sd). */
 SEXP infer_gp_sites(SEXP _spos, SEXP _hpos, SEXP _hap1, SEXP _hap2,
     SEXP _params, SEXP _flank, SEXP _maxh, SEXP _maxit, SEXP _nthreads)
@@ -312,13 +352,13 @@ SEXP infer_gp_sites(SEXP _spos, SEXP _hpos, SEXP _hap1, SEXP _hap2,
     pthread_mutex_init(&j.lock, NULL);
 
     if (nthreads == 1) {
-        worker(&j);
+        run_on_this_thread(&j);
     } else {
         pthread_t *t = (pthread_t *) R_alloc(nthreads, sizeof(pthread_t));
         int started = 0;
         for (; started < nthreads; started++)
-            if (pthread_create(&t[started], NULL, worker, &j) != 0) break;
-        if (started == 0) worker(&j);
+            if (pthread_create(&t[started], NULL, worker_thread, &j) != 0) break;
+        if (started == 0) run_on_this_thread(&j);
         for (int i = 0; i < started; i++)
             pthread_join(t[i], NULL);
     }
