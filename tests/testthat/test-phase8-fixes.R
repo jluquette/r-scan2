@@ -41,10 +41,11 @@ test_that("load_summary() returns NULL with a warning for one non-summary file",
     expect_null(r)
 })
 
-test_that("estimate_somatic_burden()'s diagnostic plot runs", {
+test_that("estimate_somatic_burden_r()'s diagnostic plot runs", {
     skip_if_covr()  # reads function bodies, which covr rewrites
-    # sim() is defined inside estimate_somatic_burden(); evaluate its definition
-    stmts <- as.list(body(estimate_somatic_burden))[-1]
+    # sim() is defined inside estimate_somatic_burden_r(), the R version of
+    # the simulations; evaluate its definition
+    stmts <- as.list(body(estimate_somatic_burden_r))[-1]
     is.sim <- vapply(stmts, function(st) is.call(st) && identical(st[[2]], as.name("sim")), logical(1))
     e <- new.env(parent=asNamespace("scan2"))
     eval(stmts[[which(is.sim)]], e)
