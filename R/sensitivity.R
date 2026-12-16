@@ -91,14 +91,14 @@ DEPRECATED_compute_spatial_sensitivity_depth <- function(single.cell.id, bulk.id
 #' the covariates used to model spatial somatic sensitivity. Used by the
 #' SCAN2 pipeline's AB model covariate step (`abmodel_covariates.R`).
 #'
-#' Windows are processed in chunks of `grs.for.parallelization` with
-#' [future.apply::future_lapply()]; each window is assigned to the chunk
-#' its start falls in. For each chunk, the germline training sites of the
-#' single cell are read from the integrated table and the AB model is
-#' evaluated at the window midpoints. Chunks without training sites are
-#' skipped. The function takes plain arguments rather than a
-#' [SCAN2][SCAN2-class] object because forked workers would otherwise copy
-#' the whole object (2-2.5 GB for a human genome) into each worker.
+#' Windows are grouped by the tile of `grs.for.parallelization` their start
+#' falls in. Each tile's windows are estimated from the germline training
+#' sites of the single cell in the tile and its windows, widened by 100 kb
+#' (or by more, up to 100 Mb, until there are at least two); tiles without
+#' training sites are skipped. Each chromosome's training sites are read
+#' once from the integrated table, and the AB model is evaluated at the
+#' window midpoints with `scan2.threads` threads (else as many as the
+#' [future::plan()] has workers).
 #'
 #' Spatial sensitivity applies only to VAF-based calls, not to signature
 #' rescue.
@@ -110,8 +110,10 @@ DEPRECATED_compute_spatial_sensitivity_depth <- function(single.cell.id, bulk.id
 #' @param grs.for.sens [GenomicRanges::GRanges] of windows at which to
 #'   estimate AB, generated outside this function. Must match the windows of
 #'   the depth covariates.
-#' @param grs.for.parallelization [GenomicRanges::GRanges] of chunks for
-#'   parallel processing; by default about 10 chunks covering `grs.for.sens`.
+#' @param grs.for.parallelization [GenomicRanges::GRanges] of
+#'   non-overlapping tiles, in order; by default about 10 tiles covering
+#'   `grs.for.sens`. They decide which training sites each window's
+#'   estimate uses.
 #' @param quiet If `FALSE`, print progress of training site reading.
 #' @param report.mem Passed to [perfcheck()].
 #' @return A [data.table::data.table] with `chr`, `start` and `end` of each
@@ -131,6 +133,83 @@ DEPRECATED_compute_spatial_sensitivity_depth <- function(single.cell.id, bulk.id
 #'     grs.for.sens=windows)
 #' }
 compute_spatial_sensitivity_abmodel <- function(
+    single.cell.id, ab.fits, integrated.table.path,
+    grs.for.sens,  # no longer suggest a default. these bins are externally generated
+    grs.for.parallelization=analysis_set_tiling_for_parallelization_helper(regions=GenomicRanges::reduce(grs.for.sens), total.tiles=10),
+    quiet=TRUE, report.mem=TRUE)
+{
+    # IMPORTANT: grs.for.sens must match the GRanges used for compute.spatial.sensitivity.depth().
+    tiles <- grs.for.parallelization
+    withr::local_options(scan2.threads=scan2_threads())
+    cat('Estimating genome-wide AB for spatial somatic calling sensitivity over', length(tiles), 'tiles.\n')
+    cat('Using', getOption('scan2.threads'), 'threads.\n')
+    # Necessary for AB estimation (infer_gp uses matrix multiplication)
+    single_thread_blas()
+
+    # Each window goes to the tile its start falls in, so that a window
+    # spanning a boundary is estimated once.
+    window.tile <- IRanges::findOverlaps(
+        GRanges(seqnames=seqnames(grs.for.sens), ranges=IRanges(start=start(grs.for.sens), width=1),
+            seqinfo=seqinfo(grs.for.sens)),
+        tiles, select='first')
+
+    # Each tile's windows get exactly the training hSNPs that the tile's own
+    # read gave in the per-tile version (compute_spatial_sensitivity_abmodel_r()):
+    # those in the union of the tile and its windows, widened by the first
+    # flank of get_training_sites_for_abmodel_by_range() that gives more
+    # than one. Each chromosome's hSNPs are read once; every such set is a
+    # contiguous slice of them (the read is sorted by position), so the
+    # estimates are identical, the tile edges included.
+    flanks.to.try <- 10^(5:8)
+    tile.chroms <- as.character(seqnames(tiles))
+    hsnps <- NULL
+    hsnps.chrom <- NA_character_
+    cat('Estimating AB at window mid-points..\n')
+    xs <- vector('list', length(tiles))
+    pc <- perfcheck('AB at window mid-points', {
+        for (i in seq_along(tiles)) {
+            chrom <- tile.chroms[i]
+            gr <- tiles[i,]
+            gr2 <- grs.for.sens[!is.na(window.tile) & window.tile == i,]
+            if (!identical(chrom, hsnps.chrom)) {
+                len <- GenomeInfoDb::seqlengths(tiles)[[chrom]]
+                if (is.na(len))
+                    len <- max(end(tiles[tile.chroms == chrom]), end(grs.for.sens[as.character(seqnames(grs.for.sens)) == chrom])) + max(flanks.to.try)
+                hsnps <- read_training_hsnps(integrated.table.path, sample.id=single.cell.id,
+                    region=GRanges(chrom, IRanges(1, len), seqinfo=seqinfo(tiles)), quiet=quiet)
+                hsnps.chrom <- chrom
+            }
+            # the read range: reduce(c(gr, gr2)), one range (windows start in gr)
+            lo0 <- start(gr)
+            hi0 <- max(c(end(gr), end(gr2)))
+            for (flank in flanks.to.try) {
+                # hSNP positions lie on the chromosome, so clipping the range
+                # to it (trim()) changes nothing here
+                first <- findInterval(lo0 - flank - 1, hsnps$pos) + 1
+                last <- findInterval(hi0 + flank, hsnps$pos)
+                if (last - first + 1 > 1)
+                    break
+            }
+            if (last < first) {
+                xs[i] <- list(NULL)
+                next
+            }
+            ab <- compute_ab_given_sites_and_training_data(
+                sites=data.table(chr=as.character(seqnames(gr2)), pos=(end(gr2)+start(gr2)) / 2),
+                training.hsnps=hsnps[first:last,],
+                ab.fits=ab.fits, quiet=TRUE)
+            xs[[i]] <- cbind(data.table(chr=as.character(seqnames(gr2)), start=start(gr2), end=end(gr2)), ab)
+        }
+    }, report.mem=report.mem)
+    cat(pc, '\n')
+
+    return(rbindlist(xs))
+}
+
+
+# The per-tile implementation that compute_spatial_sensitivity_abmodel()
+# replaces, kept for the tests that compare the two.
+compute_spatial_sensitivity_abmodel_r <- function(
     single.cell.id, ab.fits, integrated.table.path,
     grs.for.sens,  # no longer suggest a default. these bins are externally generated
     grs.for.parallelization=analysis_set_tiling_for_parallelization_helper(regions=GenomicRanges::reduce(grs.for.sens), total.tiles=10),
