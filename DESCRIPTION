@@ -23,6 +23,7 @@ Imports:
     fastGHQuad,
     future,
     future.apply,
+    parallel,
     parallelly,
     graphics,
     grDevices,
