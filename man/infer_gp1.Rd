@@ -27,7 +27,15 @@ infer_gp(
   spikein = FALSE
 )
 
-infer_gp1(ssnvs, fit, hsnps, flank = 1e+05, max.hsnps = 150, verbose = FALSE)
+infer_gp1(
+  ssnvs,
+  fit,
+  hsnps,
+  flank = 1e+05,
+  max.hsnps = 150,
+  verbose = FALSE,
+  n.threads = getOption("scan2.threads", 1L)
+)
 }
 \arguments{
 \item{ssnvs}{A data.frame of sites on one chromosome with a column \code{pos}.}
@@ -46,12 +54,15 @@ with columns \code{pos}, \code{phased.hap1} and \code{phased.hap2}.}
 
 \item{max.hsnps}{Maximum number of training SNPs used on each side.}
 
-\item{verbose}{If \code{TRUE}, report progress (\code{infer_gp1()} shows a progress
-bar).}
+\item{verbose}{If \code{TRUE}, report progress (\code{infer_gp()} only).}
 
 \item{chunk}{Number of sites per chunk.}
 
 \item{spikein}{If \code{TRUE}, leave out sites that are training SNPs.}
+
+\item{n.threads}{Number of threads \code{infer_gp1()} uses (default: option
+\code{scan2.threads}, else 1). Results do not depend on it. Keep BLAS
+single-threaded (e.g. \code{OPENBLAS_NUM_THREADS=1}) when using several.}
 }
 \value{
 The mean \code{gp.mu} and standard deviation \code{gp.sd} of the latent

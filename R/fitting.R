@@ -658,8 +658,10 @@ infer_gp <- function(ssnvs, fit, hsnps, chunk=2500, flank=1e5, max.hsnps=150,
 #' @param chunk Number of sites per chunk.
 #' @param flank Maximum distance of the training SNPs used, in base pairs.
 #' @param max.hsnps Maximum number of training SNPs used on each side.
-#' @param verbose If `TRUE`, report progress (`infer_gp1()` shows a progress
-#'   bar).
+#' @param verbose If `TRUE`, report progress (`infer_gp()` only).
+#' @param n.threads Number of threads `infer_gp1()` uses (default: option
+#'   `scan2.threads`, else 1). Results do not depend on it. Keep BLAS
+#'   single-threaded (e.g. `OPENBLAS_NUM_THREADS=1`) when using several.
 #' @param spikein If `TRUE`, leave out sites that are training SNPs.
 #' @return The mean `gp.mu` and standard deviation `gp.sd` of the latent
 #'   allele balance at each site, on the logit scale: the allele balance is
@@ -679,6 +681,25 @@ infer_gp <- function(ssnvs, fit, hsnps, chunk=2500, flank=1e5, max.hsnps=150,
 #' # A training SNP is estimated without itself
 #' infer_gp1(hsnps[100], fit=x@ab.fits, hsnps=hsnps)
 infer_gp1 <- function(ssnvs, fit, hsnps, flank=1e5, max.hsnps=150,
+    verbose=FALSE, n.threads=getOption('scan2.threads', 1L))
+{
+    # Compiled and threaded (src/infer_gp.c); gives results identical to
+    # infer_gp1_r(), the R implementation, for any number of threads.
+    if (nrow(ssnvs) == 0 || nrow(hsnps) == 0)
+        return(infer_gp1_r(ssnvs=ssnvs, fit=fit, hsnps=hsnps, flank=flank,
+            max.hsnps=max.hsnps, verbose=verbose))
+    ret <- .Call(C_infer_gp_sites, as.numeric(ssnvs$pos), as.integer(hsnps$pos),
+        as.integer(hsnps$phased.hap1), as.integer(hsnps$phased.hap2),
+        as.numeric(c(fit$a, fit$b, fit$c, fit$d)), as.numeric(flank),
+        as.integer(max.hsnps), 50L, as.integer(n.threads),
+        PACKAGE="scan2")
+    colnames(ret) <- c('gp.mu', 'gp.sd')
+    ret
+}
+
+# The R implementation of infer_gp1(), kept as the reference that the
+# compiled version must match exactly.
+infer_gp1_r <- function(ssnvs, fit, hsnps, flank=1e5, max.hsnps=150,
     verbose=FALSE)
 {
     # special case of infer_gp with chunksize=1 and without any assumptions

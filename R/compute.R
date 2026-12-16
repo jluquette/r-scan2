@@ -484,7 +484,10 @@ mut_model_tables <- function(dp, gp.mu, gp.sd) {
 #' @param gp.mu,gp.sd Allele balance estimate at each site (see
 #'   [infer_gp1()]), with `gp.mu` matched to the site's VAF (negative if the
 #'   VAF is below 0.5).
-#' @param verbose If `TRUE`, show a progress bar.
+#' @param verbose If `TRUE`, show a progress bar (only for sites computed in
+#'   R: those with missing or out-of-range values).
+#' @param n.threads Number of threads (default: option `scan2.threads`,
+#'   else 1). Results do not depend on it.
 #' @return A data.frame with one row per site and columns `abc.pv`,
 #'   `lysis.pv`, `lysis.beta`, `mda.pv` and `mda.beta`.
 #' @family mutation models and fdr
@@ -494,7 +497,37 @@ mut_model_tables <- function(dp, gp.mu, gp.sd) {
 #' @examples
 #' compute_pvs_and_betas(altreads=c(5, 1, 3), dp=c(10, 20, 12),
 #'     gp.mu=c(0, 0.5, -1), gp.sd=c(0.5, 0.5, 1), verbose=FALSE)
-compute_pvs_and_betas <- function(altreads, dp, gp.mu, gp.sd, verbose=TRUE) {
+compute_pvs_and_betas <- function(altreads, dp, gp.mu, gp.sd, verbose=TRUE,
+    n.threads=getOption('scan2.threads', 1L)) {
+    # Compiled and threaded (src/mut_models.c), identical to
+    # compute_pvs_and_betas_r(). Sites with missing or out-of-range values,
+    # and any whose result is not finite, are computed by the R version so
+    # that NA handling is exactly R's.
+    cols <- c('abc.pv', 'lysis.pv', 'lysis.beta', 'mda.pv', 'mda.beta')
+    n <- length(dp)
+    if (n == 0)
+        return(compute_pvs_and_betas_r(altreads, dp, gp.mu, gp.sd, verbose=verbose))
+    altreads <- rep_len(as.numeric(altreads), n)
+    gp.mu <- rep_len(as.numeric(gp.mu), n)
+    gp.sd <- rep_len(as.numeric(gp.sd), n)
+    dp <- as.numeric(dp)
+    todo <- !is.na(dp) & !is.na(altreads) & is.finite(gp.mu) & is.finite(gp.sd) &
+        dp >= 0 & dp == round(dp) & altreads >= 0 & altreads <= dp &
+        altreads == round(altreads) & dp < .Machine$integer.max
+    z <- .Call(C_mut_model_pvs, altreads, dp, gp.mu, gp.sd, todo,
+        ghd$x, ghd$w, as.integer(n.threads), PACKAGE="scan2")
+    vals <- z[[1]]
+    redo <- which(!todo | z[[2]])
+    if (length(redo) > 0)
+        vals[redo,] <- as.matrix(compute_pvs_and_betas_r(altreads[redo], dp[redo],
+            gp.mu[redo], gp.sd[redo], verbose=FALSE))
+    colnames(vals) <- cols
+    as.data.frame(vals)
+}
+
+# The R implementation of compute_pvs_and_betas(), kept as the reference
+# that the compiled version must match exactly.
+compute_pvs_and_betas_r <- function(altreads, dp, gp.mu, gp.sd, verbose=TRUE) {
     # How to determine an alpha cutoff for calling:
     # To determine a good calling threshold, we want to know how
     # various p-value cutoffs map to false discovery rates (FDRs).
@@ -1059,6 +1092,7 @@ min_fdr <- function(pv, alphas, betas, nt, na) {
 #' [future.apply::future_mapply()].
 #'
 #' @inheritParams compute_pvs_and_betas
+#' @param verbose If `TRUE`, show a progress bar.
 #' @param nt,na Expected numbers of true mutations and artifacts at each
 #'   site (see [estimate_fdr_priors()]).
 #' @return A list with numeric vectors `lysis.fdr` and `mda.fdr`, one value
