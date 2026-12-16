@@ -12,7 +12,7 @@ test_that("compiled callable regions equal the per-tile R version", {
     dp <- function() { v <- rep(c(30L, 1L, 30L, 0L), times=c(1200, 40, 1500, 260)); v[sample(n, 200)] <- sample(0:40, 200, replace=TRUE); v }
     keep <- sort(sample(n, n - 50))
     m <- data.frame(chr=rep(c('22', 'X'), each=length(keep)), pos=rep(keep, 2),
-        hunamp=c(dp()[keep], dp()[keep]), h25=c(dp()[keep], dp()[keep]), other=0L)
+        hunamp=c(dp()[keep], dp()[keep]), h25=c(dp()[keep], dp()[keep]), other=0L, stringsAsFactors=FALSE)
     d <- withr::local_tempdir()
     txt <- file.path(d, 'joint_depth_matrix.tab')
     writeLines(paste(c('#chr', 'pos', 'hunamp', 'h25', 'other'), collapse='\t'), txt)

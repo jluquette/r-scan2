@@ -66,7 +66,7 @@ test_that("make_callable_regions() uses the object's depth minimums", {
     # 7-10 one short in the bulk: only 1-5 are callable
     m <- data.frame(chr='22', pos=1:10,
         hunamp=c(rep(sfp$min.bulk.dp, 6), rep(sfp$min.bulk.dp - 1, 4)),
-        h25=c(rep(sfp$min.sc.dp, 5), sfp$min.sc.dp - 1, rep(sfp$min.sc.dp, 4)))
+        h25=c(rep(sfp$min.sc.dp, 5), sfp$min.sc.dp - 1, rep(sfp$min.sc.dp, 4)), stringsAsFactors=FALSE)
     d <- withr::local_tempdir()
     txt <- file.path(d, 'joint_depth_matrix.tab')
     writeLines(paste(c('#chr', 'pos', 'hunamp', 'h25'), collapse='\t'), txt)
