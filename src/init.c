@@ -9,6 +9,7 @@ extern SEXP laplace_approx_chunk_cpu(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP,
 extern SEXP infer_gp_sites(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 extern SEXP mut_model_pvs(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 extern SEXP cigar_emp_scores(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+extern SEXP callable_runs_regions(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 extern SEXP depth_table_regions(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 extern SEXP tabix_read_chunks(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 
@@ -17,6 +18,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"infer_gp_sites", (DL_FUNC) &infer_gp_sites, 9},
     {"mut_model_pvs", (DL_FUNC) &mut_model_pvs, 8},
     {"cigar_emp_scores", (DL_FUNC) &cigar_emp_scores, 7},
+    {"callable_runs_regions", (DL_FUNC) &callable_runs_regions, 10},
     {"depth_table_regions", (DL_FUNC) &depth_table_regions, 6},
     {"tabix_read_chunks", (DL_FUNC) &tabix_read_chunks, 8},
     {NULL, NULL, 0}

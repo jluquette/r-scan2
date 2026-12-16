@@ -9,7 +9,7 @@ test_that("compiled depth profile equals the per-tile R version", {
     n <- 3000
     dp <- function() sample(c(0:12, 25, 600), n, replace=TRUE)   # 2+ digits, and above clamp
     m <- data.frame(chr=rep(c('22', 'X'), each=n), pos=rep(1:n, 2),
-        h25=c(dp(), dp()), hunamp=c(dp(), dp()), other=c(dp(), dp()))
+        h25=c(dp(), dp()), hunamp=c(dp(), dp()), other=c(dp(), dp()), stringsAsFactors=FALSE)
     # the pipeline's matrix has the bulk in column 3 and indexes with -p vcf -S 1
     m <- m[, c('chr', 'pos', 'hunamp', 'h25', 'other')]
     d <- withr::local_tempdir()

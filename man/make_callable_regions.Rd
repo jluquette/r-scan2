@@ -21,10 +21,11 @@ samples.}
 
 \item{muttype}{\code{"snv"} or \code{"indel"}.}
 
-\item{grs.for.parallelization}{\link[GenomicRanges:GRanges]{GenomicRanges::GRanges} of chunks for
-parallel processing.}
+\item{grs.for.parallelization}{\link[GenomicRanges:GRanges]{GenomicRanges::GRanges} of
+non-overlapping tiles, in order: the positions considered, and where
+runs are split.}
 
-\item{quiet}{If \code{FALSE}, print messages from file reading.}
+\item{quiet}{Unused; kept for compatibility.}
 
 \item{report.mem}{Passed to \code{\link[=perfcheck]{perfcheck()}}.}
 }
@@ -39,13 +40,15 @@ pipeline step \code{make_callable_regions_bed.R}, which writes them as a BED
 file for permutations.
 }
 \details{
-Each chunk is processed with \code{\link[=compute_callable_region]{compute_callable_region()}}, which keeps
-positions with single cell depth of at least \code{min.sc.dp} and bulk depth of
-at least \code{min.bulk.dp} and merges them into ranges. Both minimums are the
-object's static filter parameters for \code{muttype} (config keys
-\code{snv_min_sc_dp}, \code{snv_min_bulk_dp} and the \code{indel_} equivalents). The input is at base
-pair resolution and covers nearly the whole genome, so chunks smaller
-than the usual 10 Mb are recommended.
+Positions with single cell depth of at least \code{min.sc.dp} and bulk depth
+of at least \code{min.bulk.dp} are merged into ranges, tile by tile, as
+\code{\link[=compute_callable_region]{compute_callable_region()}} does for one tile: a run of callable
+positions that crosses a tile boundary gives one range on each side. Both
+minimums are the object's static filter parameters for \code{muttype} (config
+keys \code{snv_min_sc_dp}, \code{snv_min_bulk_dp} and the \code{indel_} equivalents).
+The matrix is streamed in compiled code, holding none of it in memory,
+with the tiles shared among \code{scan2.threads} threads (else as many as the
+\code{\link[future:plan]{future::plan()}} has workers); the result does not depend on the number.
 }
 \note{
 This help page was drafted with AI assistance (Claude, by Anthropic)
