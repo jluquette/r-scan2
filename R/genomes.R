@@ -352,7 +352,8 @@ analysis_set_tiling_helper <- function(regions, tilewidth=10e6, quiet=FALSE) {
 #' @param total.tiles Target total number of windows.
 #' @param min.tile.width Minimum window width in base pairs.
 #' @param n.cores Number of cores the windows will be shared among. Defaults
-#'   to the number of workers in the current [future::plan()].
+#'   to option `scan2.threads`, else the number of workers in the current
+#'   [future::plan()].
 #' @param quiet If `FALSE`, print the window schedule (as
 #'   [analysis_set_tiling()] does), the windows per core and a summary of the
 #'   window widths.
@@ -365,7 +366,7 @@ analysis_set_tiling_helper <- function(regions, tilewidth=10e6, quiet=FALSE) {
 #' x <- make_scan(config.path=system.file("extdata", "legacy_tiny_config.yaml", package="scan2"))
 #' tiles <- analysis_set_tiling_for_parallelization(x, n.cores=2, quiet=TRUE)
 #' length(tiles)   # 2 Mb as 20 windows of 100 kb, 10 per core
-analysis_set_tiling_for_parallelization <- function(object, total.tiles=300, min.tile.width=1e5, n.cores=future::nbrOfWorkers(), quiet=FALSE)
+analysis_set_tiling_for_parallelization <- function(object, total.tiles=300, min.tile.width=1e5, n.cores=scan2_threads(), quiet=FALSE)
 {
     # There are a couple of reasons for wanting to enforce a min.tile.width:
     #
@@ -383,7 +384,7 @@ analysis_set_tiling_for_parallelization <- function(object, total.tiles=300, min
 
 #' @rdname analysis_set_tiling_for_parallelization
 #' @export
-analysis_set_tiling_for_parallelization_helper <- function(regions, total.tiles=300, min.tile.width=1e5, n.cores=future::nbrOfWorkers(), quiet=FALSE)
+analysis_set_tiling_for_parallelization_helper <- function(regions, total.tiles=300, min.tile.width=1e5, n.cores=scan2_threads(), quiet=FALSE)
 {
     total.bp <- sum(width(regions))
 

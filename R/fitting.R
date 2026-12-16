@@ -158,9 +158,12 @@ abmodel_downsample_hsnps <- function(hsnps, hsnp.tilesize=100, n.tiles=250, seed
 #' the `top.n` best ([abmodel_shrink_parameter_space()]). Called repeatedly
 #' by [abmodel_fit_one_chrom()].
 #'
-#' The `n.chunks` chunks run in parallel with
-#' [future.apply::future_lapply()], with reproducible random numbers
-#' (`future.seed=0`). The log-likelihood is approximated in blocks of
+#' Each of the `n.chunks` chunks of parameter sets is drawn from its own
+#' reproducible random number stream (the streams of
+#' `future.apply::future_lapply(future.seed=0)`, which earlier versions
+#' ran the chunks with), and the log-likelihoods of all sets are computed
+#' on `scan2.threads` threads (else as many as the [future::plan()] has
+#' workers). The log-likelihood is approximated in blocks of
 #' `hsnp.tilesize` consecutive SNPs (see [abmodel_approx_logp()]).
 #'
 #' @param hsnps A [data.table::data.table] of training SNPs on one
@@ -188,6 +191,42 @@ abmodel_downsample_hsnps <- function(hsnps, hsnp.tilesize=100, n.tiles=250, seed
 #' head(step$logp.samples, 3)
 #' step$new.param.space
 abmodel_refine_parameter_space <-
+    function(hsnps, n.chunks=1, n.logp.samples.per.chunk=20000, top.n=50, hsnp.tilesize=100,
+    alim=c(-7, 2), blim=c(2, 4), clim=c(-7, 2), dlim=c(2, 6))
+{
+    # Default values for a/b/c/dlim correspond to the pre-refinment
+    # parameter space usually searched.
+    cat(sprintf('    param space: a=(%0.3f,%0.3f), b=(%0.3f,%0.3f), c=(%0.3f,%0.3f), d=(%0.3f,%0.3f)\n',
+        alim[1], alim[2], blim[1], blim[2], clim[1], clim[2], dlim[1], dlim[2]))
+
+    # Each chunk's parameter sets come from its own random number stream,
+    # the stream future_lapply(future.seed=0) gave the chunk when chunks ran
+    # in future workers; the draws are cheap. Randomness here only
+    # influences what (a,b,c,d) points are chosen in the parameter space
+    # window.
+    params <- with_future_seed_streams(n.chunks, seed=0, function(i)
+        abmodel_draw_params(n=n.logp.samples.per.chunk, alim=alim, blim=blim, clim=clim, dlim=dlim))
+    # All the likelihoods at once, on scan2.threads threads
+    ctx <- abmodel_approx_ctx(x=hsnps$pos, y=hsnps$phased.hap1,
+        d=hsnps$phased.hap1 + hsnps$phased.hap2, hsnp.chunksize=hsnp.tilesize)
+    logps <- .Call(C_abmodel_logp_many, ctx$hsnp.chunksize,
+        as.matrix(rbindlist(params)), ctx$x, ctx$y, ctx$d, 50L, scan2_threads())
+    # the table the chunks' results stacked into
+    ends <- cumsum(vapply(params, nrow, integer(1)))
+    logp.samples <- do.call(rbind, lapply(seq_along(params), function(i)
+        cbind(params[[i]], logp=logps[(ends[i] - nrow(params[[i]]) + 1L):ends[i]])))
+
+    # Order the samples so that the best fit is always the first row
+    logp.samples <- logp.samples[order(logp.samples$logp, decreasing=TRUE),]
+
+    new.param.space <- abmodel_shrink_parameter_space(logp.samples, top.n=top.n)
+    list(logp.samples=logp.samples, new.param.space=new.param.space)
+}
+
+
+# The future_lapply() implementation that abmodel_refine_parameter_space()
+# replaces, kept for the tests that compare the two.
+abmodel_refine_parameter_space_r <-
     function(hsnps, n.chunks=1, n.logp.samples.per.chunk=20000, top.n=50, hsnp.tilesize=100,
     alim=c(-7, 2), blim=c(2, 4), clim=c(-7, 2), dlim=c(2, 6))
 {
@@ -353,6 +392,15 @@ abmodel_approx_logp <- function(a, b, c, d, ctx,
     return(result)
 }
 
+# n random parameter sets from the given ranges, drawn in this order: all
+# a, then all b, c and d (b and d uniform on the log10 scale).
+abmodel_draw_params <- function(n, alim, blim, clim, dlim) {
+    data.frame(a=runif(n, min=alim[1], max=alim[2]),
+        b=10^runif(n, min=blim[1], max=blim[2]),
+        c=runif(n, min=clim[1], max=clim[2]),
+        d=10^runif(n, min=dlim[1], max=dlim[2]))
+}
+
 #' Score random allele balance model parameters
 #'
 #' Draws `n` random parameter sets and computes the approximate
@@ -389,10 +437,7 @@ abmodel_sample <- function(n=1000, alim=c(-7,2), blim=c(2,4), clim=c(-7,2), dlim
     }
     max.it <- as.integer(max.it)
 
-    params <- data.frame(a=runif(n, min=alim[1], max=alim[2]),
-        b=10^runif(n, min=blim[1], max=blim[2]),
-        c=runif(n, min=clim[1], max=clim[2]),
-        d=10^runif(n, min=dlim[1], max=dlim[2]))
+    params <- abmodel_draw_params(n=n, alim=alim, blim=blim, clim=clim, dlim=dlim)
 
     logps <- mapply(abmodel_approx_logp, a=params$a, b=params$b, c=params$c, d=params$d,
         MoreArgs=list(ctx=ctx, max.it=max.it, verbose=verbose))

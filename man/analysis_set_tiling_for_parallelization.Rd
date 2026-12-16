@@ -9,7 +9,7 @@ analysis_set_tiling_for_parallelization(
   object,
   total.tiles = 300,
   min.tile.width = 1e+05,
-  n.cores = future::nbrOfWorkers(),
+  n.cores = scan2_threads(),
   quiet = FALSE
 )
 
@@ -17,7 +17,7 @@ analysis_set_tiling_for_parallelization_helper(
   regions,
   total.tiles = 300,
   min.tile.width = 1e+05,
-  n.cores = future::nbrOfWorkers(),
+  n.cores = scan2_threads(),
   quiet = FALSE
 )
 }
@@ -29,7 +29,8 @@ analysis_set_tiling_for_parallelization_helper(
 \item{min.tile.width}{Minimum window width in base pairs.}
 
 \item{n.cores}{Number of cores the windows will be shared among. Defaults
-to the number of workers in the current \code{\link[future:plan]{future::plan()}}.}
+to option \code{scan2.threads}, else the number of workers in the current
+\code{\link[future:plan]{future::plan()}}.}
 
 \item{quiet}{If \code{FALSE}, print the window schedule (as
 \code{\link[=analysis_set_tiling]{analysis_set_tiling()}} does), the windows per core and a summary of the

@@ -46,9 +46,12 @@ the \code{top.n} best (\code{\link[=abmodel_shrink_parameter_space]{abmodel_shri
 by \code{\link[=abmodel_fit_one_chrom]{abmodel_fit_one_chrom()}}.
 }
 \details{
-The \code{n.chunks} chunks run in parallel with
-\code{\link[future.apply:future_lapply]{future.apply::future_lapply()}}, with reproducible random numbers
-(\code{future.seed=0}). The log-likelihood is approximated in blocks of
+Each of the \code{n.chunks} chunks of parameter sets is drawn from its own
+reproducible random number stream (the streams of
+\code{future.apply::future_lapply(future.seed=0)}, which earlier versions
+ran the chunks with), and the log-likelihoods of all sets are computed
+on \code{scan2.threads} threads (else as many as the \code{\link[future:plan]{future::plan()}} has
+workers). The log-likelihood is approximated in blocks of
 \code{hsnp.tilesize} consecutive SNPs (see \code{\link[=abmodel_approx_logp]{abmodel_approx_logp()}}).
 }
 \note{
