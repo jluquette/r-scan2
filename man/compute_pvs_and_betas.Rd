@@ -4,7 +4,14 @@
 \alias{compute_pvs_and_betas}
 \title{Model p-values and power at each site}
 \usage{
-compute_pvs_and_betas(altreads, dp, gp.mu, gp.sd, verbose = TRUE)
+compute_pvs_and_betas(
+  altreads,
+  dp,
+  gp.mu,
+  gp.sd,
+  verbose = TRUE,
+  n.threads = getOption("scan2.threads", 1L)
+)
 }
 \arguments{
 \item{altreads, dp}{Alt read count and depth at each site.}
@@ -13,7 +20,11 @@ compute_pvs_and_betas(altreads, dp, gp.mu, gp.sd, verbose = TRUE)
 \code{\link[=infer_gp1]{infer_gp1()}}), with \code{gp.mu} matched to the site's VAF (negative if the
 VAF is below 0.5).}
 
-\item{verbose}{If \code{TRUE}, show a progress bar.}
+\item{verbose}{If \code{TRUE}, show a progress bar (only for sites computed in
+R: those with missing or out-of-range values).}
+
+\item{n.threads}{Number of threads (default: option \code{scan2.threads},
+else 1). Results do not depend on it.}
 }
 \value{
 A data.frame with one row per site and columns \code{abc.pv},

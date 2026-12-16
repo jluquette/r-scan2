@@ -1,0 +1,53 @@
+# infer_gp1() and compute_pvs_and_betas() run compiled and threaded
+# (src/infer_gp.c, src/mut_models.c); they must give results identical to
+# infer_gp1_r() and compute_pvs_and_betas_r(), the R implementations, for
+# any number of threads.
+
+gp_test_data <- function() {
+    x <- example_scan2()
+    h <- x@gatk[training.site == TRUE & muttype == "snv"]
+    fit <- x@ab.fits[unique(h$chr), , drop=FALSE]
+    # training SNPs (leave-one-out), candidates, window midpoints (not whole
+    # numbers) and sites before, after and far outside the training SNPs
+    lo <- min(h$pos); hi <- max(h$pos)
+    sites <- rbind(h[1:60, .(pos=as.numeric(pos))],
+        x@gatk[somatic.candidate == TRUE, .(pos=as.numeric(pos))],
+        data.table::data.table(pos=c(1, lo - 2e5, lo - 5e4, h$pos[10] + 0.5,
+            (lo + hi) / 2 + 0.5, hi + 5e4, hi + 3e5)))
+    list(sites=sites, h=h, fit=fit)
+}
+
+test_that("compiled infer_gp1 matches the R implementation exactly", {
+    d <- gp_test_data()
+    r <- infer_gp1_r(d$sites, d$fit, d$h)
+    for (n in c(1L, 3L)) {
+        z <- infer_gp1(d$sites, d$fit, d$h, n.threads=n)
+        expect_identical(colnames(z), c("gp.mu", "gp.sd"))
+        expect_identical(unname(z), unname(r))
+    }
+})
+
+test_that("compiled infer_gp1 handles empty inputs as the R implementation does", {
+    d <- gp_test_data()
+    expect_identical(infer_gp1(d$sites[0], d$fit, d$h), infer_gp1_r(d$sites[0], d$fit, d$h))
+})
+
+test_that("compiled compute_pvs_and_betas matches the R implementation exactly", {
+    x <- example_scan2()
+    g <- x@gatk[!is.na(gp.mu)][seq(1, by=7, length.out=150)]
+    mu <- match_ab(af=g$af, gp.mu=g$gp.mu)
+    # plus a missing alt count, alt > dp, dp = 0, a missing gp.mu and
+    # extreme allele balances
+    alt <- c(g$scalt, NA, 5, 0, 0, 3, 2)
+    dp <- c(g$dp, 10, 3, 0, 5, 8, 30)
+    mu <- c(mu, 0.1, 0.2, 0.3, 40, NA, -700)
+    sd <- c(g$gp.sd, 1, 1, 1, 0.5, 1, 1e-3)
+    r <- compute_pvs_and_betas_r(alt, dp, mu, sd, verbose=FALSE)
+    for (n in c(1L, 3L))
+        expect_identical(compute_pvs_and_betas(alt, dp, mu, sd, verbose=FALSE, n.threads=n), r)
+    # the R implementation fails on empty input (callers check first); so
+    # does the compiled one, with the same error
+    e0 <- numeric(0)
+    expect_identical(tryCatch(compute_pvs_and_betas(e0, e0, e0, e0, verbose=FALSE), error=conditionMessage),
+        tryCatch(compute_pvs_and_betas_r(e0, e0, e0, e0, verbose=FALSE), error=conditionMessage))
+})

@@ -7,6 +7,7 @@
 #include <math.h>
 #include <errno.h>
 #include <stdlib.h>
+#include "laplace.h"
 
 // Use Intel's MKL library for optimized BLAS and LAPACK
 //#define USE_MKL 1
@@ -93,11 +94,11 @@ Rprintf("]\n"); \
  * on most platforms.
  */
 double
-laplace_approx_cpu(
+laplace_approx_core(
     double a, double b, double c, double paramd,
     int *x, int *y, int *d, int len,
     double *U, double *V, double *B, double *sqrtW, double *K, double *A,
-    int maxit)
+    int maxit, int *err)
 {
     int i, j;
     int iter = 0;
@@ -169,8 +170,9 @@ laplace_approx_cpu(
         F77_CALL(dpotrf)("L", &m, A, &lda, &info FCONE);
 #endif
         if (info != 0) {
-            Rf_error("laplace_approx: CPU Cholesky factorization failed: %d",
-                info);
+            *err = LAPLACE_ERR_CHOL;
+            err[1] = info;
+            return NAN;
         }
 
         /* want to compute: A^{-1} sqrtW K V.
@@ -204,7 +206,8 @@ laplace_approx_cpu(
         F77_CALL(dpotrs)("L", &n, &nrhs, A, &lda, U, &lda, &info FCONE);
 #endif
         if (info != 0) {
-            Rf_error("laplace_approx: CPU Cholesky solve failed");
+            *err = LAPLACE_ERR_SOLVE;
+            return NAN;
         }
 
         /* U <- sqrtW U and V <- V - U */
@@ -243,10 +246,41 @@ laplace_approx_cpu(
 
     //printf("%d iterations\n", iter);
     if (iter > maxit) {
-        Rf_error("laplace_approx: reached maxit=%d iterations without converging",
-               maxit);
+        *err = LAPLACE_ERR_MAXIT;
+        return NAN;
     }
 
+    *err = 0;
+    return logp;
+}
+
+
+/* Raise the R error for a code from laplace_approx_core(). Main thread only. */
+void
+laplace_raise(int *err, int maxit)
+{
+    if (err[0] == LAPLACE_ERR_CHOL)
+        Rf_error("laplace_approx: CPU Cholesky factorization failed: %d", err[1]);
+    if (err[0] == LAPLACE_ERR_SOLVE)
+        Rf_error("laplace_approx: CPU Cholesky solve failed");
+    if (err[0] == LAPLACE_ERR_MAXIT)
+        Rf_error("laplace_approx: reached maxit=%d iterations without converging",
+               maxit);
+}
+
+
+double
+laplace_approx_cpu(
+    double a, double b, double c, double paramd,
+    int *x, int *y, int *d, int len,
+    double *U, double *V, double *B, double *sqrtW, double *K, double *A,
+    int maxit)
+{
+    int err[2] = {0, 0};
+    double logp = laplace_approx_core(a, b, c, paramd, x, y, d, len,
+        U, V, B, sqrtW, K, A, maxit, err);
+    if (err[0] != 0)
+        laplace_raise(err, maxit);
     return logp;
 }
 
