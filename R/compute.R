@@ -713,6 +713,37 @@ estimate_somatic_burden <- function(fc, max.s=5000, n.subpops=10, rough.interval
     # WARNING! this is the *callable somatic burden*. if you want an
     # estimate of the total somatic burden genome-wide, there is
     # another function for that provides a better estimate!
+
+    # determine how often a sample of N somatic mutations from the
+    # proper het distribution (germlines) "fits" inside the somatic
+    # candidate distribution.
+    # always try nmut=1-100
+    srange <- c(1:100, seq(101, max.s, length.out=n.subpops))
+    srange <- srange[srange < max.s]
+    # For each N, the fraction of 1000 samples rmultinom(1000, N, prob=g)
+    # that fit under s in every AF bin. Compiled (src/fdr_prior.c), with R's
+    # own multinomial sampler and random number generator, so the draws are
+    # those of the R version (estimate_somatic_burden_r()); rmultinom()
+    # takes N as an integer, truncating it.
+    fraction.embedded <- .Call(C_fdr_prior_fraction_embedded, as.double(fc$g), as.double(fc$s),
+        as.integer(srange), 1000L)
+    # max(c(0,... in some cases, there will be no absolutely no overlap
+    # between hSNP VAFs and somatic VAFs, leading to fraction.embedded=0
+    # for all N.  In this case, return 0 and let the caller decide what
+    # to do.
+    min.burden <- max(c(0, srange[fraction.embedded >= 1 - (1 -
+        rough.interval)/2]))
+    max.burden <- max(c(0, srange[fraction.embedded >= (1 - rough.interval)/2]))
+    c(min=min.burden, max=max.burden)
+}
+
+
+# The R version that estimate_somatic_burden() replaces, kept for the tests
+# that compare the two (and for sim()'s diagnostic plot).
+estimate_somatic_burden_r <- function(fc, max.s=5000, n.subpops=10, rough.interval=0.99) {
+    # WARNING! this is the *callable somatic burden*. if you want an
+    # estimate of the total somatic burden genome-wide, there is
+    # another function for that provides a better estimate!
     sim <- function(n.muts, g, s, n.samples=1000, diagnose=FALSE) {
         samples <- rmultinom(n=n.samples, size=n.muts, prob=g)
         n.pass <- .colSums(samples <= s, m=length(g), n=n.samples)
@@ -799,6 +830,50 @@ fcontrol <- function(germ.df, som.df, bins=20, rough.interval=0.99, eps=0.1, qui
 
     # returns (lower, upper) bound estimates
     approx.ns <- estimate_somatic_burden(fc=list(g=g, s=s),
+        max.s=sum(s), n.subpops=min(sum(s), 100),
+        rough.interval=rough.interval)
+
+    if (!quiet) {
+        cat(sprintf("fcontrol: dp=%d, max.s=%d (%d), n.subpops=%d, min=%d, max=%d\n",
+            germ.df$dp[1], nrow(som.df), sum(s), min(nrow(som.df),100),
+            as.integer(approx.ns[1]), as.integer(approx.ns[2])))
+    }
+    pops <- lapply(approx.ns, function(n) {
+        #        nt <- pmax(n*(g/sum(g))*1*(s > 0), 0.1)
+        nt <- pmax(n*(g/sum(g)), eps)
+        # ensure na > 0, since FDR would be 0 for any alpha for na=0
+        # XXX: the value 0.1 is totally arbitrary and might need to be
+        # more carefully thought out.
+        na <- pmax(s - nt, eps)
+        cbind(nt=nt, na=na)
+    })
+
+    return(list(est.somatic.burden=approx.ns,
+         binmids=as.numeric(names(g)),
+         g=g, s=s, pops=pops))
+}
+
+
+# fcontrol() with the R simulations, for compute_fdr_prior_data_for_candidates_r().
+fcontrol_r <- function(germ.df, som.df, bins=20, rough.interval=0.99, eps=0.1, quiet=FALSE) {
+    germ.afs <- germ.df$af[!is.na(germ.df$af) & germ.df$af > 0]
+    som.afs <- som.df$af[!is.na(som.df$af)]
+    g <- bin_afs(germ.afs, bins=bins)  # counts, not probabilities
+    s <- bin_afs(som.afs, bins=bins)
+
+    # when fcontrol is used on small candidate sets (i.e., when controlling
+    # for depth), there may be several 0 bins in s.
+    #    g <- g*1*(s > 0)
+    # XXX: i don't like this. it doesn't quite match the principle, but
+    # rather addresses a limitation of the heuristic method.
+
+    if (length(s) == 0 || all(g == 0))
+        return(list(est.somatic.burden=c(0, 0),
+             binmids=as.numeric(names(g)),
+             g=g, s=s, pops=NULL))
+
+    # returns (lower, upper) bound estimates
+    approx.ns <- estimate_somatic_burden_r(fc=list(g=g, s=s),
         max.s=sum(s), n.subpops=min(sum(s), 100),
         rough.interval=rough.interval)
 
@@ -914,6 +989,131 @@ compute_fdr_prior_data_for_candidates <- function(candidates, hsnps, bins=20, ra
             if (!quiet) p()
             fcs <- c(fcs, list(fc.max))
         } else {
+            # non-legacy mode gives each depth its own random number stream.
+            # use a special value of NA to signal the last depth bucket
+            hsnps.by.depth <- lapply(c(0:max.dp,NA), function(thisdp) {
+                if (is.na(thisdp)) {
+                    # only the af and dp columns are used, don't copy the whole table
+                    germ.df <- hsnps[dp > max.dp,.(af, dp)]
+                    som.df <- candidates[dp > max.dp,.(af, dp)]
+                } else {
+                    germ.df <- hsnps[dp == thisdp,.(af, dp)]
+                    som.df <- candidates[dp == thisdp,.(af, dp)]
+                }
+                list(germ.df=germ.df, som.df=som.df)
+            })
+
+            # Each depth's simulations use the random number stream that
+            # future_lapply(future.seed=0) gave it when depths ran in future
+            # workers (with_future_seed_streams()); they now run in turn.
+            fcs <- with_future_seed_streams(length(hsnps.by.depth), seed=0, function(i) {
+                thisdp <- hsnps.by.depth[[i]]
+                ret <- fcontrol(germ.df=thisdp$germ.df, som.df=thisdp$som.df, bins=bins, eps=eps, quiet=quiet)
+                if (!quiet) p()
+                ret
+            })
+        }
+    }, enable=TRUE)
+
+    if (!quiet) {
+        cat(sprintf("        profiled hSNP and candidate VAFs at depths %d .. %d\n",
+            0, max.dp))
+    }
+
+    burden <- as.integer(
+        c(sum(sapply(fcs, function(fc) fc$est.somatic.burden[1])),  # min est
+          sum(sapply(fcs, function(fc) fc$est.somatic.burden[2])))  # max est
+    )
+
+    if (!quiet) {
+        cat(sprintf("        estimated callable mutation burden range (%d, %d)\n",
+            burden[1], burden[2]))
+        cat("          -> using MAXIMUM burden\n")
+        cat("        creating true (N_T) and artifact (N_A) count tables based on mutations expected to exist in candidate set..\n")
+    }
+
+    # all necessary data for making NT/NA tables
+    b.vec <- sapply(fcs, function(fc) fc$est.somatic.burden[2])
+    g.tab <- sapply(fcs, function(fc) fc$g)
+    s.tab <- sapply(fcs, function(fc) fc$s)
+
+    nt.tab <- make_nt_tab(list(bins=bins, eps=eps, b.vec=b.vec, g.tab=g.tab, s.tab=s.tab))
+    na.tab <- make_na_tab(list(bins=bins, eps=eps, b.vec=b.vec, g.tab=g.tab, s.tab=s.tab))
+
+    # these tables represent "partially adjusted" scores for leave-one-out (LOO)
+    # calling of germline het SNPs or indels. the basic idea is to mimic a single
+    # germline heterozygous SNP being left out of the germline set and added to
+    # the somatic set. this should (a) increase the total estimated
+    # somatic burden by 1 (i.e., b.vec+1) and (b) increase the somatic candidate
+    # set by 1 as well (s.tab+1).
+    #
+    # (a) is the part that cannot be feasibly recalculated for every hSNP, since
+    #     this is done by simulations
+    # (b) may be slightly confusing because s.tab+1 means adding a new somatic
+    #     site to every VAF bin at every depth. this would indeed be incorrect if
+    #     taken as a whole, but in the case of any particular germline het
+    #     site, only the (VAF, DP) cell in s.tab that matches the germline het
+    #     is used. so adding 1 to the entire table is just a convenient shortcut.
+    ghet.loo.nt.tab <- make_nt_tab(list(bins=bins, eps=eps, b.vec=b.vec+1, g.tab=g.tab, s.tab=s.tab+1))
+    ghet.loo.na.tab <- make_na_tab(list(bins=bins, eps=eps, b.vec=b.vec+1, g.tab=g.tab, s.tab=s.tab+1))
+
+    list(bins=bins, max.dp=max.dp, fcs=fcs, candidates.used=nrow(candidates),
+        hsnps.used=nrow(hsnps), burden=burden,
+        # eps, b.vec, g.tab and s.tab are sufficient to reproduce the final
+        # N_T/N_A tabs nt.tab and na.tab. This can be useful for creating
+        # partially adjusted N_T/N_A scores for hSNPs.
+        eps=eps, b.vec=b.vec, g.tab=g.tab, s.tab=s.tab,
+        nt.tab=nt.tab, na.tab=na.tab,
+        ghet.loo.nt.tab=ghet.loo.nt.tab, ghet.loo.na.tab=ghet.loo.na.tab,
+        mode=ifelse(legacy, 'legacy', 'new'))
+}
+
+
+# The future_lapply() version that compute_fdr_prior_data_for_candidates()
+# replaces, kept for the tests that compare the two. It uses the R
+# simulations (fcontrol_r(), estimate_somatic_burden_r()).
+compute_fdr_prior_data_for_candidates_r <- function(candidates, hsnps, bins=20, random.seed=0, quiet=FALSE, eps=0.1, legacy=FALSE)
+{
+    if (nrow(hsnps) == 0 && nrow(candidates) > 0)
+        stop(paste('0 hsnps provided but', nrow(candidates), 'candidate sites provided'))
+
+    # fcontrol -> estimate_somatic_burden relies on simulations to
+    # estimate the artifact:mutation ratio.
+    if (!quiet) {
+        cat(sprintf("estimating bounds on number of true mutations in candidate set (seed=%d)..\n",
+            random.seed))
+    }
+    withr::local_seed(random.seed, .rng_kind='Mersenne-Twister')
+
+    # split candidates by depth; collapse all depths beyond the 80th
+    # percentile into one bin
+    # if there are no hets, max.dp=0 will just generate some dummy tables.
+    if (nrow(hsnps) > 0)
+        max.dp <- as.integer(quantile(hsnps$dp, prob=0.8))
+    else
+        max.dp <- 0
+
+    progressr::with_progress({
+        if (!quiet) p <- progressr::progressor(along=0:(max.dp+1))
+
+        # future_lapply makes it a little difficult to obtain legacy output because of
+        # different handling of random seeds. it's probably possible to set future
+        # parameters to use a single seed=0 MersenneTwister RNG, but i haven't 
+        # explored that.
+        if (legacy) {
+            fcs <- lapply(c(0:max.dp), function(thisdp) {
+                germ.df <- hsnps[dp == thisdp]
+                som.df <- candidates[dp == thisdp]
+                ret <- fcontrol(germ.df=germ.df, som.df=som.df, bins=bins, eps=eps, quiet=quiet)
+                if (!quiet) p()
+                ret
+            })
+            fc.max <- fcontrol(germ.df=hsnps[dp > max.dp],
+                som.df=candidates[dp > max.dp],
+                bins=bins, eps=eps, quiet=quiet)
+            if (!quiet) p()
+            fcs <- c(fcs, list(fc.max))
+        } else {
             # non-legacy mode just parallelizes this step.  same strategy is used.
             # use a special value of NA to signal the last depth bucket
             hsnps.by.depth <- lapply(c(0:max.dp,NA), function(thisdp) {
@@ -930,7 +1130,7 @@ compute_fdr_prior_data_for_candidates <- function(candidates, hsnps, bins=20, ra
 
             fcs <- future.apply::future_lapply(hsnps.by.depth, function(thisdp) {
                 single_thread_blas(quiet=TRUE)  # forked/multisession workers do not inherit the limit
-                ret <- fcontrol(germ.df=thisdp$germ.df, som.df=thisdp$som.df, bins=bins, eps=eps, quiet=quiet)
+                ret <- fcontrol_r(germ.df=thisdp$germ.df, som.df=thisdp$som.df, bins=bins, eps=eps, quiet=quiet)
                 if (!quiet) p()
                 ret
             },
