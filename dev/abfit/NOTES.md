@@ -51,3 +51,21 @@
 - Effect on mutation calls end to end: needs a working R environment (the scratchpad's R envs lost files in a
   cleanup on 2026-12-18 00:00; rebuilding offline from the package cache failed).
 - Port into r-scan2 (C function returning objective + gradient; optim/L-BFGS or the C BFGS).
+
+## The pipeline's old gradient method on the same cells (2026-12-18, `oldgrad.R`)
+
+`scripts/abmodel_gradient_scatter.R` as written: optim L-BFGS-B, numerical derivatives, b and d on their natural
+scale with parscale c(1, 1000, 1, 10000), 10 random starts. Every start reported convergence (code 0).
+
+| cell | starts reaching the best optimum | other starts | evaluations per start | seconds per start |
+|---|---|---|---|---|
+| neuron3 | 4 of 10 (logp -333090.50) | 6 at logp -333556 to -333601 | 135-486 | 32-98 |
+| neuron31 | 5 of 10 (logp -325645.57) | 5 at -326311 to -326318 | 117-504 | 28-99 |
+| neuron5 | 3 of 10 (logp -299501.59) | 7 at -299852 to -299882 | 126-594 | 29-106 |
+
+- The other starts all end in one second basin: b about 14-17 kb, d about 110-560 kb, logp 350-670 lower.
+- With 10 starts the old method still found the best optimum on these three chromosomes; with only 3-7 of 10
+  starts succeeding, a chromosome where all 10 fail would need P(fail) of 0.5-0.7 per start, to the 10th power
+  (0.1-3%): not enough to explain ~10% failures, so the failing chromosomes likely have a different landscape
+  (e.g. the second basin wins in the screen, or optima on a bound). That needs the server data.
+- New method's random screen (64 points, BFGS from the best 3) avoided the second basin in 9 of 9 runs.
