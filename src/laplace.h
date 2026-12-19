@@ -7,10 +7,10 @@
 #define LAPLACE_ERR_SOLVE 2
 #define LAPLACE_ERR_MAXIT 3
 
-/* Thread-safe: touches no R object. Returns logp, or NAN with err[0] set
+/* kernel: an AB_* code of abkernel.h (AB_GAUSSIAN gives SCAN2's original arithmetic). Thread-safe: touches no R object. Returns logp, or NAN with err[0] set
  * to one of the codes above (err[1] holds the LAPACK info for CHOL). On
  * return B holds the mode of the approximation. */
-double laplace_approx_core(double a, double b, double c, double paramd,
+double laplace_approx_core(int kernel, double a, double b, double c, double paramd,
     int *x, int *y, int *d, int len,
     double *U, double *V, double *B, double *sqrtW, double *K, double *A,
     int maxit, int *err);

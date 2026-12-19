@@ -8,7 +8,8 @@ compute_ab_given_sites_and_training_data(
   sites,
   training.hsnps,
   ab.fits,
-  quiet = FALSE
+  quiet = FALSE,
+  estimator = getOption("scan2.ab.estimator", "auto")
 )
 }
 \arguments{
@@ -23,6 +24,9 @@ sorted by position within each chromosome.}
 \code{ab.fits} slot of a \link[=SCAN2-class]{SCAN2} object).}
 
 \item{quiet}{If \code{FALSE}, report progress and timings.}
+
+\item{estimator}{\code{"auto"}, \code{"kalman"} or \code{"per_site"} (see \code{\link[=abmodel_kernels]{abmodel_kernels()}}). The Kalman estimator
+uses all of \code{training.hsnps} on each chromosome, so pass the whole chromosome's training SNPs.}
 }
 \value{
 A \link[data.table:data.table]{data.table::data.table} with columns \code{gp.mu} and \code{gp.sd}, one

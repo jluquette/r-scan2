@@ -194,9 +194,11 @@ compute_spatial_sensitivity_abmodel <- function(
                 xs[i] <- list(NULL)
                 next
             }
+            # the Kalman estimator uses all of the chromosome's training hSNPs
+            kalman <- abmodel_estimator(ab.fits[chrom,,drop=FALSE]) == 'kalman'
             ab <- compute_ab_given_sites_and_training_data(
                 sites=data.table(chr=as.character(seqnames(gr2)), pos=(end(gr2)+start(gr2)) / 2),
-                training.hsnps=hsnps[first:last,],
+                training.hsnps=if (kalman) hsnps else hsnps[first:last,],
                 ab.fits=ab.fits, quiet=TRUE)
             xs[[i]] <- cbind(data.table(chr=as.character(seqnames(gr2)), start=start(gr2), end=end(gr2)), ab)
         }

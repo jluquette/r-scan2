@@ -164,6 +164,8 @@ get_training_sites_for_abmodel <- function(object, region,
 #'   `c` and `d` and one row per chromosome, named by chromosome (the
 #'   `ab.fits` slot of a [SCAN2][SCAN2-class] object).
 #' @param quiet If `FALSE`, report progress and timings.
+#' @param estimator `"auto"`, `"kalman"` or `"per_site"` (see [abmodel_kernels()]). The Kalman estimator
+#'   uses all of `training.hsnps` on each chromosome, so pass the whole chromosome's training SNPs.
 #' @return A [data.table::data.table] with columns `gp.mu` and `gp.sd`, one
 #'   row per site (see [infer_gp1()]); an empty data.frame with those
 #'   columns if there are no sites.
@@ -177,7 +179,8 @@ get_training_sites_for_abmodel <- function(object, region,
 #' compute_ab_given_sites_and_training_data(sites,
 #'     training.hsnps=get_training_sites_for_abmodel(x, region=NULL),
 #'     ab.fits=x@ab.fits, quiet=TRUE)
-compute_ab_given_sites_and_training_data <- function(sites, training.hsnps, ab.fits, quiet=FALSE)
+compute_ab_given_sites_and_training_data <- function(sites, training.hsnps, ab.fits, quiet=FALSE,
+    estimator=getOption('scan2.ab.estimator', 'auto'))
 {
     # Splitting by chromosome is not for parallelization; the AB model
     # is fit separately for each chromosome and thus applies different
@@ -187,8 +190,11 @@ compute_ab_given_sites_and_training_data <- function(sites, training.hsnps, ab.f
         if (!quiet)
             cat(sprintf("inferring AB for %d sites on %s:%d-%d\n", 
                 nrow(sites), chrom, as.integer(min(sites$pos)), as.integer(max(sites$pos))))
-        time.elapsed <- system.time(z <- infer_gp1(ssnvs=sites, fit=ab.fit,
-            hsnps=hsnps, flank=1e5, verbose=!quiet))
+        time.elapsed <- system.time(z <- if (abmodel_estimator(ab.fit, estimator) == 'kalman') {
+            infer_gp_kalman(ssnvs=sites, fit=ab.fit, hsnps=hsnps)
+        } else {
+            infer_gp1(ssnvs=sites, fit=ab.fit, hsnps=hsnps, flank=1e5, verbose=!quiet)
+        })
         if (!quiet) print(time.elapsed)
         # z is a matrix
         as.data.table(z)
@@ -239,7 +245,8 @@ compute_ab_given_sites_and_training_data <- function(sites, training.hsnps, ab.f
 # non-overlapping GRanges with seqlengths. Returns a data.table with gp.mu and
 # gp.sd, one row per site.
 compute_ab_estimates_by_tile <- function(sites, tiles, integrated.table.path,
-    single.cell.id, ab.fits, flanks.to.try=10^(5:8), quiet=FALSE)
+    single.cell.id, ab.fits, flanks.to.try=10^(5:8), quiet=FALSE,
+    estimator=getOption('scan2.ab.estimator', 'auto'))
 {
     n <- nrow(sites)
     gp.mu <- rep(NA_real_, n)
@@ -257,6 +264,17 @@ compute_ab_estimates_by_tile <- function(sites, tiles, integrated.table.path,
                 seqinfo=GenomeInfoDb::seqinfo(tiles)),
             quiet=quiet)
         hpos <- hsnps$pos
+        if (abmodel_estimator(ab.fits[chrom,,drop=FALSE], estimator) == 'kalman') {
+            # one Kalman smoother pass over the whole chromosome: no tiles, no flanks
+            if (nrow(hsnps) < 2)
+                stop(sprintf("%d training hSNPs on chromosome %s, need at least 2", nrow(hsnps), chrom))
+            ab <- compute_ab_given_sites_and_training_data(sites=sites[site.idx,],
+                training.hsnps=hsnps, ab.fits=ab.fits, quiet=quiet, estimator='kalman')
+            gp.mu[site.idx] <- ab$gp.mu
+            gp.sd[site.idx] <- ab$gp.sd
+            done[site.idx] <- TRUE
+            next
+        }
         chrom.tiles <- tiles[as.character(GenomicRanges::seqnames(tiles)) == chrom]
         chrom.tiles <- chrom.tiles[order(GenomicRanges::start(chrom.tiles))]
         for (i in seq_along(chrom.tiles)) {

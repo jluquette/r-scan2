@@ -19,7 +19,8 @@ abmodel_fit_one_chrom(
   alim = c(-7, 2),
   blim = c(2, 4),
   clim = c(-7, 2),
-  dlim = c(2, 6)
+  dlim = c(2, 6),
+  kernel = "gaussian"
 )
 }
 \arguments{
@@ -105,11 +106,16 @@ Other allele balance model: gaussian process fitting:
 \code{\link[=K_func]{K_func()}},
 \code{\link[=abmodel_approx_ctx]{abmodel_approx_ctx()}},
 \code{\link[=abmodel_downsample_hsnps]{abmodel_downsample_hsnps()}},
+\code{\link[=abmodel_fit_gradient]{abmodel_fit_gradient()}},
+\code{\link[=abmodel_kernels]{abmodel_kernels()}},
+\code{\link[=abmodel_logq]{abmodel_logq()}},
+\code{\link[=abmodel_mode]{abmodel_mode()}},
 \code{\link[=abmodel_refine_parameter_space]{abmodel_refine_parameter_space()}},
 \code{\link[=abmodel_sample]{abmodel_sample()}},
 \code{\link[=abmodel_shrink_parameter_space]{abmodel_shrink_parameter_space()}},
 \code{\link[=alg3_2_2]{alg3_2_2()}},
-\code{\link[=infer_gp_block]{infer_gp_block()}}
+\code{\link[=infer_gp_block]{infer_gp_block()}},
+\code{\link[=infer_gp_kalman]{infer_gp_kalman()}}
 }
 \concept{allele balance model: gaussian process fitting}
 \keyword{internal}

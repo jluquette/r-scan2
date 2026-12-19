@@ -580,7 +580,8 @@ setMethod("ab_fits", "list", function(x, type=c('chromosome', 'mean'), keep.cols
 helper_ab_fits <- function(ab.params, single.cell, type=c('chromosome', 'mean'), sex.chroms=c(), keep.cols=FALSE) {
     type <- match.arg(type)
     if (type == 'mean') {
-        ret <- t(colMeans(ab.params[!(rownames(ab.params) %in% sex.chroms),]))
+        num <- intersect(c('a', 'b', 'c', 'd', 'logp'), colnames(ab.params))
+        ret <- t(colMeans(ab.params[!(rownames(ab.params) %in% sex.chroms), num]))
     } else if (type == 'chromosome') {
         ret <- data.frame(chromosome=rownames(ab.params), ab.params[,c('a', 'b', 'c', 'd')])
     }
