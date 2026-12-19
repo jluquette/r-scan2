@@ -590,7 +590,7 @@ mut_model_tables <- function(dp, gp.mu, gp.sd) {
 #'     gp.mu=c(0, 0.5, -1), gp.sd=c(0.5, 0.5, 1), verbose=FALSE)
 compute_pvs_and_betas <- function(altreads, dp, gp.mu, gp.sd, verbose=TRUE,
     n.threads=getOption('scan2.threads', 1L)) {
-    # Compiled and threaded (src/mut_models.c), identical to
+    # Compiled and threaded (libscantk: src/libscantk/src/mut_models.c), identical to
     # compute_pvs_and_betas_r(). Sites with missing or out-of-range values,
     # and any whose result is not finite, are computed by the R version so
     # that NA handling is exactly R's.

@@ -454,7 +454,7 @@ abmodel_sample <- function(n=1000, alim=c(-7,2), blim=c(2,4), clim=c(-7,2), dlim
 }
 
 
-# must match the kernel function in src/laplace.c
+# must match the kernel function in src/libscantk/src/laplace.c
 
 #' Covariance function of the allele balance model
 #'
@@ -736,7 +736,7 @@ infer_gp <- function(ssnvs, fit, hsnps, chunk=2500, flank=1e5, max.hsnps=150,
 infer_gp1 <- function(ssnvs, fit, hsnps, flank=1e5, max.hsnps=150,
     verbose=FALSE, n.threads=getOption('scan2.threads', 1L))
 {
-    # Compiled and threaded (src/infer_gp.c); gives results identical to
+    # Compiled and threaded (libscantk: src/libscantk/src/infer_gp.c); gives results identical to
     # infer_gp1_r(), the R implementation run with single-threaded BLAS (as
     # the pipeline runs it), for any number of threads. Its own BLAS calls
     # are always single-threaded.

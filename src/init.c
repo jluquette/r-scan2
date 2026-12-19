@@ -34,7 +34,10 @@ static const R_CallMethodDef CallEntries[] = {
     {NULL, NULL, 0}
 };
 
+extern void scantk_r_init(void);
+
 void R_init_scan2(DllInfo *dll) {
+    scantk_r_init();
     R_registerRoutines(dll, NULL, CallEntries, NULL, NULL);
     R_useDynamicSymbols(dll, FALSE);
 }

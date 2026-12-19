@@ -1,5 +1,5 @@
 # infer_gp1() and compute_pvs_and_betas() run compiled and threaded
-# (src/infer_gp.c, src/mut_models.c); they must give results identical to
+# (libscantk: src/libscantk/src/infer_gp.c, mut_models.c); they must give results identical to
 # infer_gp1_r() and compute_pvs_and_betas_r(), the R implementations, for
 # any number of threads.
 
