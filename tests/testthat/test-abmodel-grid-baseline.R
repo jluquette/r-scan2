@@ -2,7 +2,9 @@
 # must reproduce the original r-scan2 1.2.13 grid fit exactly: the final fit and
 # every sampled log-likelihood. See data-raw/grid_fit_baseline. 1.2.13 was run on
 # x86-64 macOS and x86-64 Linux: their math libraries round a few log-likelihoods
-# differently in the last bit, so each has its own baseline. The RNG state left
+# differently in the last bit, so each has its own baseline. Coverage builds
+# (covr sets R_COVR=true) compile without optimization, which also moves the
+# last bit, so they compare with a tolerance. The RNG state left
 # afterward is not compared: it depends on the future.apply version (1.20, which
 # recorded the baseline, and 1.21 leave it in different places) even though both
 # draw the same numbers for the fit.
@@ -22,7 +24,9 @@ test_that("the grid-search AB fit reproduces r-scan2 1.2.13", {
     fit <- as.data.frame(r$fit)
     samples <- lapply(r$refine.records, function(x) as.data.frame(x$logp.samples))
     expect_identical(length(samples), length(base$logp.samples))
-    if (is_x86_64() && (linux || identical(Sys.info()[['sysname']], 'Darwin'))) {
+    exact <- is_x86_64() && (linux || identical(Sys.info()[['sysname']], 'Darwin')) &&
+        !identical(Sys.getenv('R_COVR'), 'true')
+    if (exact) {
         expect_identical(fit, base$fit)
         expect_identical(samples, base$logp.samples)
     } else {
