@@ -359,6 +359,7 @@ int main(int argc, char **argv) {
         const double dt = now() - t0;
         printf("fit2 %d random + BFGS from best %d: logp %.4f a %.4f b %.1f c %.4f d %.1f; time %.2f s; evaluations %ld random + %ld BFGS\n",
                NR, NT, best, bth[0], pow(10, bth[1]), bth[2], pow(10, bth[3]), dt, e_rand, n_evals - e_rand);
+        printf("params\t%.17g\t%.17g\t%.17g\t%.17g\t%.17g\n", bth[0], pow(10, bth[1]), bth[2], pow(10, bth[3]), best);
         return 0;
     }
     return 1;

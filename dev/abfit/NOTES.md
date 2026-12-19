@@ -69,3 +69,17 @@ scale with parscale c(1, 1000, 1, 10000), 10 random starts. Every start reported
   (0.1-3%): not enough to explain ~10% failures, so the failing chromosomes likely have a different landscape
   (e.g. the second basin wins in the screen, or optima on a bound). That needs the server data.
 - New method's random screen (64 points, BFGS from the best 3) avoided the second basin in 9 of 9 runs.
+
+## Effect on calls (2026-12-18, `e2e/`)
+
+AB estimates and models, AB-model sensitivity covariates and genotyping rerun on the 4643 run (chr22, three MDA
+neurons) twice through the modernized package: once with the grid fit (baseline), once with the gradient fit
+(`fit2`, 64 random + BFGS from best 3). Full table in `e2e/cmp2.txt`.
+
+- Calls: identical (3, 3 and 6 passing SNVs; no indels). A weak test: chr22 has few calls.
+- Training-site passes (the sensitivity numerator): differ by 0-2 of about 5,500 SNV sites and 0 indel sites.
+- Burden: identical to two decimals.
+- AB values: ab up to 1.1e-3, gp.mu up to 6.5e-3; lysis/mda p-values up to 0.36 at single sites, which moves
+  FDRs by up to 0.25 at single sites without changing any call.
+- Baseline check: the grid rerun reproduces the old run's ab/gp to 1e-8 (the old run used multithreaded BLAS);
+  nt/na and the FDRs differ at 12-274 sites, as in the README's tiling note, with no call changes.
