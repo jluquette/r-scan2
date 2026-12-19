@@ -22,7 +22,13 @@ compute_ab_fits(
   alim = c(-7, 2),
   blim = c(2, 4),
   clim = c(-7, 2),
-  dlim = c(2, 6)
+  dlim = c(2, 6),
+  mode = "modern",
+  method = NULL,
+  likelihood = NULL,
+  kernel = NULL,
+  gradient.search = c("thorough", "fast"),
+  gradient.runs = NULL
 )
 
 # S4 method for class 'SCAN2'
@@ -39,7 +45,13 @@ compute_ab_fits(
   alim = c(-7, 2),
   blim = c(2, 4),
   clim = c(-7, 2),
-  dlim = c(2, 6)
+  dlim = c(2, 6),
+  mode = "modern",
+  method = NULL,
+  likelihood = NULL,
+  kernel = NULL,
+  gradient.search = c("thorough", "fast"),
+  gradient.runs = NULL
 )
 ```
 
@@ -91,6 +103,27 @@ compute_ab_fits(
 
   Starting bounds (length-2 vectors) of the a, b, c and d parameters, on
   the log10 scale for b and d. Currently ignored.
+
+- mode, method, likelihood, kernel:
+
+  The fit's mode (see
+  [`abmodel_mode()`](https://jluquette.github.io/r-scan2/reference/abmodel_mode.md)):
+  `"modern"` (the default) fits by gradient descent on the
+  whole-chromosome Kalman likelihood with the Matern-5/2 kernel;
+  `"legacy"` is SCAN2's original grid search; `method`, `likelihood` and
+  `kernel` override single parts of the mode. The grid-search arguments
+  (`logp.samples.per.step`, `refine.n.steps`, `refine.top.n`) apply only
+  to the grid search, and `n.tiles`, `hsnp.tilesize` only to the tiles
+  likelihood.
+
+- gradient.search, gradient.runs:
+
+  Size of the gradient descent's search for starting points with the
+  Kalman likelihood (`"thorough"`, the default, or `"fast"`) and the
+  number of independent runs per chromosome (`NULL`: from the search
+  size); see
+  [`abmodel_fit_gradient()`](https://jluquette.github.io/r-scan2/reference/abmodel_fit_gradient.md).
+  Gradient descent only.
 
 ## Value
 

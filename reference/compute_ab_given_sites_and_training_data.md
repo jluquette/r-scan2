@@ -13,7 +13,8 @@ compute_ab_given_sites_and_training_data(
   sites,
   training.hsnps,
   ab.fits,
-  quiet = FALSE
+  quiet = FALSE,
+  estimator = getOption("scan2.ab.estimator", "auto")
 )
 ```
 
@@ -39,6 +40,13 @@ compute_ab_given_sites_and_training_data(
 - quiet:
 
   If `FALSE`, report progress and timings.
+
+- estimator:
+
+  `"auto"`, `"kalman"` or `"per_site"` (see
+  [`abmodel_kernels()`](https://jluquette.github.io/r-scan2/reference/abmodel_kernels.md)).
+  The Kalman estimator uses all of `training.hsnps` on each chromosome,
+  so pass the whole chromosome's training SNPs.
 
 ## Value
 

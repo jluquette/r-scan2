@@ -48,7 +48,8 @@ using each chromosome's fitted model parameters. Used by
 <span>  <span class="va">sites</span>,</span>
 <span>  <span class="va">training.hsnps</span>,</span>
 <span>  <span class="va">ab.fits</span>,</span>
-<span>  quiet <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  quiet <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  estimator <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">getOption</a></span><span class="op">(</span><span class="st">"scan2.ab.estimator"</span>, <span class="st">"auto"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -74,6 +75,11 @@ sorted by position within each chromosome.</p></dd>
 
 <dt id="arg-quiet">quiet<a class="anchor" aria-label="anchor" href="#arg-quiet"></a></dt>
 <dd><p>If <code>FALSE</code>, report progress and timings.</p></dd>
+
+
+<dt id="arg-estimator">estimator<a class="anchor" aria-label="anchor" href="#arg-estimator"></a></dt>
+<dd><p><code>"auto"</code>, <code>"kalman"</code> or <code>"per_site"</code> (see <code><a href="abmodel_kernels.html">abmodel_kernels()</a></code>). The Kalman estimator
+uses all of <code>training.hsnps</code> on each chromosome, so pass the whole chromosome's training SNPs.</p></dd>
 
 </dl></div>
     <div class="section level2">

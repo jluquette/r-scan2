@@ -66,5 +66,5 @@ f <- function() {
 f()
 #> [1] 1
 RhpcBLASctl::omp_get_max_threads()       # restored
-#> [1] 4
+#> [1] 1
 ```

@@ -65,7 +65,8 @@ become the <code>ab.fits</code> slot of a <a href="SCAN2-class.html">SCAN2</a> o
 <span>  alim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">7</span>, <span class="fl">2</span><span class="op">)</span>,</span>
 <span>  blim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">4</span><span class="op">)</span>,</span>
 <span>  clim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">7</span>, <span class="fl">2</span><span class="op">)</span>,</span>
-<span>  dlim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">6</span><span class="op">)</span></span>
+<span>  dlim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">6</span><span class="op">)</span>,</span>
+<span>  kernel <span class="op">=</span> <span class="st">"gaussian"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -164,11 +165,16 @@ author.</p>
 <code><a href="K_func.html">K_func()</a></code>,
 <code><a href="abmodel_approx_logp.html">abmodel_approx_ctx()</a></code>,
 <code><a href="abmodel_downsample_hsnps.html">abmodel_downsample_hsnps()</a></code>,
+<code><a href="abmodel_fit_gradient.html">abmodel_fit_gradient()</a></code>,
+<code><a href="abmodel_kernels.html">abmodel_kernels()</a></code>,
+<code><a href="abmodel_logq.html">abmodel_logq()</a></code>,
+<code><a href="abmodel_mode.html">abmodel_mode()</a></code>,
 <code><a href="abmodel_refine_parameter_space.html">abmodel_refine_parameter_space()</a></code>,
 <code><a href="abmodel_sample.html">abmodel_sample()</a></code>,
 <code><a href="abmodel_shrink_parameter_space.html">abmodel_shrink_parameter_space()</a></code>,
 <code><a href="alg3_2_2.html">alg3_2_2()</a></code>,
-<code><a href="infer_gp1.html">infer_gp_block()</a></code></p></div>
+<code><a href="infer_gp1.html">infer_gp_block()</a></code>,
+<code><a href="infer_gp_kalman.html">infer_gp_kalman()</a></code></p></div>
     </div>
 
     <div class="section level2">

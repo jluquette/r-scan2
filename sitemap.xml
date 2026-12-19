@@ -10,7 +10,11 @@
 <url><loc>https://jluquette.github.io/r-scan2/reference/abmodel_approx_logp.html</loc></url>
 <url><loc>https://jluquette.github.io/r-scan2/reference/abmodel_cov.html</loc></url>
 <url><loc>https://jluquette.github.io/r-scan2/reference/abmodel_downsample_hsnps.html</loc></url>
+<url><loc>https://jluquette.github.io/r-scan2/reference/abmodel_fit_gradient.html</loc></url>
 <url><loc>https://jluquette.github.io/r-scan2/reference/abmodel_fit_one_chrom.html</loc></url>
+<url><loc>https://jluquette.github.io/r-scan2/reference/abmodel_kernels.html</loc></url>
+<url><loc>https://jluquette.github.io/r-scan2/reference/abmodel_logq.html</loc></url>
+<url><loc>https://jluquette.github.io/r-scan2/reference/abmodel_mode.html</loc></url>
 <url><loc>https://jluquette.github.io/r-scan2/reference/abmodel_refine_parameter_space.html</loc></url>
 <url><loc>https://jluquette.github.io/r-scan2/reference/abmodel_sample.html</loc></url>
 <url><loc>https://jluquette.github.io/r-scan2/reference/abmodel_shrink_parameter_space.html</loc></url>
@@ -92,6 +96,7 @@
 <url><loc>https://jluquette.github.io/r-scan2/reference/haploid_chroms.html</loc></url>
 <url><loc>https://jluquette.github.io/r-scan2/reference/index.html</loc></url>
 <url><loc>https://jluquette.github.io/r-scan2/reference/infer_gp1.html</loc></url>
+<url><loc>https://jluquette.github.io/r-scan2/reference/infer_gp_kalman.html</loc></url>
 <url><loc>https://jluquette.github.io/r-scan2/reference/join_phased_hsnps.html</loc></url>
 <url><loc>https://jluquette.github.io/r-scan2/reference/load_summary.html</loc></url>
 <url><loc>https://jluquette.github.io/r-scan2/reference/make_callable_regions.html</loc></url>

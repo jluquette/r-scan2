@@ -12,7 +12,16 @@ working memory it needs.
 ``` r
 abmodel_approx_ctx(x, y, d, hsnp.chunksize = 100)
 
-abmodel_approx_logp(a, b, c, d, ctx, max.it = 50L, verbose = FALSE)
+abmodel_approx_logp(
+  a,
+  b,
+  c,
+  d,
+  ctx,
+  max.it = 50L,
+  verbose = FALSE,
+  kernel = "gaussian"
+)
 ```
 
 ## Arguments
@@ -83,12 +92,17 @@ author.
 Other allele balance model: gaussian process fitting:
 [`K_func()`](https://jluquette.github.io/r-scan2/reference/K_func.md),
 [`abmodel_downsample_hsnps()`](https://jluquette.github.io/r-scan2/reference/abmodel_downsample_hsnps.md),
+[`abmodel_fit_gradient()`](https://jluquette.github.io/r-scan2/reference/abmodel_fit_gradient.md),
 [`abmodel_fit_one_chrom()`](https://jluquette.github.io/r-scan2/reference/abmodel_fit_one_chrom.md),
+[`abmodel_kernels()`](https://jluquette.github.io/r-scan2/reference/abmodel_kernels.md),
+[`abmodel_logq()`](https://jluquette.github.io/r-scan2/reference/abmodel_logq.md),
+[`abmodel_mode()`](https://jluquette.github.io/r-scan2/reference/abmodel_mode.md),
 [`abmodel_refine_parameter_space()`](https://jluquette.github.io/r-scan2/reference/abmodel_refine_parameter_space.md),
 [`abmodel_sample()`](https://jluquette.github.io/r-scan2/reference/abmodel_sample.md),
 [`abmodel_shrink_parameter_space()`](https://jluquette.github.io/r-scan2/reference/abmodel_shrink_parameter_space.md),
 [`alg3_2_2()`](https://jluquette.github.io/r-scan2/reference/alg3_2_2.md),
-[`infer_gp_block()`](https://jluquette.github.io/r-scan2/reference/infer_gp1.md)
+[`infer_gp_block()`](https://jluquette.github.io/r-scan2/reference/infer_gp1.md),
+[`infer_gp_kalman()`](https://jluquette.github.io/r-scan2/reference/infer_gp_kalman.md)
 
 ## Examples
 
