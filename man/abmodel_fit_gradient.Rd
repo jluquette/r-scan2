@@ -9,9 +9,10 @@ abmodel_fit_gradient(
   hsnps,
   likelihood = c("kalman", "tiles"),
   kernel = "matern52",
+  search = c("thorough", "fast"),
   n.random = NULL,
   n.best = NULL,
-  n.runs = 3,
+  n.runs = NULL,
   seed = 1,
   n.threads = scan2_threads(),
   maxit = 200L
@@ -27,9 +28,10 @@ abmodel_fit_one_chrom_gradient(
   hsnp.tilesize = 100,
   n.tiles = 250,
   hsnp.tile.downsample.seed = 1,
+  search = c("thorough", "fast"),
   n.random = NULL,
   n.best = NULL,
-  n.runs = 3,
+  n.runs = NULL,
   seed = 1,
   n.threads = scan2_threads()
 )
@@ -41,6 +43,10 @@ abmodel_fit_one_chrom_gradient(
 \item{likelihood}{\code{"kalman"} or \code{"tiles"}.}
 
 \item{kernel}{One of \code{\link[=abmodel_kernels]{abmodel_kernels()}}.}
+
+\item{search}{How widely each run searches for starting points with the Kalman likelihood:
+\code{"thorough"} or \code{"fast"} (see Details). Ignored with the tiles likelihood, and for each of \code{n.random},
+\code{n.best}, \code{n.runs} that is given.}
 
 \item{n.random, n.best}{Random parameter sets per run, and BFGS starts per run. \code{NULL}: from \code{search}
 (256 and 5 thorough, 64 and 3 fast; 256 and 5 for tiles).}
@@ -70,10 +76,6 @@ of the likelihood approximation.}
 SNPs.}
 
 \item{hsnp.tile.downsample.seed}{Random seed for choosing tiles.}
-
-\item{search}{How widely each run searches for starting points with the Kalman likelihood:
-\code{"thorough"} or \code{"fast"} (see Details). Ignored with the tiles likelihood, and for each of \code{n.random},
-\code{n.best}, \code{n.runs} that is given.}
 }
 \value{
 A list: \code{fit}, a one-row data.frame of \code{a}, \code{b}, \code{c}, \code{d}, \code{logp} (the log-likelihood with

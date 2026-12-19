@@ -23,7 +23,8 @@ compute_ab_fits(
   method = NULL,
   likelihood = NULL,
   kernel = NULL,
-  gradient.runs = 3
+  gradient.search = c("thorough", "fast"),
+  gradient.runs = NULL
 )
 
 \S4method{compute_ab_fits}{SCAN2}(
@@ -44,7 +45,8 @@ compute_ab_fits(
   method = NULL,
   likelihood = NULL,
   kernel = NULL,
-  gradient.runs = 3
+  gradient.search = c("thorough", "fast"),
+  gradient.runs = NULL
 )
 }
 \arguments{
