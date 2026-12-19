@@ -8,6 +8,7 @@ a <- commandArgs(TRUE); old.dir <- a[1]; cell <- a[2]; out <- a[4]; n.cores <- a
 dir.create(out, showWarnings=FALSE, recursive=TRUE)
 suppressMessages({ library(scan2); library(future) })
 plan(multicore, workers=n.cores)
+if (nzchar(Sys.getenv("KALMAN_BIN"))) source(file.path(dirname(sub("--file=", "", grep("--file=", commandArgs(FALSE), value=TRUE))), "kalman_override.R"))
 old <- function(...) file.path(old.dir, ...); new <- function(...) file.path(out, ...)
 restrict_to_chrom <- function(object, chrom) {
     object@analysis.regions <- object@analysis.regions[GenomeInfoDb::seqnames(object@analysis.regions) %in% chrom,]

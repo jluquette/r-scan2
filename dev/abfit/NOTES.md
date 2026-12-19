@@ -83,3 +83,40 @@ neurons) twice through the modernized package: once with the grid fit (baseline)
   FDRs by up to 0.25 at single sites without changing any call.
 - Baseline check: the grid rerun reproduces the old run's ab/gp to 1e-8 (the old run used multithreaded BLAS);
   nt/na and the FDRs differ at 12-274 sites, as in the README's tiling note, with no call changes.
+
+## Kalman filter: whole-chromosome Matern fits and AB estimates (2026-12-19, `kalman.c`)
+
+Joe's direction: default kernel Matern-5/2 (the smoothest, closest to the Gaussian, to keep output close to the
+old model), with nu = 1/2, 3/2 selectable (`KALMAN_NU=1|3|5`) so the kernel can be chosen from the data later.
+
+`kalman.c`: the same binomial-logit GP, kernel = sum of two Matern components (amplitudes exp(a), exp(c); lengths
+b, d), written as a linear state-space model (state size 2 x (nu + 1/2)). Laplace approximation with each Newton
+step a Kalman filter + RTS smoother on pseudo-observations f + g/W (noise 1/W); log q from the Kalman likelihood.
+Gradient: the explicit term and the implicit (mode-shift) term, each by central differences of fixed-data passes
+(8 extra passes). BFGS as in `abgp.c`. `predict` gives the posterior mean and sd at every row, plus leave-one-out
+mean and sd at observed rows (the row's own pseudo-observation removed: the cavity). O(n) in time and memory.
+Build: `cc -O2 -Wall -o kalman kalman.c -framework Accelerate`.
+
+Validation:
+- log q equals dense Laplace (R&W Alg. 3.1, same Matern kernel) to all 6 printed decimals, for nu = 1/2, 3/2,
+  5/2, on the 250 tiles of 4643_neuron3 chr22 and on a 3,000-hSNP untiled window (also equals `abgp` with
+  `ABGP_KERNEL`).
+- Gradient equals central differences of log q to about 1e-7 relative, all three kernels, tiles and whole chr22.
+  (The implicit term's sign follows from df/dtheta being taken with the pseudo-observations fixed; it was
+  first written with the wrong sign and caught by this check.)
+- Cavity leave-one-out vs refitting without the hSNP (3 rows): mean differs by 1e-5 to 6e-3, sd by up to 3% of sd.
+  Exact leave-one-out for every hSNP would be O(n^2).
+
+- 4643 chr22, Matern-5/2, three starts (grid fit converted, (-1, 300, 0.5, 30000), (-2, 1000, 0.5, 1e5)): all
+  three agree to 1e-8 in logp for each of the 3 cells; 6-7 s each.
+
+End-to-end on 4643 chr22 (`e2e/kalman_override.R`, `e2e/cmp3.R`, `e2e/cmp3.txt`): `infer_gp1` replaced by the
+Kalman `predict` on the whole chromosome's training hSNPs (Matern-5/2 parameters fitted above; leave-one-out at
+training hSNPs as before), used for the AB estimates, the AB sensitivity covariates and genotyping.
+- AB at all sites vs the grid run: correlation 0.998; |ab diff| median 0.005, max 0.13-0.16. Somatic candidates
+  (1,531): median 0.005-0.006, 90th percentile 0.023-0.025. p-values and FDRs correlate 0.986-0.9998.
+- Calls: 13 of 14 identical. Lost: 4643_neuron5 22:27142868 G>C, lysis.fdr 0.00999 (grid) vs 0.01007 (Kalman)
+  at a cutoff of 0.01 (AB 0.197 vs 0.194). The burden change for neuron5 (4626 -> 3701) is that one call of 6.
+- training.pass differs by 1-12 of about 5,500 SNVs and 2-3 of about 480 indels.
+- Time (R calling the program once per tile, each call refitting the whole chromosome's mode): AB estimates
+  241 -> 46 s, sensitivity covariates 118 -> 6 s per cell. A single pass per chromosome would take ~0.3 s.
