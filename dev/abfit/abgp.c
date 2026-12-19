@@ -212,6 +212,15 @@ static double total(const double *th, double *grad, int exact_scan2) {
 
 static double urand(void) { return (double) random() / 2147483648.0; }
 
+/* fit3: keep parameters inside the grid search's starting box [LO, HI] (projected BFGS) */
+static int hard = 0;
+static void clamp(double *th) { if (hard) for (int p = 0; p < 4; p++) th[p] = fmin(HI[p], fmax(LO[p], th[p])); }
+/* zero the components of v that would push th out of the box (v is an ascent direction or the gradient) */
+static void project(const double *th, double *v) {
+    if (hard) for (int p = 0; p < 4; p++)
+        if ((th[p] <= LO[p] + 1e-12 && v[p] < 0) || (th[p] >= HI[p] - 1e-12 && v[p] > 0)) v[p] = 0;
+}
+
 static int inbox(const double *th) {
     for (int p = 0; p < 4; p++) if (th[p] < LO[p] - 1 || th[p] > HI[p] + 1) return 0;
     return 1;
@@ -226,14 +235,18 @@ static double bfgs(double *th, int maxit, int verbose) {
     for (int it = 0; it < maxit; it++) {
         /* minimise -v: gradient of -v is -g; direction = H g */
         for (int i = 0; i < 4; i++) { dir[i] = 0; for (int j = 0; j < 4; j++) dir[i] += H[i * 4 + j] * g[j]; }
+        project(th, dir);
         double slope = 0; for (int i = 0; i < 4; i++) slope += dir[i] * g[i];
         if (slope <= 0) { for (int i = 0; i < 16; i++) H[i] = (i % 5 == 0) ? 1e-6 : 0; continue; }
         double step = 1, vn = NAN;
         for (int ls = 0; ls < 30; ls++) {
             for (int i = 0; i < 4; i++) thn[i] = th[i] + step * dir[i];
+            clamp(thn);
+            double sl = slope;   /* with clipping, use the actual step for the Armijo test */
+            if (hard) { sl = 0; for (int i = 0; i < 4; i++) sl += (thn[i] - th[i]) * g[i]; sl /= step; }
             if (inbox(thn)) {
                 vn = total(thn, gn, 0);
-                if (!isnan(vn) && vn >= v + 1e-4 * step * slope) break;
+                if (!isnan(vn) && vn >= v + 1e-4 * step * sl) break;
             }
             step *= 0.5; vn = NAN;
         }
@@ -253,7 +266,8 @@ static double bfgs(double *th, int maxit, int verbose) {
         }
         const double dv = vn - v;
         memcpy(th, thn, sizeof thn); memcpy(g, gn, sizeof gn); v = vn;
-        double gmax = 0; for (int i = 0; i < 4; i++) gmax = fmax(gmax, fabs(g[i]));
+        double pg[4]; memcpy(pg, g, sizeof pg); project(th, pg);
+        double gmax = 0; for (int i = 0; i < 4; i++) gmax = fmax(gmax, fabs(pg[i]));
         if (verbose)
             fprintf(stderr, "  it %2d logp %.4f a %.4f lb %.4f c %.4f ld %.4f |g| %.3g\n", it, v, th[0], th[1], th[2], th[3], gmax);
         if (dv < 1e-6 * fabs(v) * 1e-3 && gmax < 1e-2) break;
@@ -331,6 +345,7 @@ int main(int argc, char **argv) {
         printf("allele balance at %ld training SNPs: mean |difference| %.2e, max %.2e\n", n, sum / n, mx);
         return 0;
     }
+    if (!strcmp(argv[1], "fit3")) { hard = 1; argv[1] = "fit2"; }
     if (!strcmp(argv[1], "fit2")) {
         /* NR random points (SCAN2's objective, cheap Newton from 0), then BFGS from the best NT of them */
         const int NR = atoi(argv[3]), NT = atoi(argv[4]); srandom(atoi(argv[5]));
