@@ -30,6 +30,19 @@ typedef struct {
     int have_f;
 } Tile;
 
+/* kernel shape of both components (ABGP_KERNEL): 0 SCAN2's Gaussian exp(-r^2/l^2); 1, 3, 5: Matern nu = 1/2,
+ * 3/2, 5/2 with s = sqrt(2 nu) r / l. kern() returns k/amplitude and, in *dl, d(k/amplitude)/d log10(l). */
+static int kernel = 0;
+static inline double kern(double r, double l, double *dl) {
+    const double ar = fabs(r);
+    switch (kernel) {
+    case 1: { const double s = ar / l, e = exp(-s); *dl = e * s * M_LN10; return e; }
+    case 3: { const double s = sqrt(3.0) * ar / l, e = exp(-s); *dl = e * s * s * M_LN10; return (1 + s) * e; }
+    case 5: { const double s = sqrt(5.0) * ar / l, e = exp(-s); *dl = e * s * s * (1 + s) / 3 * M_LN10; return (1 + s + s * s / 3) * e; }
+    default: { const double q = r * r / (l * l), e = exp(-q); *dl = e * 2 * q * M_LN10; return e; }
+    }
+}
+
 static Tile *tiles;
 static int ntiles;
 static long n_evals, n_newton;
@@ -78,13 +91,17 @@ static double now(void) {
 static double tile_logp(Tile *T, const double *th, double *grad, int exact_scan2) {
     const int n = T->n;
     const double a = th[0], b = pow(10, th[1]), c = th[2], dd = pow(10, th[3]);
-    double K[128 * 128], K1[128 * 128], K2[128 * 128], L[128 * 128], M[128 * 128];
+    static double K[128 * 128], K1[128 * 128], K2[128 * 128], L[128 * 128], M[128 * 128], D1[128 * 128], D2[128 * 128];
     double f[128], sw[128], g[128], bvec[128], u[128], av[128];
     const double ea = exp(a), ec = exp(c);
     for (int j = 0; j < n; j++) {
         for (int i = j; i < n; i++) {
             const double r = T->x[i] - T->x[j], r2 = r * r;
-            const double k1 = ea * exp(-r2 / (b * b)), k2 = ec * exp(-r2 / (dd * dd));
+            double d1, d2;
+            const double k1 = ea * kern(r, b, &d1), k2 = ec * kern(r, dd, &d2);
+            (void) r2;
+            D1[i + j * n] = D1[j + i * n] = ea * d1;
+            D2[i + j * n] = D2[j + i * n] = ec * d2;
             K1[i + j * n] = K1[j + i * n] = k1;
             K2[i + j * n] = K2[j + i * n] = k2;
             K[i + j * n] = K[j + i * n] = k1 + k2;
@@ -176,8 +193,8 @@ static double tile_logp(Tile *T, const double *th, double *grad, int exact_scan2
         double C[128 * 128];
         for (int j = 0; j < n; j++)
             for (int i = 0; i < n; i++) {
-                const double r = T->x[i] - T->x[j];
-                C[i + j * n] = (p % 2 == 0) ? Kp[i + j * n] : Kp[i + j * n] * 2 * r * r / len2 * M_LN10;
+                (void) len2;
+                C[i + j * n] = (p % 2 == 0) ? Kp[i + j * n] : (p < 2 ? D1 : D2)[i + j * n];
             }
         double Ca[128], tr = 0, aCa = 0, bj[128], Rb[128], KRb[128];
         cblas_dsymv(CblasColMajor, CblasLower, n, 1.0, C, n, av, 1, 0.0, Ca, 1);
@@ -278,6 +295,7 @@ static double bfgs(double *th, int maxit, int verbose) {
 
 int main(int argc, char **argv) {
     if (argc < 3) { fprintf(stderr, "usage: see source\n"); return 1; }
+    if (getenv("ABGP_KERNEL")) kernel = atoi(getenv("ABGP_KERNEL"));
     load(argv[2]);
     if (!strcmp(argv[1], "eval") || !strcmp(argv[1], "grad")) {
         double th[4] = {atof(argv[3]), log10(atof(argv[4])), atof(argv[5]), log10(atof(argv[6]))};
