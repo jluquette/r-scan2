@@ -185,7 +185,8 @@ static void spd_solve(const double *S, const double *B, double *Xo) {
  * One pass: pseudo-observations yt (noise variance 1 / w; w = 0 means no observation). Returns the Kalman
  * log-likelihood; fills mean[] (and var[] if not NULL) with the smoother's posterior mean and variance of f.
  */
-static double pass(const Kern *k, const double *yt, const double *w, double *mean, double *var) {
+/* the reference implementation (RTS smoother, transitions recomputed every pass); kept for the check-pass mode */
+static double pass_rts(const Kern *k, const double *yt, const double *w, double *mean, double *var) {
     double A[MAXM * MAXM], Q[MAXM * MAXM], Pi[MAXM * MAXM], T1[MAXM * MAXM];
     pinf(k, Pi);
     double ll = 0;
@@ -237,6 +238,30 @@ static double pass(const Kern *k, const double *yt, const double *w, double *mea
     return ll;
 }
 
+/* the fast pass (kpass.h), one copy per state size */
+static double *cache_A[2], *cache_Q[2], cache_lam[2] = {NAN, NAN};
+static double *st_PH, *st_HX, *st_HPH, *st_SI, *st_E;
+static void fast_alloc(void) {
+    for (int c = 0; c < 2; c++) {
+        cache_A[c] = calloc((size_t) n * P * P, sizeof(double)); cache_Q[c] = calloc((size_t) n * P * P, sizeof(double));
+    }
+    st_PH = malloc((size_t) n * M * sizeof(double)); st_HX = malloc(n * sizeof(double)); st_HPH = malloc(n * sizeof(double));
+    st_SI = malloc(n * sizeof(double)); st_E = malloc(n * sizeof(double));
+}
+#define PN 1
+#include "kpass.h"
+#undef PN
+#define PN 2
+#include "kpass.h"
+#undef PN
+#define PN 3
+#include "kpass.h"
+#undef PN
+static double pass(const Kern *k, const double *yt, const double *w, double *mean, double *var) {
+    if (getenv("KALMAN_RTS")) return pass_rts(k, yt, w, mean, var);
+    return P == 1 ? pass_1(k, yt, w, mean, var) : P == 2 ? pass_2(k, yt, w, mean, var) : pass_3(k, yt, w, mean, var);
+}
+
 /* ---- Laplace approximation ------------------------------------------------------------------------------ */
 
 static double *F, *G1, *W, *YT, *MEAN, *VAR;   /* mode (warm start), dlogp, W, pseudo-obs, scratch */
@@ -274,13 +299,11 @@ static double laplace(const double *th, int warm) {
         ll = pass(&k, YT, W, MEAN, NULL);
         double dmax = 0;
         for (int i = 0; i < n; i++) dmax = fmax(dmax, fabs(MEAN[i] - F[i]));
+        if (dmax < 1e-10) break;     /* converged: keep F, whose pseudo-observations and ll are current */
         const double step = it < 30 ? 1.0 : 0.5;       /* damp if slow */
         for (int i = 0; i < n; i++) F[i] += step * (MEAN[i] - F[i]);
-        if (dmax < 1e-10) break;
     }
     last_newton = it + 1;
-    pseudo(F);
-    ll = pass(&k, YT, W, MEAN, NULL);
     have_f = 1;
     double s = 0, nobs = 0;
     for (int i = 0; i < n; i++) if (W[i] > 0) { s += G1[i] * G1[i] / (2 * W[i]) - 0.5 * log(W[i]); nobs++; }
@@ -363,7 +386,6 @@ static double dense_block(const double *th, int lo, int hi) {
 /* ---- BFGS (as in abgp.c) -------------------------------------------------------------------------------- */
 
 static const double LO[4] = {-8, 1, -8, 1}, HI[4] = {3, 5, 3, 7};
-static int inside(const double *th) { for (int p = 0; p < 4; p++) if (th[p] < LO[p] || th[p] > HI[p]) return 0; return 1; }
 
 static double value_grad(const double *th, double *g) {
     const double v = laplace(th, 1);
@@ -371,28 +393,44 @@ static double value_grad(const double *th, double *g) {
     return v;
 }
 
+/*
+ * Projected BFGS (maximizing) in the box [LO, HI]: a coordinate at a bound whose gradient points out of the box is
+ * held fixed (its direction and gradient are zeroed, and the inverse Hessian is reset when that set changes);
+ * trial points are clipped into the box; convergence is judged on the projected gradient.
+ */
 static double bfgs(double *th, int maxit) {
-    double H[16], g[4], gn[4], thn[4], s[4], yv[4], dir[4];
+    double H[16], g[4], gp[4], gn[4], thn[4], s[4], yv[4], dir[4];
+    int fixed[4] = {0}, fixed_prev[4] = {0};
+    for (int i = 0; i < 4; i++) th[i] = fmin(HI[i], fmax(LO[i], th[i]));
     for (int i = 0; i < 16; i++) H[i] = (i % 5 == 0) ? 1e-6 : 0;
     double v = value_grad(th, g);
     for (int it = 0; it < maxit; it++) {
-        for (int i = 0; i < 4; i++) { dir[i] = 0; for (int j = 0; j < 4; j++) dir[i] += H[i * 4 + j] * g[j]; }
-        double slope = 0; for (int i = 0; i < 4; i++) slope += dir[i] * g[i];
-        if (slope <= 0) { for (int i = 0; i < 16; i++) H[i] = (i % 5 == 0) ? 1e-6 : 0; continue; }
+        int changed = 0;
+        for (int i = 0; i < 4; i++) {
+            fixed[i] = (th[i] <= LO[i] && g[i] < 0) || (th[i] >= HI[i] && g[i] > 0);
+            changed |= fixed[i] != fixed_prev[i]; fixed_prev[i] = fixed[i];
+            gp[i] = fixed[i] ? 0 : g[i];
+        }
+        if (changed) for (int i = 0; i < 16; i++) H[i] = (i % 5 == 0) ? 1e-6 : 0;
+        for (int i = 0; i < 4; i++) { dir[i] = 0; if (!fixed[i]) for (int j = 0; j < 4; j++) dir[i] += H[i * 4 + j] * gp[j]; }
+        double slope = 0; for (int i = 0; i < 4; i++) slope += dir[i] * gp[i];
+        if (slope <= 0) {
+            for (int i = 0; i < 16; i++) H[i] = (i % 5 == 0) ? 1e-6 : 0;
+            for (int i = 0; i < 4; i++) dir[i] = 1e-6 * gp[i];
+        }
         double step = 1, vn = NAN;
         for (int ls = 0; ls < 30; ls++) {
-            for (int i = 0; i < 4; i++) thn[i] = th[i] + step * dir[i];
-            if (inside(thn)) {
-                vn = value_grad(thn, gn);
-                if (!isnan(vn) && vn >= v + 1e-4 * step * slope) break;
-            }
+            double gain = 0;
+            for (int i = 0; i < 4; i++) { thn[i] = fmin(HI[i], fmax(LO[i], th[i] + step * dir[i])); gain += g[i] * (thn[i] - th[i]); }
+            vn = value_grad(thn, NULL);                /* gradient only once the step is accepted */
+            if (!isnan(vn) && gain > 0 && vn >= v + 1e-4 * gain) { gradient(thn, gn); break; }
             step *= 0.5; vn = NAN;
         }
         if (isnan(vn)) { laplace(th, 1); break; }
         for (int i = 0; i < 4; i++) { s[i] = thn[i] - th[i]; yv[i] = -(gn[i] - g[i]); }
         double sy = 0; for (int i = 0; i < 4; i++) sy += s[i] * yv[i];
         if (sy > 1e-12) {
-            if (it == 0) { double yy = 0; for (int i = 0; i < 4; i++) yy += yv[i] * yv[i]; for (int i = 0; i < 16; i++) H[i] = (i % 5 == 0) ? sy / yy : 0; }
+            if (H[0] == 1e-6) { double yy = 0; for (int i = 0; i < 4; i++) yy += yv[i] * yv[i]; for (int i = 0; i < 16; i++) H[i] = (i % 5 == 0) ? sy / yy : 0; }
             double Hy[4], yHy = 0;
             for (int i = 0; i < 4; i++) { Hy[i] = 0; for (int j = 0; j < 4; j++) Hy[i] += H[i * 4 + j] * yv[j]; yHy += yv[i] * Hy[i]; }
             for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++)
@@ -400,9 +438,13 @@ static double bfgs(double *th, int maxit) {
         }
         const double dv = vn - v;
         memcpy(th, thn, sizeof thn); memcpy(g, gn, sizeof gn); v = vn;
-        double gmax = 0; for (int i = 0; i < 4; i++) gmax = fmax(gmax, fabs(g[i]));
+        double gmax = 0;
+        for (int i = 0; i < 4; i++) {
+            const int out = (th[i] <= LO[i] && g[i] < 0) || (th[i] >= HI[i] && g[i] > 0);
+            if (!out) gmax = fmax(gmax, fabs(g[i]));
+        }
         if (getenv("KALMAN_VERBOSE"))
-            fprintf(stderr, "  it %2d logp %.4f a %.4f b %.1f c %.4f d %.1f |g| %.3g\n", it, v, th[0], pow(10, th[1]), th[2], pow(10, th[3]), gmax);
+            fprintf(stderr, "  it %2d logp %.4f a %.4f b %.1f c %.4f d %.1f |projected g| %.3g\n", it, v, th[0], pow(10, th[1]), th[2], pow(10, th[3]), gmax);
         if (gmax < 1e-3 || (dv < 1e-8 && it > 3)) break;
     }
     return v;
@@ -416,7 +458,7 @@ int main(int argc, char **argv) {
     const char *mode = argv[1];
     const int tiles = strstr(mode, "-tiles") != NULL;
     load(argv[2], tiles);
-    work_alloc(); lap_alloc();
+    work_alloc(); lap_alloc(); fast_alloc();
     double th[4] = {atof(argv[3]), log10(atof(argv[4])), atof(argv[5]), log10(atof(argv[6]))};
     int nseg = 0; for (int i = 0; i < n; i++) nseg += seg[i];
     fprintf(stderr, "rows %d, sequences %d, nu %d/2\n", n, nseg, nu);
@@ -443,6 +485,21 @@ int main(int argc, char **argv) {
         if (th[1] > th[3]) { double t = th[0]; th[0] = th[2]; th[2] = t; t = th[1]; th[1] = th[3]; th[3] = t; }
         printf("fit logq %.6f a %.6f b %.3f c %.6f d %.3f time %.2f s passes %ld\n", v, th[0], pow(10, th[1]), th[2], pow(10, th[3]), now() - t0, n_pass);
         printf("params\t%.17g\t%.17g\t%.17g\t%.17g\t%.17g\n", th[0], pow(10, th[1]), th[2], pow(10, th[3]), v);
+    } else if (!strcmp(mode, "check-pass")) {
+        laplace(th, 0);
+        Kern k = kern_of(th);
+        double *m2 = malloc(n * sizeof(double)), *v2 = malloc(n * sizeof(double));
+        const double l1 = pass(&k, YT, W, MEAN, VAR), l2 = pass_rts(&k, YT, W, m2, v2);
+        double dm = 0, dv = 0;
+        for (int i = 0; i < n; i++) { dm = fmax(dm, fabs(MEAN[i] - m2[i])); dv = fmax(dv, fabs(VAR[i] - v2[i]) / v2[i]); }
+        printf("loglik fast %.10f rts %.10f; max |mean diff| %.3g, max relative var diff %.3g\n", l1, l2, dm, dv);
+        int reps = 20; double t1 = now(); for (int r = 0; r < reps; r++) pass(&k, YT, W, MEAN, NULL);
+        double t2 = now(); for (int r = 0; r < reps; r++) pass_rts(&k, YT, W, m2, NULL);
+        double t3 = now(); for (int r = 0; r < reps; r++) pass(&k, YT, W, MEAN, VAR);
+        double t4 = now(); for (int r = 0; r < reps; r++) pass_rts(&k, YT, W, m2, v2);
+        double t5 = now();
+        printf("ms per pass: mean only fast %.2f rts %.2f; with variance fast %.2f rts %.2f\n",
+               1e3 * (t2 - t1) / reps, 1e3 * (t3 - t2) / reps, 1e3 * (t4 - t3) / reps, 1e3 * (t5 - t4) / reps);
     } else if (!strcmp(mode, "predict")) {
         laplace(th, 0);
         Kern k = kern_of(th);

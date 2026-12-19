@@ -120,3 +120,19 @@ training hSNPs as before), used for the AB estimates, the AB sensitivity covaria
 - training.pass differs by 1-12 of about 5,500 SNVs and 2-3 of about 480 indels.
 - Time (R calling the program once per tile, each call refitting the whole chromosome's mode): AB estimates
   241 -> 46 s, sensitivity covariates 118 -> 6 s per cell. A single pass per chromosome would take ~0.3 s.
+
+### Faster Kalman fit (2026-12-19, `kpass.h`)
+
+Per evaluation the fit spends about 13 passes: ~4 Newton steps, 1 variance pass, 8 finite-difference passes for
+the gradient. Each pass was made cheaper rather than removing passes:
+- Backward pass = modified Bryson-Frazier smoother (no matrix inverse; O(state) per row for the posterior mean of
+  f, O(state^3) only in the one pass per evaluation that needs variances), replacing RTS with a 6x6 Cholesky per row.
+- Transition matrices cached per component (they depend only on its length scale and the gaps): Newton steps and
+  the amplitude finite differences reuse them; the transition is applied block by block.
+- State size fixed at compile time (`kpass.h` included for 1, 2, 3 states per component).
+
+The BFGS is now projected: a parameter at the box edge whose gradient points outward is held there, trial points
+are clipped into the box. Before, a fit whose optimum lies past the edge stopped wherever the rejected steps left it.
+
+- All 9 4643 fits: same optimum (logq to 1e-7, parameters to 3e-5 relative).
+- The 4643 parameters are unchanged, so the end-to-end calls result above stands.
