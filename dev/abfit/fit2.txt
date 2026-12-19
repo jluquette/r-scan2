@@ -1,0 +1,9 @@
+4643_neuron3 seed 1 grid -333090.516628583 fit2 64 random + BFGS from best 3: logp -333090.5019 a -2.7332 b 569.2 c 0.7632 d 20267.9; time 11.56 s; evaluations 64 random + 92 BFGS
+4643_neuron3 seed 2 grid -333090.516628583 fit2 64 random + BFGS from best 3: logp -333090.5019 a -2.7332 b 569.2 c 0.7632 d 20267.9; time 9.97 s; evaluations 64 random + 74 BFGS
+4643_neuron3 seed 3 grid -333090.516628583 fit2 64 random + BFGS from best 3: logp -333090.5019 a -2.7332 b 569.2 c 0.7632 d 20267.9; time 12.26 s; evaluations 64 random + 101 BFGS
+4643_neuron31 seed 1 grid -325645.58796066 fit2 64 random + BFGS from best 3: logp -325645.5720 a -2.4890 b 424.5 c 0.6487 d 19380.5; time 11.97 s; evaluations 64 random + 93 BFGS
+4643_neuron31 seed 2 grid -325645.58796066 fit2 64 random + BFGS from best 3: logp -325645.5720 a -2.4890 b 424.5 c 0.6487 d 19380.5; time 10.50 s; evaluations 64 random + 79 BFGS
+4643_neuron31 seed 3 grid -325645.58796066 fit2 64 random + BFGS from best 3: logp -325645.5720 a -2.4890 b 424.5 c 0.6487 d 19380.5; time 12.21 s; evaluations 64 random + 89 BFGS
+4643_neuron5 seed 1 grid -299501.597337034 fit2 64 random + BFGS from best 3: logp -299501.5881 a -2.8933 b 442.8 c 0.4842 d 21537.7; time 13.40 s; evaluations 64 random + 100 BFGS
+4643_neuron5 seed 2 grid -299501.597337034 fit2 64 random + BFGS from best 3: logp -299501.5881 a -2.8932 b 442.8 c 0.4842 d 21537.7; time 12.87 s; evaluations 64 random + 69 BFGS
+4643_neuron5 seed 3 grid -299501.597337034 fit2 64 random + BFGS from best 3: logp -299501.5881 a -2.8932 b 442.8 c 0.4842 d 21537.7; time 31.94 s; evaluations 64 random + 271 BFGS

@@ -1,0 +1,53 @@
+# AB-model fitting: gradient-based fit (prototype), 2026-12-18
+
+## Data
+- Lodato 2015 case 4643, chr22 (hs37d5), three MDA neurons: 4643_neuron3, 4643_neuron31, 4643_neuron5.
+- Training hSNPs read from the old SCAN2 run `scan2orig/runs/b4643_full` (integrated table) with old scan2 1.2.13
+  (`ab/extract.R`; `*.all.tsv`, and the 250 tiles of 100 the pipeline used, seed 1, `*.tiles.tsv`).
+- The pipeline's grid fits (`ab_model/<cell>/fit_22.rda`): `*.gridfit.tsv`. Each used 80,000 evaluations
+  (4 refinement steps x 20,000 random parameter sets).
+
+## Prototype: `ab/abgp.c` (C, Accelerate LAPACK, single thread)
+- Objective: SCAN2's Laplace approximation summed over tiles, ported from r-scan2 `src/laplace.c`. Matches the
+  pipeline's logp at its grid fit exactly (-333090.516629 vs -333090.516628583).
+- Gradient: Rasmussen & Williams Algorithm 5.1 in (a, log10 b, c, log10 d). Checked against central finite
+  differences at four parameter sets (6-7 significant digits). The s2.s3 term enters with a minus sign in this
+  parameterisation (found by the check).
+- Optimizer: BFGS with Armijo backtracking, each tile's Newton iterations warm-started from its last mode
+  (3.3 Newton steps per tile per evaluation instead of 5.7 from f = 0).
+- Starts: 64 random points in SCAN2's initial box (canonicalised b <= d: the model is symmetric under
+  (a, b) <-> (c, d)), BFGS from the best 3.
+
+## Results (machine heavily loaded by other jobs during all timings: load average 20-30 on 12 cores)
+
+| cell | grid logp | gradient logp | gradient params (a, b, c, d) | time, 3 seeds |
+|---|---|---|---|---|
+| neuron3 | -333090.5166 | -333090.5019 | -2.733, 569.2, 0.763, 20268 | 10.0-12.3 s |
+| neuron31 | -325645.5880 | -325645.5720 | -2.489, 424.5, 0.649, 19381 | 10.5-12.2 s |
+| neuron5 | -299501.5973 | -299501.5881 | -2.893, 442.8, 0.484, 21538 | 12.9-31.9 s |
+
+- 9 of 9 runs (3 cells x 3 seeds) reach the same optimum, slightly better than the grid's best.
+- With 10 single random starts (no screening): 7, 6 and 7 of 10 reached it; the rest stopped in local optima
+  (logp 700-15,000 lower), so several starts are needed.
+- Cost: one SCAN2 evaluation is 50 ms in this C code, so the grid is about 4,000 s single-thread per cell per
+  chromosome; the gradient fit is about 10-13 s: ~300x (same code, same load). The R pipeline grid took 2,488 s
+  wall with 8 threads for neuron3 (scan2orig/prof_abfit/full.log).
+- Allele balance (posterior mode, logistic(f)) at all 25,000 training SNPs, grid vs gradient parameters:
+  mean |difference| 1e-4, max 1.4e-3 (`cmp.txt`).
+- Since SCAN2 uses 250 tiles on every chromosome, the old cost per cell is about 23 x 3.3 = 76 CPU-h for a whole
+  genome, not 150-200 as estimated earlier; the gradient fit would be about 5 CPU-min per cell.
+
+## GPU (PyTorch 2.15 from conda-forge, MPS, float32), `ab/gpu.py`
+- Batched over 250 tiles x S parameter sets, 10 Newton steps from f = 0.
+- float32 objective error: 0.0001 to 0.06 logp units (the best of a batch ranked the same as float64), no
+  Cholesky failures.
+- Speed: 31.5 ms per parameter set at S = 64 (72 ms at S = 1), against 50 ms on one CPU core in C (CPU loaded).
+  float64 on the CPU in PyTorch: 270-340 ms per set.
+- Verdict: the GPU gives about 1.6x one CPU core here, and float32 error (up to 0.06) is larger than the
+  difference between the grid and gradient optima (0.01-0.02). Not worth it after the gradient fit, whose whole
+  cost is ~10 s per chromosome.
+
+## Not done yet
+- Effect on mutation calls end to end: needs a working R environment (the scratchpad's R envs lost files in a
+  cleanup on 2026-12-18 00:00; rebuilding offline from the package cache failed).
+- Port into r-scan2 (C function returning objective + gradient; optim/L-BFGS or the C BFGS).

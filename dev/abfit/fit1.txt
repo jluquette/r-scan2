@@ -1,0 +1,39 @@
+== 4643_neuron3 grid logp -333090.516628583 params -2.72744313608859	571.096200198765	0.766274260883169	20247.7402288718
+start 0: logp -333090.5019 a -2.7332 b 569.2 c 0.7632 d 20267.9 evals 30
+start 1: logp -333090.5019 a 0.7632 b 20267.9 c -2.7332 d 569.2 evals 102
+start 2: logp -333090.5019 a -2.7332 b 569.2 c 0.7632 d 20267.9 evals 26
+start 3: logp -333090.5019 a -2.7332 b 569.2 c 0.7632 d 20267.9 evals 18
+start 4: logp -333090.5019 a 0.7632 b 20267.9 c -2.7332 d 569.2 evals 43
+start 5: logp -333090.5019 a -2.7332 b 569.2 c 0.7632 d 20267.9 evals 127
+start 6: logp -333090.5019 a 0.7631 b 20267.9 c -2.7332 d 569.2 evals 133
+start 7: logp -333090.5019 a -2.7332 b 569.2 c 0.7632 d 20267.9 evals 98
+start 8: logp -333090.5019 a -2.7332 b 569.2 c 0.7632 d 20267.9 evals 21
+start 9: logp -333090.5019 a -2.7332 b 569.2 c 0.7632 d 20267.9 evals 71
+best: logp -333090.5019 a -2.7332 b 569.2 c 0.7632 d 20267.9; scan2 objective there -333090.5019
+time 64.85 s, evaluations 669, Newton steps per tile per evaluation 3.4
+== 4643_neuron31 grid logp -325645.58796066 params -2.49662167313708	424.1299236354	0.649948058529472	19386.6508343105
+start 0: logp -325645.5720 a -2.4890 b 424.5 c 0.6487 d 19380.5 evals 30
+start 1: logp -325645.5720 a -2.4890 b 424.5 c 0.6487 d 19380.5 evals 118
+start 2: logp -325645.5720 a -2.4890 b 424.5 c 0.6487 d 19380.5 evals 27
+start 3: logp -334310.6394 a -3.6667 b 1201.8 c 1.5936 d 301073.8 evals 48
+start 4: logp -326354.8483 a 0.6180 b 16035.5 c -5.7642 d 9999985.3 evals 38
+start 5: logp -340859.2466 a -6.6720 b 444.1 c -0.1876 d 116.1 evals 201
+start 6: logp -325645.5720 a 0.6487 b 19380.5 c -2.4890 d 424.5 evals 122
+start 7: logp -325645.5720 a -2.4890 b 424.5 c 0.6487 d 19380.5 evals 81
+start 8: logp -325645.5720 a -2.4890 b 424.5 c 0.6487 d 19380.5 evals 19
+start 9: logp -325645.5720 a -2.4890 b 424.5 c 0.6487 d 19380.5 evals 66
+best: logp -325645.5720 a -2.4890 b 424.5 c 0.6487 d 19380.5; scan2 objective there -325645.5720
+time 69.51 s, evaluations 750, Newton steps per tile per evaluation 3.3
+== 4643_neuron5 grid logp -299501.597337034 params -2.90022330497682	442.280470073663	0.485726811864794	21539.331915324
+start 0: logp -301869.8211 a 0.0724 b 99999.9 c 0.1128 d 53225.8 evals 11
+start 1: logp -299501.5881 a -2.8932 b 442.8 c 0.4842 d 21537.7 evals 130
+start 2: logp -299501.5881 a -2.8932 b 442.8 c 0.4842 d 21537.7 evals 25
+start 3: logp -307347.3736 a -3.7150 b 1069.1 c 1.5711 d 455349.1 evals 32
+start 4: logp -299501.5881 a 0.4842 b 21537.7 c -2.8932 d 442.8 evals 42
+start 5: logp -299501.5881 a -2.8932 b 442.8 c 0.4842 d 21537.7 evals 159
+start 6: logp -299501.5881 a 0.4842 b 21537.7 c -2.8932 d 442.8 evals 158
+start 7: logp -299501.5881 a -2.8932 b 442.8 c 0.4842 d 21537.6 evals 104
+start 8: logp -299501.5881 a -2.8933 b 442.8 c 0.4842 d 21537.6 evals 20
+start 9: logp -299501.5881 a -2.8932 b 442.8 c 0.4842 d 21537.7 evals 68
+best: logp -299501.5881 a 0.4842 b 21537.7 c -2.8932 d 442.8; scan2 objective there -299501.5881
+time 73.65 s, evaluations 749, Newton steps per tile per evaluation 3.3
