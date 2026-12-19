@@ -282,7 +282,9 @@ infer_gp_kalman <- function(ssnvs, fit, hsnps) {
 #' @param method `"gradient_descent"` or `"grid_search"`; `NULL`: the mode's.
 #' @param likelihood `"kalman"` or `"tiles"`; `NULL`: the mode's.
 #' @param kernel One of [abmodel_kernels()]; `NULL`: the mode's.
-#' @param estimator `"kalman"` or `"per_site"`; `NULL`: the mode's.
+#' @param estimator `"kalman"` or `"per_site"`; `NULL`: the one the kernel implies
+#'   (`"per_site"` for the Gaussian kernel, `"kalman"` for a Matern one), which for
+#'   each mode's own kernel is the mode's estimator.
 #' @return A list with elements `mode`, `method`, `likelihood`, `kernel` and `estimator`.
 #' @family allele balance model: gaussian process fitting
 #' @keywords internal
@@ -302,7 +304,10 @@ abmodel_mode <- function(mode=c('modern', 'legacy-fast', 'legacy'), method=NULL,
     if (!is.null(method)) m$method <- match.arg(method, c('gradient_descent', 'grid_search'))
     if (!is.null(likelihood)) m$likelihood <- match.arg(likelihood, c('kalman', 'tiles'))
     if (!is.null(kernel)) m$kernel <- match.arg(kernel, abmodel_kernels())
-    if (!is.null(estimator)) m$estimator <- match.arg(estimator, c('kalman', 'per_site'))
+    # unless given, the estimator follows the kernel, as option scan2.ab.estimator='auto'
+    # does (each mode's own estimator is already the one its kernel implies)
+    m$estimator <- if (is.null(estimator)) { if (m$kernel == 'gaussian') 'per_site' else 'kalman' }
+        else match.arg(estimator, c('kalman', 'per_site'))
     if (m$method == 'grid_search' && m$likelihood == 'kalman')
         stop('the grid search uses the tiles likelihood; the Kalman likelihood needs gradient_descent')
     if (m$kernel == 'gaussian' && (m$likelihood == 'kalman' || m$estimator == 'kalman'))

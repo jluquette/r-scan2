@@ -21,7 +21,9 @@ abmodel_mode(
 
 \item{kernel}{One of \code{\link[=abmodel_kernels]{abmodel_kernels()}}; \code{NULL}: the mode's.}
 
-\item{estimator}{\code{"kalman"} or \code{"per_site"}; \code{NULL}: the mode's.}
+\item{estimator}{\code{"kalman"} or \code{"per_site"}; \code{NULL}: the one the kernel implies
+(\code{"per_site"} for the Gaussian kernel, \code{"kalman"} for a Matern one), which for
+each mode's own kernel is the mode's estimator.}
 }
 \value{
 A list with elements \code{mode}, \code{method}, \code{likelihood}, \code{kernel} and \code{estimator}.

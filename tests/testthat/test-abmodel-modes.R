@@ -68,6 +68,13 @@ test_that("modes and refused combinations", {
     expect_equal(abmodel_mode('legacy')$method, 'grid_search')
     expect_error(abmodel_mode('legacy', likelihood='kalman'), 'tiles likelihood')
     expect_error(abmodel_mode('modern', kernel='gaussian'), 'Matern')
+    expect_error(abmodel_mode('modern', likelihood='tiles', kernel='gaussian', estimator='kalman'), 'Matern')
+    # explicit settings over the default mode, as the pipeline passes them: the
+    # estimator follows the kernel unless given
+    expect_equal(abmodel_mode('modern', method='grid_search', likelihood='tiles', kernel='gaussian')[
+        c('method', 'likelihood', 'kernel', 'estimator')],
+        list(method='grid_search', likelihood='tiles', kernel='gaussian', estimator='per_site'))
+    expect_equal(abmodel_mode('legacy-fast', kernel='matern32')$estimator, 'kalman')
     expect_error(abmodel_logq(sim_hsnps(), params, 'kalman', 'gaussian'), 'Matern')
     expect_equal(abmodel_estimator(data.frame(a=1, b=1, c=1, d=1)), 'per_site')
     expect_equal(abmodel_estimator(data.frame(a=1, b=1, c=1, d=1, kernel='matern32')), 'kalman')
