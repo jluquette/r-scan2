@@ -36,7 +36,7 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           # qs (Suggests; reads pre-2.0 summaries) is archived on CRAN.
-          extra-packages: any::pkgdown, local::., qs=?ignore
+          extra-packages: any::pkgdown, local::., BH@1.87.0-1, qs=?ignore
           needs: website
           dependencies: '"hard"'
 

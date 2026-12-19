@@ -209,7 +209,7 @@ abmodel_fit_gradient <- function(hsnps, likelihood=c('kalman', 'tiles'), kernel=
     rownames(best) <- NULL
     # report the log-likelihood as the grid search defines it (Newton from zero)
     logp <- abmodel_logq(hsnps, best, likelihood=likelihood, kernel=kernel, n.threads=1)
-    list(fit=data.frame(best, logp=logp, kernel=kernel, likelihood=likelihood, method='gradient_descent'),
+    list(fit=data.frame(best, logp=logp, kernel=kernel, likelihood=likelihood, method='gradient_descent', stringsAsFactors=FALSE),
         starts=starts, evaluations=nev)
 }
 

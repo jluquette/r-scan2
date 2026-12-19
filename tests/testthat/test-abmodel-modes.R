@@ -33,8 +33,8 @@ test_that("tiles likelihood with the Gaussian kernel is the grid search's object
 
 test_that("Kalman AB estimates equal per-site estimates away from training sites", {
     h <- sim_hsnps(n=200)
-    fit <- data.frame(params[1, ], kernel='matern52')
-    sites <- data.frame(chr='22', pos=c(h$pos[10] + 7, h$pos[100] + 0.5, h$pos[150] - 3))
+    fit <- data.frame(params[1, ], kernel='matern52', stringsAsFactors=FALSE)
+    sites <- data.frame(chr='22', pos=c(h$pos[10] + 7, h$pos[100] + 0.5, h$pos[150] - 3), stringsAsFactors=FALSE)
     kal <- infer_gp_kalman(sites, fit, h)
     ps <- infer_gp1(sites, fit=fit, hsnps=h, flank=1e7, max.hsnps=1000L, n.threads=1)
     expect_equal(unname(kal[, 'gp.mu']), unname(ps[, 'gp.mu']), tolerance=1e-6)
@@ -50,7 +50,7 @@ test_that("gradient fit improves on its random screen and reports b <= d", {
     h <- sim_hsnps()
     r <- abmodel_fit_gradient(h, likelihood='kalman', kernel='matern52', n.random=8, n.best=2, n.runs=1,
         n.threads=2)
-    expect_true(r$fit$b <= r$fit$d)
+    expect_lte(r$fit$b, r$fit$d)
     expect_equal(r$fit$kernel, 'matern52')
     expect_equal(r$fit$logp, abmodel_logq(h, r$fit, 'kalman', 'matern52'), tolerance=1e-10)
     screen.best <- max(abmodel_logq(h, r$starts[, c('a', 'b', 'c', 'd')], 'kalman', 'matern52'))
@@ -92,15 +92,15 @@ test_that("modes and refused combinations", {
     expect_equal(abmodel_mode('legacy-fast', kernel='matern32')$estimator, 'kalman')
     expect_error(abmodel_logq(sim_hsnps(), params, 'kalman', 'gaussian'), 'Matern')
     expect_equal(abmodel_estimator(data.frame(a=1, b=1, c=1, d=1)), 'per_site')
-    expect_equal(abmodel_estimator(data.frame(a=1, b=1, c=1, d=1, kernel='matern32')), 'kalman')
-    expect_equal(abmodel_estimator(data.frame(a=1, b=1, c=1, d=1, kernel='matern32'), 'per_site'), 'per_site')
+    expect_equal(abmodel_estimator(data.frame(a=1, b=1, c=1, d=1, kernel='matern32', stringsAsFactors=FALSE)), 'kalman')
+    expect_equal(abmodel_estimator(data.frame(a=1, b=1, c=1, d=1, kernel='matern32', stringsAsFactors=FALSE), 'per_site'), 'per_site')
     expect_error(abmodel_estimator(data.frame(a=1, b=1, c=1, d=1), 'kalman'), 'Matern')
 })
 
 test_that("minimal inputs", {
     h <- sim_hsnps(n=1)
     expect_true(is.finite(abmodel_logq(h, params[1, ], 'kalman', 'matern52')))
-    fit <- data.frame(params[1, ], kernel='matern52')
+    fit <- data.frame(params[1, ], kernel='matern52', stringsAsFactors=FALSE)
     e <- infer_gp_kalman(data.frame(pos=c(h$pos + 10, h$pos)), fit, h)
     expect_equal(dim(e), c(2L, 2L))
     # the lone training site, left out: the prior
