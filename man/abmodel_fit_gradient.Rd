@@ -42,10 +42,10 @@ abmodel_fit_one_chrom_gradient(
 
 \item{kernel}{One of \code{\link[=abmodel_kernels]{abmodel_kernels()}}.}
 
-\item{n.random, n.best}{Random parameter sets per run, and BFGS starts per run. \code{NULL}: 256 and 5 for
-tiles, 64 and 3 for kalman.}
+\item{n.random, n.best}{Random parameter sets per run, and BFGS starts per run. \code{NULL}: from \code{search}
+(256 and 5 thorough, 64 and 3 fast; 256 and 5 for tiles).}
 
-\item{n.runs}{Number of runs.}
+\item{n.runs}{Number of runs. \code{NULL}: from \code{search} (2 thorough, 3 fast; 3 for tiles).}
 
 \item{seed}{Random seed of the first run (run \code{i} uses \code{seed + i - 1}); the global random number
 generator is not changed.}
@@ -70,6 +70,10 @@ of the likelihood approximation.}
 SNPs.}
 
 \item{hsnp.tile.downsample.seed}{Random seed for choosing tiles.}
+
+\item{search}{How widely each run searches for starting points with the Kalman likelihood:
+\code{"thorough"} or \code{"fast"} (see Details). Ignored with the tiles likelihood, and for each of \code{n.random},
+\code{n.best}, \code{n.runs} that is given.}
 }
 \value{
 A list: \code{fit}, a one-row data.frame of \code{a}, \code{b}, \code{c}, \code{d}, \code{logp} (the log-likelihood with
@@ -90,6 +94,10 @@ chromosome's training SNPs from the integrated table first (and, for the tiles l
 them to tiles as the grid fit does).
 
 With the tiles likelihood and the Gaussian kernel the objective is the grid search's. In tests, 3 runs of 256 random sets and BFGS from the best 5 reached the best known optimum on every chromosome, more often than the grid search.
+
+With the Kalman likelihood, \code{search} sets how widely each run searches for starting points.
+\code{"thorough"} (the default): 2 runs of 256 random sets and BFGS from the best 5; in tests no single run missed the best known optimum. \code{"fast"}: 3 runs of 64 and the best
+3; about 28\% less CPU time per chromosome (a run takes 15 s against 31 s on an average chromosome), with about 1 chromosome in 300 left below the best optimum in tests. The tiles likelihood always uses 3 runs of 256 and the best 5.
 }
 \note{
 This help page was drafted with AI assistance (Claude, by Anthropic)

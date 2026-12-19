@@ -84,8 +84,11 @@ the whole-chromosome Kalman likelihood with the Matern-5/2 kernel;
 to the grid search, and \code{n.tiles}, \code{hsnp.tilesize} only to the tiles
 likelihood.}
 
-\item{gradient.runs}{Number of independent gradient-descent runs per
-chromosome (see \code{\link[=abmodel_fit_gradient]{abmodel_fit_gradient()}}); gradient descent only.}
+\item{gradient.search, gradient.runs}{Size of the gradient descent's
+search for starting points with the Kalman likelihood (\code{"thorough"}, the
+default, or \code{"fast"}) and the number of independent runs per chromosome
+(\code{NULL}: from the search size); see \code{\link[=abmodel_fit_gradient]{abmodel_fit_gradient()}}. Gradient
+descent only.}
 }
 \value{
 A list named by chromosome. Each element is the fitting record

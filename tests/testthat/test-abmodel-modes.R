@@ -61,6 +61,21 @@ test_that("gradient fit improves on its random screen and reports b <= d", {
     expect_identical(r1$fit, r$fit)
 })
 
+test_that("gradient search sizes", {
+    expect_equal(ab_gradient_search_preset('kalman', 'thorough'), c(n.random=256, n.best=5, n.runs=2))
+    expect_equal(ab_gradient_search_preset('kalman', 'fast'), c(n.random=64, n.best=3, n.runs=3))
+    expect_equal(ab_gradient_search_preset('tiles', 'fast'), c(n.random=256, n.best=5, n.runs=3))
+    expect_equal(ab_gradient_search_preset('tiles', 'thorough'), c(n.random=256, n.best=5, n.runs=3))
+    # the preset fills only what is not given: 2 runs (thorough) of 1 BFGS start
+    h <- sim_hsnps()
+    r <- abmodel_fit_gradient(h, likelihood='kalman', kernel='matern52', n.random=8, n.best=1, n.threads=2)
+    expect_equal(nrow(r$starts), 2)
+    r <- abmodel_fit_gradient(h, likelihood='kalman', kernel='matern52', search='fast', n.random=8,
+        n.threads=2)
+    expect_equal(nrow(r$starts), 9)
+    expect_error(abmodel_fit_gradient(h, search='slow'), 'should be one of')
+})
+
 test_that("modes and refused combinations", {
     expect_equal(abmodel_mode('modern')[c('method', 'likelihood', 'kernel', 'estimator')],
         list(method='gradient_descent', likelihood='kalman', kernel='matern52', estimator='kalman'))

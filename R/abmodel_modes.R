@@ -120,6 +120,17 @@ abmodel_logq <- function(hsnps, params, likelihood=c('kalman', 'tiles'), kernel=
 }
 
 
+# Random parameter sets per run, BFGS starts per run and runs for each search size (see
+# abmodel_fit_gradient). The tiles likelihood has one setting, validated against the grid search.
+ab_gradient_search_preset <- function(likelihood, search) {
+    if (likelihood == 'tiles') return(c(n.random=256, n.best=5, n.runs=3))
+    switch(search,
+        thorough=c(n.random=256, n.best=5, n.runs=2),
+        fast=c(n.random=64, n.best=3, n.runs=3),
+        stop("search must be 'thorough' or 'fast'"))
+}
+
+
 #' Fit the allele balance model by gradient descent
 #'
 #' Fits the allele balance model's parameters `a`, `b`, `c`, `d` by maximizing the Laplace approximation of
@@ -134,11 +145,18 @@ abmodel_logq <- function(hsnps, params, likelihood=c('kalman', 'tiles'), kernel=
 #'
 #' With the tiles likelihood and the Gaussian kernel the objective is the grid search's. In tests, 3 runs of 256 random sets and BFGS from the best 5 reached the best known optimum on every chromosome, more often than the grid search.
 #'
+#' With the Kalman likelihood, `search` sets how widely each run searches for starting points.
+#' `"thorough"` (the default): 2 runs of 256 random sets and BFGS from the best 5; in tests no single run missed the best known optimum. `"fast"`: 3 runs of 64 and the best
+#' 3; about 28% less CPU time per chromosome (a run takes 15 s against 31 s on an average chromosome), with about 1 chromosome in 300 left below the best optimum in tests. The tiles likelihood always uses 3 runs of 256 and the best 5.
+#'
 #' @inheritParams abmodel_logq
 #' @inheritParams abmodel_fit_one_chrom
-#' @param n.random,n.best Random parameter sets per run, and BFGS starts per run. `NULL`: 256 and 5 for
-#'   tiles, 64 and 3 for kalman.
-#' @param n.runs Number of runs.
+#' @param search How widely each run searches for starting points with the Kalman likelihood:
+#'   `"thorough"` or `"fast"` (see Details). Ignored with the tiles likelihood, and for each of `n.random`,
+#'   `n.best`, `n.runs` that is given.
+#' @param n.random,n.best Random parameter sets per run, and BFGS starts per run. `NULL`: from `search`
+#'   (256 and 5 thorough, 64 and 3 fast; 256 and 5 for tiles).
+#' @param n.runs Number of runs. `NULL`: from `search` (2 thorough, 3 fast; 3 for tiles).
 #' @param seed Random seed of the first run (run `i` uses `seed + i - 1`); the global random number
 #'   generator is not changed.
 #' @param maxit Maximum BFGS iterations per start.
@@ -155,14 +173,18 @@ abmodel_logq <- function(hsnps, params, likelihood=c('kalman', 'tiles'), kernel=
 #' hsnps <- x@gatk[training.site == TRUE & muttype == "snv"]
 #' abmodel_fit_gradient(hsnps, likelihood="kalman", kernel="matern52", n.random=16, n.best=1, n.runs=1)$fit
 abmodel_fit_gradient <- function(hsnps, likelihood=c('kalman', 'tiles'), kernel='matern52',
-    n.random=NULL, n.best=NULL, n.runs=3, seed=1, n.threads=scan2_threads(), maxit=200L)
+    search=c('thorough', 'fast'), n.random=NULL, n.best=NULL, n.runs=NULL, seed=1,
+    n.threads=scan2_threads(), maxit=200L)
 {
     likelihood <- match.arg(likelihood)
     kernel <- match.arg(kernel, abmodel_kernels())
+    search <- match.arg(search)
     if (likelihood == 'kalman' && kernel == 'gaussian')
         stop('the Kalman likelihood needs a Matern kernel')
-    if (is.null(n.random)) n.random <- if (likelihood == 'tiles') 256 else 64
-    if (is.null(n.best)) n.best <- if (likelihood == 'tiles') 5 else 3
+    preset <- ab_gradient_search_preset(likelihood, search)
+    if (is.null(n.random)) n.random <- preset[['n.random']]
+    if (is.null(n.best)) n.best <- preset[['n.best']]
+    if (is.null(n.runs)) n.runs <- preset[['n.runs']]
     if (nrow(hsnps) == 0) stop('no training SNPs')
     x <- as.numeric(hsnps$pos); y <- as.numeric(hsnps$phased.hap1)
     d <- as.numeric(hsnps$phased.hap1 + hsnps$phased.hap2)
@@ -196,7 +218,8 @@ abmodel_fit_gradient <- function(hsnps, likelihood=c('kalman', 'tiles'), kernel=
 abmodel_fit_one_chrom_gradient <- function(path, sc.sample, chrom, genome.seqinfo,
     likelihood=c('kalman', 'tiles'), kernel='matern52',
     hsnp.tilesize=100, n.tiles=250, hsnp.tile.downsample.seed=1,
-    n.random=NULL, n.best=NULL, n.runs=3, seed=1, n.threads=scan2_threads())
+    search=c('thorough', 'fast'), n.random=NULL, n.best=NULL, n.runs=NULL, seed=1,
+    n.threads=scan2_threads())
 {
     likelihood <- match.arg(likelihood)
     chrom <- as.character(chrom)
@@ -208,8 +231,8 @@ abmodel_fit_one_chrom_gradient <- function(path, sc.sample, chrom, genome.seqinf
         hsnps <- abmodel_downsample_hsnps(hsnps, hsnp.tilesize=hsnp.tilesize, n.tiles=n.tiles,
             seed=hsnp.tile.downsample.seed, verbose=TRUE)
     t0 <- proc.time()
-    ret <- abmodel_fit_gradient(hsnps, likelihood=likelihood, kernel=kernel, n.random=n.random,
-        n.best=n.best, n.runs=n.runs, seed=seed, n.threads=n.threads)
+    ret <- abmodel_fit_gradient(hsnps, likelihood=likelihood, kernel=kernel, search=search,
+        n.random=n.random, n.best=n.best, n.runs=n.runs, seed=seed, n.threads=n.threads)
     cat(sprintf('Chrom %s: %d training SNPs, %s likelihood, %s kernel: logp %.4f (%d evaluations, %.1f s)\n',
         chrom, nrow(hsnps), likelihood, kernel, ret$fit$logp, as.integer(ret$evaluations),
         (proc.time() - t0)[['elapsed']]))

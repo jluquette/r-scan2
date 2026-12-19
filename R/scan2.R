@@ -776,8 +776,11 @@ setMethod("add_ab_fits", "SCAN2", function(object, path) {
 #'   (`logp.samples.per.step`, `refine.n.steps`, `refine.top.n`) apply only
 #'   to the grid search, and `n.tiles`, `hsnp.tilesize` only to the tiles
 #'   likelihood.
-#' @param gradient.runs Number of independent gradient-descent runs per
-#'   chromosome (see [abmodel_fit_gradient()]); gradient descent only.
+#' @param gradient.search,gradient.runs Size of the gradient descent's
+#'   search for starting points with the Kalman likelihood (`"thorough"`, the
+#'   default, or `"fast"`) and the number of independent runs per chromosome
+#'   (`NULL`: from the search size); see [abmodel_fit_gradient()]. Gradient
+#'   descent only.
 #' @return A list named by chromosome. Each element is the fitting record
 #'   from [abmodel_fit_one_chrom()]; its `fit` element is a one-row data
 #'   frame of the best parameters (`a`, `b`, `c`, `d`, `logp`). `object` is
@@ -800,7 +803,8 @@ setGeneric("compute_ab_fits", function(object, path, chroms, #=1:22,
     logp.samples.per.step=20000, refine.n.steps=4, refine.top.n=50,
     n.tiles=250, hsnp.tilesize=100,
     alim=c(-7, 2), blim=c(2, 4), clim=c(-7, 2), dlim=c(2, 6),
-    mode='modern', method=NULL, likelihood=NULL, kernel=NULL, gradient.runs=3)
+    mode='modern', method=NULL, likelihood=NULL, kernel=NULL,
+    gradient.search=c('thorough', 'fast'), gradient.runs=NULL)
     standardGeneric("compute_ab_fits"))
 #' @rdname compute_ab_fits
 setMethod("compute_ab_fits", "SCAN2", function(object, path, chroms, #=1:22,
@@ -808,7 +812,8 @@ setMethod("compute_ab_fits", "SCAN2", function(object, path, chroms, #=1:22,
     logp.samples.per.step=20000, refine.n.steps=4, refine.top.n=50,
     n.tiles=250, hsnp.tilesize=100,
     alim=c(-7, 2), blim=c(2, 4), clim=c(-7, 2), dlim=c(2, 6),
-    mode='modern', method=NULL, likelihood=NULL, kernel=NULL, gradient.runs=3)
+    mode='modern', method=NULL, likelihood=NULL, kernel=NULL,
+    gradient.search=c('thorough', 'fast'), gradient.runs=NULL)
 {
     m <- abmodel_mode(mode, method=method, likelihood=likelihood, kernel=kernel)
     # Using tile subsampling, AB model fitting can feasibly be performed on
@@ -840,7 +845,8 @@ setMethod("compute_ab_fits", "SCAN2", function(object, path, chroms, #=1:22,
         chrom.refine.records <- setNames(lapply(chroms, abmodel_fit_one_chrom_gradient,
             path=path, sc.sample=object@single.cell,
             genome.seqinfo=object@genome.seqinfo, likelihood=m$likelihood, kernel=m$kernel,
-            hsnp.tilesize=hsnp.tilesize, n.tiles=n.tiles, n.runs=gradient.runs), chroms)
+            hsnp.tilesize=hsnp.tilesize, n.tiles=n.tiles, search=match.arg(gradient.search),
+            n.runs=gradient.runs), chroms)
         return(chrom.refine.records)
     }
     chrom.refine.records <- setNames(lapply(chroms, abmodel_fit_one_chrom,
