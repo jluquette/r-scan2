@@ -109,7 +109,8 @@ author.
 \examples{
 x <- example_scan2()
 hsnps <- x@gatk[training.site == TRUE & muttype == "snv"]
-abmodel_fit_gradient(hsnps, likelihood="kalman", kernel="matern52", n.random=16, n.best=1, n.runs=1)$fit
+abmodel_fit_gradient(hsnps, likelihood="kalman", kernel="matern52",
+    n.random=16, n.best=1, n.runs=1)$fit
 }
 \seealso{
 Other allele balance model: gaussian process fitting:

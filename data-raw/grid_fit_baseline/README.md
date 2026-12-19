@@ -10,7 +10,14 @@ Rscript data-raw/grid_fit_baseline/record_grid_fit_baseline.R \
     tests/testthat/baselines/grid_fit_legacy_tiny_v1.2.13.rds
 ```
 
-run from the package root with scan2 1.2.13 installed. The script uses the old
+run from the package root with scan2 1.2.13 installed.
+
+`grid_fit_legacy_tiny_v1.2.13_linux.rds` is the same fit made by 1.2.13 on Linux
+x86-64 (GitHub Actions ubuntu-latest, R 4.3.3, Bioconductor 3.18, qs 0.26.3 with
+stringfish 0.17.0). It has the same sampled parameters and final a, b, c, d, but
+26 of the 63 log-likelihoods differ from the macOS ones in the last bit (at most
+4.5e-13 on values near -1744): glibc's and macOS's `exp`/`log` round differently.
+On Linux the test compares with this file. The script uses the old
 dotted function names when it finds them and the new ones otherwise, so the same
 script run with this package gives the object the test compares.
 

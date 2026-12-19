@@ -171,7 +171,8 @@ ab_gradient_search_preset <- function(likelihood, search) {
 #' @examples
 #' x <- example_scan2()
 #' hsnps <- x@gatk[training.site == TRUE & muttype == "snv"]
-#' abmodel_fit_gradient(hsnps, likelihood="kalman", kernel="matern52", n.random=16, n.best=1, n.runs=1)$fit
+#' abmodel_fit_gradient(hsnps, likelihood="kalman", kernel="matern52",
+#'     n.random=16, n.best=1, n.runs=1)$fit
 abmodel_fit_gradient <- function(hsnps, likelihood=c('kalman', 'tiles'), kernel='matern52',
     search=c('thorough', 'fast'), n.random=NULL, n.best=NULL, n.runs=NULL, seed=1,
     n.threads=scan2_threads(), maxit=200L)
