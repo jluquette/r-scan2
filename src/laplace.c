@@ -8,6 +8,7 @@
 #include <errno.h>
 #include <stdlib.h>
 #include "laplace.h"
+#include "abkernel.h"
 
 // Use Intel's MKL library for optimized BLAS and LAPACK
 //#define USE_MKL 1
@@ -95,7 +96,7 @@ Rprintf("]\n"); \
  */
 double
 laplace_approx_core(
-    double a, double b, double c, double paramd,
+    int kernel, double a, double b, double c, double paramd,
     int *x, int *y, int *d, int len,
     double *U, double *V, double *B, double *sqrtW, double *K, double *A,
     int maxit, int *err)
@@ -123,9 +124,13 @@ laplace_approx_core(
         K[IDX(i, i, len)] = exp(a) + exp(c);
         for (j = i + 1; j < len; ++j) {
             r = x[i] - x[j];
+            if (kernel != AB_GAUSSIAN) {
+                k = ab_cov(kernel, r, a, b, c, paramd);
+            } else {
             r *= r;
             k = exp(a - r / (b*b))
                 + exp(c - r / (paramd*paramd));
+            }
             K[IDX(i, j, len)] = k;
 #if !defined(PACKED)
             K[IDX(j, i, len)] = k;
@@ -271,13 +276,13 @@ laplace_raise(int *err, int maxit)
 
 double
 laplace_approx_cpu(
-    double a, double b, double c, double paramd,
+    int kernel, double a, double b, double c, double paramd,
     int *x, int *y, int *d, int len,
     double *U, double *V, double *B, double *sqrtW, double *K, double *A,
     int maxit)
 {
     int err[2] = {0, 0};
-    double logp = laplace_approx_core(a, b, c, paramd, x, y, d, len,
+    double logp = laplace_approx_core(kernel, a, b, c, paramd, x, y, d, len,
         U, V, B, sqrtW, K, A, maxit, err);
     if (err[0] != 0)
         laplace_raise(err, maxit);
@@ -299,7 +304,7 @@ laplace_approx_chunk_cpu(
     SEXP _chunk, SEXP _params,
     SEXP _x, SEXP _y, SEXP _d, SEXP _len,
     SEXP _U, SEXP _V, SEXP _B, SEXP _sqrtW, SEXP _K, SEXP _A,
-    SEXP _maxit, SEXP _verbose)
+    SEXP _maxit, SEXP _verbose, SEXP _kernel)
 {
     int i;
     int chunk;
@@ -343,7 +348,7 @@ laplace_approx_chunk_cpu(
         dchunk = d + i*chunk;
         thislen = (chunk < len - i*chunk) ? chunk : len - i*chunk;
         thislogp =
-            laplace_approx_cpu(a, b, c, paramd,
+            laplace_approx_cpu(asInteger(_kernel), a, b, c, paramd,
                 xchunk, ychunk, dchunk, thislen,
                 U, V, B, sqrtW, K, A,
                 maxit);

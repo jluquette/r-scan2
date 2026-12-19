@@ -768,6 +768,19 @@ setMethod("add_ab_fits", "SCAN2", function(object, path) {
 #' @param alim,blim,clim,dlim Starting bounds (length-2 vectors) of the
 #'   a, b, c and d parameters, on the log10 scale for b and d. Currently
 #'   ignored.
+#' @param mode,method,likelihood,kernel The fit's mode (see
+#'   [abmodel_mode()]): `"modern"` (the default) fits by gradient descent on
+#'   the whole-chromosome Kalman likelihood with the Matern-5/2 kernel;
+#'   `"legacy"` is SCAN2's original grid search; `method`, `likelihood` and
+#'   `kernel` override single parts of the mode. The grid-search arguments
+#'   (`logp.samples.per.step`, `refine.n.steps`, `refine.top.n`) apply only
+#'   to the grid search, and `n.tiles`, `hsnp.tilesize` only to the tiles
+#'   likelihood.
+#' @param gradient.search,gradient.runs Size of the gradient descent's
+#'   search for starting points with the Kalman likelihood (`"thorough"`, the
+#'   default, or `"fast"`) and the number of independent runs per chromosome
+#'   (`NULL`: from the search size); see [abmodel_fit_gradient()]. Gradient
+#'   descent only.
 #' @return A list named by chromosome. Each element is the fitting record
 #'   from [abmodel_fit_one_chrom()]; its `fit` element is a one-row data
 #'   frame of the best parameters (`a`, `b`, `c`, `d`, `logp`). `object` is
@@ -789,15 +802,20 @@ setGeneric("compute_ab_fits", function(object, path, chroms, #=1:22,
     n.cores=parallelly::availableCores(),
     logp.samples.per.step=20000, refine.n.steps=4, refine.top.n=50,
     n.tiles=250, hsnp.tilesize=100,
-    alim=c(-7, 2), blim=c(2, 4), clim=c(-7, 2), dlim=c(2, 6))
+    alim=c(-7, 2), blim=c(2, 4), clim=c(-7, 2), dlim=c(2, 6),
+    mode='modern', method=NULL, likelihood=NULL, kernel=NULL,
+    gradient.search=c('thorough', 'fast'), gradient.runs=NULL)
     standardGeneric("compute_ab_fits"))
 #' @rdname compute_ab_fits
 setMethod("compute_ab_fits", "SCAN2", function(object, path, chroms, #=1:22,
     n.cores=parallelly::availableCores(),
     logp.samples.per.step=20000, refine.n.steps=4, refine.top.n=50,
     n.tiles=250, hsnp.tilesize=100,
-    alim=c(-7, 2), blim=c(2, 4), clim=c(-7, 2), dlim=c(2, 6)) 
+    alim=c(-7, 2), blim=c(2, 4), clim=c(-7, 2), dlim=c(2, 6),
+    mode='modern', method=NULL, likelihood=NULL, kernel=NULL,
+    gradient.search=c('thorough', 'fast'), gradient.runs=NULL)
 {
+    m <- abmodel_mode(mode, method=method, likelihood=likelihood, kernel=kernel)
     # Using tile subsampling, AB model fitting can feasibly be performed on
     # a single multicore node.
     # AB fits must be computed using all training sites on a chromosome.
@@ -823,12 +841,20 @@ setMethod("compute_ab_fits", "SCAN2", function(object, path, chroms, #=1:22,
         stop('invalid chromosomes, see above for details')
     }
 
+    if (m$method == 'gradient_descent') {
+        chrom.refine.records <- setNames(lapply(chroms, abmodel_fit_one_chrom_gradient,
+            path=path, sc.sample=object@single.cell,
+            genome.seqinfo=object@genome.seqinfo, likelihood=m$likelihood, kernel=m$kernel,
+            hsnp.tilesize=hsnp.tilesize, n.tiles=n.tiles, search=match.arg(gradient.search),
+            n.runs=gradient.runs), chroms)
+        return(chrom.refine.records)
+    }
     chrom.refine.records <- setNames(lapply(chroms, abmodel_fit_one_chrom,
         path=path, sc.sample=object@single.cell,
         genome.seqinfo=object@genome.seqinfo,
         hsnp.tilesize=hsnp.tilesize, n.tiles=n.tiles,
         refine.n.steps=refine.n.steps, n.chunks=n.chunks,
-        n.logp.samples.per.chunk=samples.per.chunk), chroms)
+        n.logp.samples.per.chunk=samples.per.chunk, kernel=m$kernel), chroms)
 
     chrom.refine.records
 })
@@ -907,6 +933,16 @@ setMethod("compute_ab_estimates", "SCAN2", function(object, path=NULL, quiet=FAL
     # training data must be read in AGAIN with the 100kb flanking regions added.
     check_slots(object, c('gatk', 'ab.fits'))
 
+    # The Kalman estimator uses each chromosome's training hSNPs in full: for an
+    # object restricted to a region, read whole chromosomes.
+    if (is.null(path) && is.null(tiles) && !is.null(object@region)) {
+        chroms <- unique(as.character(object@gatk$chr))
+        if (any(sapply(chroms, function(ch) abmodel_estimator(object@ab.fits[ch,,drop=FALSE]) == 'kalman'))) {
+            seqinfo <- object@genome.seqinfo
+            tiles <- GenomicRanges::GRanges(chroms,
+                IRanges::IRanges(1, GenomeInfoDb::seqlengths(seqinfo)[chroms]), seqinfo=seqinfo)
+        }
+    }
     if (is.null(path) && !is.null(tiles)) {
         ab <- compute_ab_estimates_by_tile(sites=object@gatk[,.(chr,pos)],
             tiles=tiles, integrated.table.path=object@integrated.table.path,

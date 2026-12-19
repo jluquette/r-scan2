@@ -651,8 +651,12 @@ helper_plot_region <- function(gatk, ab.fits, site=NA, chrom=NA, position=NA,
         newdt <- gatk[training.site == TRUE & muttype == 'snv' & chr == chrom]
         # infer_gp requires hsnps to have hap1 and hap2 columns
         newdt[, c('hap1', 'hap2') := list(phased.hap1, phased.hap2)]
-        gp <- infer_gp1(ssnvs=data.frame(chr=chrom, pos=est.at),
-            fit=fit.chr, hsnps=newdt, flank=gp.extend, max.hsnps=150)
+        gp <- if (abmodel_estimator(fit.chr) == 'kalman') {
+            infer_gp_kalman(ssnvs=data.frame(chr=chrom, pos=est.at), fit=fit.chr, hsnps=newdt)
+        } else {
+            infer_gp1(ssnvs=data.frame(chr=chrom, pos=est.at),
+                fit=fit.chr, hsnps=newdt, flank=gp.extend, max.hsnps=150)
+        }
 
         # sign is + if gp.mu in the table has the same sign as the "matched" gp.mu
         # sign is - if match_ab() decided to flip gp.mu

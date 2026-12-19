@@ -189,7 +189,8 @@ ab_fits_for_test <- function(test.data) {
     utils::capture.output(fits <- suppressWarnings(scan2::compute_ab_fits(obj,
         path=f("production_integrated_table.tab.gz"),
         chroms=if (test.data == "hg38_tiny") "chr22" else "22", n.cores=1,
-        logp.samples.per.step=1000, refine.n.steps=2, refine.top.n=10, n.tiles=20)))
+        logp.samples.per.step=1000, refine.n.steps=2, refine.top.n=10, n.tiles=20,
+        mode="legacy")))
     fits
 }
 

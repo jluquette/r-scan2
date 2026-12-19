@@ -18,7 +18,13 @@ compute_ab_fits(
   alim = c(-7, 2),
   blim = c(2, 4),
   clim = c(-7, 2),
-  dlim = c(2, 6)
+  dlim = c(2, 6),
+  mode = "modern",
+  method = NULL,
+  likelihood = NULL,
+  kernel = NULL,
+  gradient.search = c("thorough", "fast"),
+  gradient.runs = NULL
 )
 
 \S4method{compute_ab_fits}{SCAN2}(
@@ -34,7 +40,13 @@ compute_ab_fits(
   alim = c(-7, 2),
   blim = c(2, 4),
   clim = c(-7, 2),
-  dlim = c(2, 6)
+  dlim = c(2, 6),
+  mode = "modern",
+  method = NULL,
+  likelihood = NULL,
+  kernel = NULL,
+  gradient.search = c("thorough", "fast"),
+  gradient.runs = NULL
 )
 }
 \arguments{
@@ -64,6 +76,21 @@ space. Currently ignored.}
 \item{alim, blim, clim, dlim}{Starting bounds (length-2 vectors) of the
 a, b, c and d parameters, on the log10 scale for b and d. Currently
 ignored.}
+
+\item{mode, method, likelihood, kernel}{The fit's mode (see
+\code{\link[=abmodel_mode]{abmodel_mode()}}): \code{"modern"} (the default) fits by gradient descent on
+the whole-chromosome Kalman likelihood with the Matern-5/2 kernel;
+\code{"legacy"} is SCAN2's original grid search; \code{method}, \code{likelihood} and
+\code{kernel} override single parts of the mode. The grid-search arguments
+(\code{logp.samples.per.step}, \code{refine.n.steps}, \code{refine.top.n}) apply only
+to the grid search, and \code{n.tiles}, \code{hsnp.tilesize} only to the tiles
+likelihood.}
+
+\item{gradient.search, gradient.runs}{Size of the gradient descent's
+search for starting points with the Kalman likelihood (\code{"thorough"}, the
+default, or \code{"fast"}) and the number of independent runs per chromosome
+(\code{NULL}: from the search size); see \code{\link[=abmodel_fit_gradient]{abmodel_fit_gradient()}}. Gradient
+descent only.}
 }
 \value{
 A list named by chromosome. Each element is the fitting record

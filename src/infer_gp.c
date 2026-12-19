@@ -35,6 +35,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "laplace.h"
+#include "abkernel.h"
 
 /* R evaluates a*b + c as two roundings; never fuse them into an FMA.
  * Clang obeys the pragmas below. GCC ignores them and, by default, fuses
@@ -61,6 +62,7 @@ typedef struct {
     const double *spos; int nsites;   /* may be non-integer (window midpoints) */
     const int *hpos, *hap1, *hap2; int nh;
     double a, b, c, d;
+    int kernel;
     double flank; int maxh, maxit;
     /* outputs */
     double *mu, *sd;
@@ -127,8 +129,9 @@ static double matprod_1xn(const double *x, const double *y, int n)
 /* K_func() in R: exp(a - (x - y)^2 / b^2) + exp(c - (x-y)^2 / d^2). For
  * whole-number positions, subtracting as doubles is exact, so it equals R's
  * integer subtraction; for a non-integer site R subtracts as doubles too. */
-static inline double kfun(double x, double y, double a, double b, double c, double d)
+static inline double kfun(int kernel, double x, double y, double a, double b, double c, double d)
 {
+    if (kernel != AB_GAUSSIAN) return ab_cov(kernel, x - y, a, b, c, d);
     double diff = x - y;
     double r = diff * diff;
     return exp(a - r / (b * b)) + exp(c - r / (d * d));
@@ -205,7 +208,7 @@ static int one_site(const gp_job *j, gp_work *w, int s, int *err)
     }
 
     /* abmodel_approx_logp() with hsnp.chunksize >= n: one block */
-    laplace_approx_core(j->a, j->b, j->c, j->d, w->x, w->y, w->dd, n,
+    laplace_approx_core(j->kernel, j->a, j->b, j->c, j->d, w->x, w->y, w->dd, n,
         w->U, w->V, w->B, w->sqrtW, w->Kp, w->Ap, j->maxit, err);
     if (err[0] != 0) return err[0];
     const double *mode = w->B;
@@ -214,9 +217,9 @@ static int one_site(const gp_job *j, gp_work *w, int s, int *err)
     double site = j->spos[s];
     for (int jj = 0; jj < n; jj++)
         for (int i = 0; i < n; i++)
-            w->K[i + (size_t) jj * n] = kfun(w->x[i], w->x[jj], j->a, j->b, j->c, j->d);
+            w->K[i + (size_t) jj * n] = kfun(j->kernel, w->x[i], w->x[jj], j->a, j->b, j->c, j->d);
     for (int i = 0; i < n; i++)
-        w->covK[i] = kfun(w->x[i], site, j->a, j->b, j->c, j->d);
+        w->covK[i] = kfun(j->kernel, w->x[i], site, j->a, j->b, j->c, j->d);
 
     /* mean.new <- t(covK) %*% (ctx$y - ctx$d * safer_s(mode)) */
     for (int i = 0; i < n; i++)
@@ -250,7 +253,7 @@ static int one_site(const gp_job *j, gp_work *w, int s, int *err)
         FCONE FCONE FCONE FCONE);
 
     /* cov.new <- outer(Xnew, Xnew, K_func) - t(v) %*% v */
-    double cov = kfun(site, site, j->a, j->b, j->c, j->d) - matprod_1xn(w->v, w->v, n);
+    double cov = kfun(j->kernel, site, site, j->a, j->b, j->c, j->d) - matprod_1xn(w->v, w->v, n);
     if (ISNAN(mean) || ISNAN(cov)) return GP_ERR_NA;
 
     j->mu[s] = mean;
@@ -333,7 +336,7 @@ static void *worker_thread(void *arg)
 
 /* .Call entry: returns an nsites x 2 matrix (gp.mu, gp.sd). */
 SEXP infer_gp_sites(SEXP _spos, SEXP _hpos, SEXP _hap1, SEXP _hap2,
-    SEXP _params, SEXP _flank, SEXP _maxh, SEXP _maxit, SEXP _nthreads)
+    SEXP _params, SEXP _flank, SEXP _maxh, SEXP _maxit, SEXP _nthreads, SEXP _kernel)
 {
     gp_job j;
     memset(&j, 0, sizeof(j));
@@ -342,6 +345,8 @@ SEXP infer_gp_sites(SEXP _spos, SEXP _hpos, SEXP _hap1, SEXP _hap2,
     j.nh = LENGTH(_hpos);
     j.a = REAL(_params)[0]; j.b = REAL(_params)[1];
     j.c = REAL(_params)[2]; j.d = REAL(_params)[3];
+    j.kernel = asInteger(_kernel);
+    if (!ab_kernel_valid(j.kernel)) Rf_error("infer_gp_sites: unknown kernel code %d", j.kernel);
     j.flank = asReal(_flank); j.maxh = asInteger(_maxh); j.maxit = asInteger(_maxit);
     int nthreads = asInteger(_nthreads);
     if (nthreads < 1) nthreads = 1;

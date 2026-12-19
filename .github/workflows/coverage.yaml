@@ -39,7 +39,7 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           # qs (Suggests; reads pre-2.0 summaries) is archived on CRAN.
-          extra-packages: any::covr, any::DT, any::htmltools, any::testthat, any::KernSmooth, qs=?ignore
+          extra-packages: any::covr, any::DT, any::htmltools, any::testthat, any::KernSmooth, url::https://cloud.r-project.org/src/contrib/Archive/BH/BH_1.87.0-1.tar.gz, qs=?ignore
           install-pandoc: false
           needs: coverage
           dependencies: '"hard"'

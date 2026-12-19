@@ -64,8 +64,9 @@ abmodel_fit_one_chrom <- function(path, sc.sample, chrom, genome.seqinfo,
     hsnp.tilesize=100, n.tiles=250,
     refine.n.steps=4, refine.top.n=50,
     hsnp.tile.downsample.seed=1,
-    alim=c(-7, 2), blim=c(2, 4), clim=c(-7, 2), dlim=c(2, 6))
+    alim=c(-7, 2), blim=c(2, 4), clim=c(-7, 2), dlim=c(2, 6), kernel='gaussian')
 {
+    kernel <- match.arg(kernel, abmodel_kernels())
     chrom <- as.character(chrom)
     if (!(chrom %in% seqnames(genome.seqinfo))) {
         stop(paste0("invalid chromosome name '", chrom, "'\n"))
@@ -86,7 +87,7 @@ abmodel_fit_one_chrom <- function(path, sc.sample, chrom, genome.seqinfo,
             refine.record <- abmodel_refine_parameter_space(
                 hsnps, n.chunks=n.chunks, n.logp.samples.per.chunk=n.logp.samples.per.chunk,
                 top.n=refine.top.n, hsnp.tilesize=hsnp.tilesize,
-                alim=alim, blim=blim, clim=clim, dlim=dlim)
+                alim=alim, blim=blim, clim=clim, dlim=dlim, kernel=kernel)
         refine.records[[i]] <- refine.record
         alim <- refine.record$new.param.space[,'a']
         blim <- refine.record$new.param.space[,'b']
@@ -101,7 +102,14 @@ abmodel_fit_one_chrom <- function(path, sc.sample, chrom, genome.seqinfo,
         n.tiles=n.tiles, hsnp.tilesize=hsnp.tilesize,
         n.steps=refine.n.steps, top.n=refine.top.n,
         refine.records=refine.records,
-        fit=refine.records[[refine.n.steps]]$logp.samples[1,,drop=FALSE])
+        fit=abmodel_grid_fit_row(refine.records[[refine.n.steps]]$logp.samples[1,,drop=FALSE], kernel))
+}
+
+# The grid fit's row; a non-Gaussian kernel is recorded in a `kernel` column (fits without one are Gaussian,
+# so Gaussian grid fits are unchanged).
+abmodel_grid_fit_row <- function(row, kernel) {
+    if (kernel != 'gaussian') row$kernel <- kernel
+    row
 }
 
 
@@ -192,7 +200,7 @@ abmodel_downsample_hsnps <- function(hsnps, hsnp.tilesize=100, n.tiles=250, seed
 #' step$new.param.space
 abmodel_refine_parameter_space <-
     function(hsnps, n.chunks=1, n.logp.samples.per.chunk=20000, top.n=50, hsnp.tilesize=100,
-    alim=c(-7, 2), blim=c(2, 4), clim=c(-7, 2), dlim=c(2, 6))
+    alim=c(-7, 2), blim=c(2, 4), clim=c(-7, 2), dlim=c(2, 6), kernel='gaussian')
 {
     # Default values for a/b/c/dlim correspond to the pre-refinment
     # parameter space usually searched.
@@ -210,7 +218,7 @@ abmodel_refine_parameter_space <-
     ctx <- abmodel_approx_ctx(x=hsnps$pos, y=hsnps$phased.hap1,
         d=hsnps$phased.hap1 + hsnps$phased.hap2, hsnp.chunksize=hsnp.tilesize)
     logps <- .Call(C_abmodel_logp_many, ctx$hsnp.chunksize,
-        as.matrix(rbindlist(params)), ctx$x, ctx$y, ctx$d, 50L, scan2_threads())
+        as.matrix(rbindlist(params)), ctx$x, ctx$y, ctx$d, 50L, scan2_threads(), ab_kernel_code(kernel))
     # the table the chunks' results stacked into
     ends <- cumsum(vapply(params, nrow, integer(1)))
     logp.samples <- do.call(rbind, lapply(seq_along(params), function(i)
@@ -373,7 +381,7 @@ abmodel_approx_ctx <- function(x, y, d, hsnp.chunksize=100) {
 #' fit <- x@ab.fits
 #' abmodel_approx_logp(a=fit$a, b=fit$b, c=fit$c, d=fit$d, ctx=ctx)
 abmodel_approx_logp <- function(a, b, c, d, ctx,
-    max.it=50L, verbose=FALSE) {
+    max.it=50L, verbose=FALSE, kernel='gaussian') {
     # ctx is the set of working memory space allocated above
     # IMPORTANT: the main return of this C function is the approximate
     # logp. However, the buffers U, V, B, sqrtW, K and A all contain
@@ -387,7 +395,7 @@ abmodel_approx_logp <- function(a, b, c, d, ctx,
         ctx$x, ctx$y, ctx$d, as.integer(length(ctx$x)),
         ctx$U, ctx$V, ctx$B, ctx$sqrtW,
         ctx$K, ctx$A,
-        max.it, verbose,
+        max.it, verbose, ab_kernel_code(kernel),
         PACKAGE="scan2")
     return(result)
 }
@@ -738,7 +746,7 @@ infer_gp1 <- function(ssnvs, fit, hsnps, flank=1e5, max.hsnps=150,
     ret <- .Call(C_infer_gp_sites, as.numeric(ssnvs$pos), as.integer(hsnps$pos),
         as.integer(hsnps$phased.hap1), as.integer(hsnps$phased.hap2),
         as.numeric(c(fit$a, fit$b, fit$c, fit$d)), as.numeric(flank),
-        as.integer(max.hsnps), 50L, as.integer(n.threads),
+        as.integer(max.hsnps), 50L, as.integer(n.threads), ab_kernel_code(abmodel_fit_kernel(fit)),
         PACKAGE="scan2")
     colnames(ret) <- c('gp.mu', 'gp.sd')
     ret

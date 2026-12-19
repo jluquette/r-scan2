@@ -21,7 +21,7 @@
 #include "laplace.h"
 
 typedef struct {
-    int chunk, len, maxit, n;
+    int chunk, len, maxit, n, kernel;
     const double *params;   /* n x 4, column-major: a, b, c, d */
     int *x, *y, *d;
     double *logp;
@@ -67,7 +67,7 @@ static void *fit_worker(void *arg)
             int err[2] = {0, 0};
             for (int i = 0; i * c < j->len; ++i) {
                 int thislen = (c < j->len - i * c) ? c : j->len - i * c;
-                double l = laplace_approx_core(a, b, cc, d,
+                double l = laplace_approx_core(j->kernel, a, b, cc, d,
                     j->x + i * c, j->y + i * c, j->d + i * c, thislen,
                     U, V, B, sqrtW, K, A, j->maxit, err);
                 if (err[0] != 0) break;
@@ -106,11 +106,12 @@ static void fit_on_this_thread(fit_job *j)
 }
 
 /* .Call entry: chunk (int), params (n x 4 double matrix), x, y, d (int),
- * maxit (int), nthreads (int). Returns the n logps. */
+ * maxit (int), nthreads (int), kernel (an AB_* code of abkernel.h). Returns the n logps. */
 SEXP abmodel_logp_many(SEXP _chunk, SEXP _params, SEXP _x, SEXP _y, SEXP _d,
-    SEXP _maxit, SEXP _nthreads)
+    SEXP _maxit, SEXP _nthreads, SEXP _kernel)
 {
     fit_job j;
+    j.kernel = asInteger(_kernel);
     j.chunk = asInteger(_chunk);
     j.n = nrows(_params);
     j.params = REAL(_params);

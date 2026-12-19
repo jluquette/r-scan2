@@ -394,7 +394,7 @@ for (cell in cells) {
     if ('abfits' %in% steps) timed(paste('abfits', cell), {
         s <- make_scan(config.path=config.yaml, single.cell=cell)
         for (chrom in chroms) {
-            f <- compute_ab_fits(s, path=inttab, chroms=chrom, n.tiles=config$abmodel_hsnp_n_tiles)
+            f <- compute_ab_fits(s, path=inttab, chroms=chrom, n.tiles=config$abmodel_hsnp_n_tiles, mode="legacy")
             compare_objects('abfits', paste(cell, 'fit', chrom), f, load1(old('ab_model', cell, paste0('fit_', chrom, '.rda'))))
         }
     })

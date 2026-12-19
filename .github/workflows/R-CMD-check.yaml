@@ -62,7 +62,7 @@ jobs:
           # qs (Suggests; reads pre-2.0 summaries) is archived on CRAN.
           # dependencies "hard" skips Suggests, so the other Suggests are
           # named here; without them they were present only from a cache.
-          extra-packages: any::rcmdcheck, any::roxygen2, any::testthat, any::KernSmooth, qs=?ignore
+          extra-packages: any::rcmdcheck, any::roxygen2, any::testthat, any::KernSmooth, url::https://cloud.r-project.org/src/contrib/Archive/BH/BH_1.87.0-1.tar.gz, qs=?ignore
           # No vignettes, so no pandoc. Deciding that would resolve all
           # Suggests, including qs, without the ignore above (fails on macOS).
           install-pandoc: false

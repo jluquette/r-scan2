@@ -7,7 +7,16 @@
 \usage{
 abmodel_approx_ctx(x, y, d, hsnp.chunksize = 100)
 
-abmodel_approx_logp(a, b, c, d, ctx, max.it = 50L, verbose = FALSE)
+abmodel_approx_logp(
+  a,
+  b,
+  c,
+  d,
+  ctx,
+  max.it = 50L,
+  verbose = FALSE,
+  kernel = "gaussian"
+)
 }
 \arguments{
 \item{x}{Positions of the training SNPs, sorted.}
@@ -70,12 +79,17 @@ abmodel_approx_logp(a=fit$a, b=fit$b, c=fit$c, d=fit$d, ctx=ctx)
 Other allele balance model: gaussian process fitting:
 \code{\link[=K_func]{K_func()}},
 \code{\link[=abmodel_downsample_hsnps]{abmodel_downsample_hsnps()}},
+\code{\link[=abmodel_fit_gradient]{abmodel_fit_gradient()}},
 \code{\link[=abmodel_fit_one_chrom]{abmodel_fit_one_chrom()}},
+\code{\link[=abmodel_kernels]{abmodel_kernels()}},
+\code{\link[=abmodel_logq]{abmodel_logq()}},
+\code{\link[=abmodel_mode]{abmodel_mode()}},
 \code{\link[=abmodel_refine_parameter_space]{abmodel_refine_parameter_space()}},
 \code{\link[=abmodel_sample]{abmodel_sample()}},
 \code{\link[=abmodel_shrink_parameter_space]{abmodel_shrink_parameter_space()}},
 \code{\link[=alg3_2_2]{alg3_2_2()}},
-\code{\link[=infer_gp_block]{infer_gp_block()}}
+\code{\link[=infer_gp_block]{infer_gp_block()}},
+\code{\link[=infer_gp_kalman]{infer_gp_kalman()}}
 }
 \concept{allele balance model: gaussian process fitting}
 \keyword{internal}

@@ -1,0 +1,54 @@
+
+== 4643_neuron3 
+column        grid vs gradient: max|diff|      grid vs Kalman: max|diff|      cor
+ab               0.00113 (median 8.1e-05)          0.149 (median 0.0049)   0.9979
+gp.mu            0.00646 (median 0.00048)             1.06 (median 0.03)   0.9981
+gp.sd            0.00324 (median 0.00062)          0.187 (median 0.0053)   0.9986
+abc.pv               0.5 (median 2.8e-05)         0.705 (median 0.00062)   0.9861
+lysis.pv           0.262 (median 8.5e-07)         0.871 (median 3.1e-05)   0.9979
+mda.pv             0.253 (median 2.7e-09)           0.446 (median 1e-07)   0.9993
+lysis.fdr          0.247 (median 1.8e-06)          0.48 (median 8.2e-05)   0.9994
+mda.fdr            0.106 (median 1.1e-08)         0.252 (median 4.8e-07)   0.9997
+somatic candidates 1531: |ab diff| median 0.00535, 90% 0.0243, max 0.147
+snv pass: grid 3 grad 3 kalman 3; grid vs kalman: only grid , only kalman 
+snv training.pass: grid 5981 grad 5980 kalman 5974
+snv burden (middle row): grid 875.10 grad 875.10 kalman 894.55
+indel pass: grid 0 grad 0 kalman 0; grid vs kalman: only grid , only kalman 
+indel training.pass: grid 480 grad 480 kalman 482
+indel burden (middle row): grid 0.00 grad 0.00 kalman 0.00
+
+== 4643_neuron31 
+column        grid vs gradient: max|diff|      grid vs Kalman: max|diff|      cor
+ab              0.000927 (median 5.2e-05)           0.161 (median 0.005)   0.9981
+gp.mu             0.00511 (median 0.0003)           0.852 (median 0.029)   0.9984
+gp.sd            0.00131 (median 0.00071)          0.157 (median 0.0051)   0.9987
+abc.pv             0.412 (median 5.1e-05)         0.653 (median 0.00079)   0.9862
+lysis.pv           0.254 (median 7.7e-07)         0.522 (median 3.3e-05)   0.9980
+mda.pv             0.186 (median 4.5e-09)         0.412 (median 1.7e-07)   0.9993
+lysis.fdr          0.129 (median 2.1e-06)         0.547 (median 7.6e-05)   0.9995
+mda.fdr           0.0534 (median 2.5e-08)         0.215 (median 7.9e-07)   0.9998
+somatic candidates 1531: |ab diff| median 0.00548, 90% 0.0252, max 0.131
+snv pass: grid 3 grad 3 kalman 3; grid vs kalman: only grid , only kalman 
+snv training.pass: grid 5791 grad 5789 kalman 5790
+snv burden (middle row): grid 0.00 grad 0.00 kalman 0.00
+indel pass: grid 0 grad 0 kalman 0; grid vs kalman: only grid , only kalman 
+indel training.pass: grid 491 grad 491 kalman 488
+indel burden (middle row): grid 0.00 grad 0.00 kalman 0.00
+
+== 4643_neuron5 
+column        grid vs gradient: max|diff|      grid vs Kalman: max|diff|      cor
+ab              0.000736 (median 4.4e-05)           0.13 (median 0.0052)   0.9982
+gp.mu            0.00531 (median 0.00025)           0.643 (median 0.029)   0.9983
+gp.sd            0.000936 (median 0.0005)          0.167 (median 0.0075)   0.9985
+abc.pv                 0.5 (median 3e-05)         0.526 (median 0.00073)   0.9864
+lysis.pv           0.361 (median 8.5e-07)         0.591 (median 4.6e-05)   0.9978
+mda.pv             0.321 (median 6.4e-09)         0.382 (median 3.4e-07)   0.9993
+lysis.fdr         0.0822 (median 1.9e-06)         0.543 (median 0.00011)   0.9995
+mda.fdr             0.0744 (median 3e-08)         0.232 (median 1.4e-06)   0.9997
+somatic candidates 1531: |ab diff| median 0.00615, 90% 0.0226, max 0.107
+snv pass: grid 6 grad 6 kalman 5; grid vs kalman: only grid 22 27142868 G C, only kalman 
+snv training.pass: grid 5475 grad 5475 kalman 5463
+snv burden (middle row): grid 4625.75 grad 4625.75 kalman 3700.60
+indel pass: grid 0 grad 0 kalman 0; grid vs kalman: only grid , only kalman 
+indel training.pass: grid 427 grad 427 kalman 429
+indel burden (middle row): grid 0.00 grad 0.00 kalman 0.00
