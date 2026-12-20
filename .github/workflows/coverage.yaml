@@ -7,7 +7,7 @@ name: coverage
 
 on:
   push:
-    branches: [main, modernize]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
