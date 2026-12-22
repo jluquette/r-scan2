@@ -43,6 +43,8 @@ jobs:
       _R_CHECK_DONTTEST_EXAMPLES_: false
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - name: Install tabix and bedtools (Linux)
         if: runner.os == 'Linux'

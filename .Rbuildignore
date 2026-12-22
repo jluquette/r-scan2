@@ -13,3 +13,7 @@
 ^docs$
 ^pkgdown$
 ^dev$
+^src/libscantk/\.git$
+^src/libscantk/.*\.o$
+^src/libscantk/.*\.a$
+^src/libscantk/tests$

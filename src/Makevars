@@ -1,5 +1,17 @@
 RHTSLIB_LIBS=$(shell "${R_HOME}/bin${R_ARCH_BIN}/Rscript" -e 'Rhtslib::pkgconfig("PKG_LIBS")')
 RHTSLIB_CPPFLAGS=$(shell "${R_HOME}/bin${R_ARCH_BIN}/Rscript" -e 'Rhtslib::pkgconfig("PKG_CPPFLAGS")')
-PKG_CPPFLAGS = $(RHTSLIB_CPPFLAGS)
+
+# The numerical core is libscantk (a git submodule, shared with scantk),
+# built here with R's compiler and flags.
+SCANTK = libscantk
+PKG_CPPFLAGS = $(RHTSLIB_CPPFLAGS) -I$(SCANTK)/include
 PKG_CFLAGS = -pthread
-PKG_LIBS = $(LAPACK_LIBS) $(BLAS_LIBS) $(FLIBS) $(RHTSLIB_LIBS) -lz -lbz2 -llzma -pthread
+PKG_LIBS = $(SCANTK)/libscantk.a $(LAPACK_LIBS) $(BLAS_LIBS) $(FLIBS) $(RHTSLIB_LIBS) -lz -lbz2 -llzma -pthread
+
+$(SHLIB): $(SCANTK)/libscantk.a
+
+$(SCANTK)/libscantk.a:
+	$(MAKE) -C $(SCANTK) libscantk.a CC="$(CC)" CPPFLAGS="$(CPPFLAGS)" CFLAGS="$(CFLAGS) $(CPICFLAGS)" AR="$(AR)" RANLIB="$(RANLIB)"
+
+clean:
+	$(MAKE) -C $(SCANTK) clean
