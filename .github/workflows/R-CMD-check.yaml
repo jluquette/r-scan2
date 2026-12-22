@@ -6,7 +6,7 @@ name: R-CMD-check
 
 on:
   push:
-    branches: [main, modernize]
+    branches: [main]
   pull_request:
   # macOS runners are often unavailable (GitHub capacity: jobs cancelled
   # after 15 minutes without a runner), so pull requests check on Linux
